@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node src/server.js",
-    "seed": "node --env-file-if-exists=.env src/seed.js",
+    "seed": "node src/seed.js",
     "test": "node test/smoke.mjs"
   },
   "dependencies": {
