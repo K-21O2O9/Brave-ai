@@ -108,6 +108,7 @@ export async function generateWithAI({
     'If uncertain about a fact, qualify it. Do not invent quotations, references, statistics, or URLs.',
     'Do not claim that you searched the live web, inspected a source, ran software, or verified facts unless that operation actually happened.',
     'Use clear Markdown headings and tables where appropriate. Avoid filler and repetitive introductions.',
+    'Match response length to the task: answer simple questions directly and briefly; reserve extended detail for complex requests and full documents. Do not restate the brief or repeat source material.',
     mode === 'document'
       ? 'Create a complete, polished, original ' + (title || 'document') + '. Include a meaningful title, introduction, logically ordered sections, useful detail, and a conclusion. Match the requested audience and depth. Do not mention that you are an AI. Do not include irrelevant repository information. If sources are supplied, cite only those sources; never fabricate sources. Never return an outline in place of the complete document.'
       : mode === 'custom'
