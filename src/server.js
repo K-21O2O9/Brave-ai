@@ -23,9 +23,9 @@ const app = createApp();
 app.locals.db = db;
 
 app.listen(PORT, HOST, () => {
-  console.log(`Raven AI listening on http://${HOST}:${PORT}`);
-  console.log(`Database: ${process.env.DATABASE_PATH || 'data/raven.db'}`);
-  console.log(`Access lock: ${process.env.RAVEN_ACCESS_KEY ? 'ON' : 'OFF'}`);
+  console.log(`Brave AI listening on http://${HOST}:${PORT}`);
+  console.log(`Database: ${process.env.DATABASE_PATH || 'data/brave.db'}`);
+  console.log(`Access lock: ${process.env.BRAVE_ACCESS_KEY ? 'ON' : 'OFF'}`);
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
