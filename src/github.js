@@ -100,7 +100,7 @@ export async function fetchRepoDocs({ repo, branch, token, maxFiles = 40 }) {
     .filter((entry) => entry.type === 'blob' && looksTextual(entry.path) && (entry.size || 0) <= MAX_FILE_BYTES)
     .sort((a, b) => {
       // README and docs first, then smaller files, for a useful first pass.
-      const rank = (p) => (/readme/i.test(p) ? 0 : /\.(md|mdx|txt)$/i.test(p) ? 1 : 2);
+      const rank = (p) => (/readme/i.test(p) ? 0 : /^(public\/)?index\.html$/i.test(p) ? 1 : /\.(md|mdx|txt)$/i.test(p) ? 2 : /\.(js|mjs|css)$/i.test(p) ? 3 : 4);
       return rank(a.path) - rank(b.path) || (a.size || 0) - (b.size || 0);
     });
 
