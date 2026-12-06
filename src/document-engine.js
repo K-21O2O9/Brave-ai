@@ -199,5 +199,6 @@ export async function editDocument({ content, instructions, title = 'Edited docu
     summary: targets.length
       ? `Applied the requested changes to ${changed.length} targeted section(s). Other sections were retained from the original.`
       : `Processed ${changed.length} document section(s) and preserved the original section order.`,
+    changes: changed.map((index) => ({ section: index + 1, before: parts[index], after: revised[index] })),
   };
 }
