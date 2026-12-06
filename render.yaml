@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: raven-ai
+    name: brave-ai
     runtime: node
     plan: starter
     buildCommand: npm install
@@ -11,12 +11,12 @@ services:
       - key: NODE_ENV
         value: production
       - key: DATABASE_PATH
-        value: /var/data/raven.db
-      - key: RAVEN_ACCESS_KEY
+        value: /var/data/brave.db
+      - key: BRAVE_ACCESS_KEY
         generateValue: true
-      - key: RAVEN_AUTO_SEED
+      - key: BRAVE_AUTO_SEED
         value: "true"
     disk:
-      name: raven-data
+      name: brave-data
       mountPath: /var/data
       sizeGB: 1
