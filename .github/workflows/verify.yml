@@ -1,0 +1,23 @@
+name: Verify K2-X
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  syntax-and-dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: |
+          node --check src/server.js
+          node --check src/db.js
+          node --check src/retrieval.js
+          node --check src/answers.js
+          node --check src/app.js
+          node --check src/seed.js
+          node --check test/smoke.mjs
