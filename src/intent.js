@@ -1,4 +1,4 @@
-const FORMAT_PATTERN = /\\b(pdf|docx|word|markdown|md|txt|text|html)\\b/i;
+const FORMAT_PATTERN = /\b(pdf|docx|word|markdown|md|txt|text|html)\b/i;
 const DOCUMENT_TYPES = [
   'research paper', 'business plan', 'lesson plan', 'study notes',
   'report', 'essay', 'letter', 'proposal', 'summary', 'guide',
@@ -15,20 +15,20 @@ export function understandRequest(input) {
     : formatWord || 'markdown';
   const lower = original.toLowerCase();
   const type = DOCUMENT_TYPES.find((item) => lower.includes(item)) || '';
-  const hasCreationVerb = /\\b(create|write|draft|prepare|generate|make|produce|compose|build)\\b/i.test(original);
+  const hasCreationVerb = /\b(create|write|draft|prepare|generate|make|produce|compose|build)\b/i.test(original);
   const isDocument = Boolean(hasCreationVerb && (type || formatMatch));
   if (!isDocument) return { isDocument: false, format, type: '', topic: original, title: '' };
 
   const topic = original
-    .replace(/\\b(as|in|on|into)\\s+(the\\s+)?(pdf|docx|word|markdown|md|txt|text|html)(\\s+format)?\\b/gi, ' ')
-    .replace(/\\b(word document|word file|text file)\\b/gi, ' ')
-    .replace(/\\b(pdf|docx|markdown|html)\\b/gi, ' ')
-    .replace(/\\b(create|write|draft|prepare|generate|make|produce|compose|build)\\b/gi, ' ')
-    .replace(/\\b(me|please|a|an|the|my|our|some)\\b/gi, ' ')
-    .replace(/\\b(research paper|business plan|lesson plan|study notes|report|essay|letter|proposal|summary|guide|article|minutes|email|resume|cv|worksheet|documentation|document)s?\\b/gi, ' ')
-    .replace(/\\b(about|on|for|regarding|concerning|based on)\\b/gi, ' ')
-    .replace(/\\s+/g, ' ')
-    .replace(/^[\\s:,-]+|[\\s:,-]+$/g, '')
+    .replace(/\b(as|in|on|into)\s+(the\s+)?(pdf|docx|word|markdown|md|txt|text|html)(\s+format)?\b/gi, ' ')
+    .replace(/\b(word document|word file|text file)\b/gi, ' ')
+    .replace(/\b(pdf|docx|markdown|html)\b/gi, ' ')
+    .replace(/\b(create|write|draft|prepare|generate|make|produce|compose|build)\b/gi, ' ')
+    .replace(/\b(me|please|a|an|the|my|our|some)\b/gi, ' ')
+    .replace(/\b(research paper|business plan|lesson plan|study notes|report|essay|letter|proposal|summary|guide|article|minutes|email|resume|cv|worksheet|documentation|document)s?\b/gi, ' ')
+    .replace(/\b(about|on|for|regarding|concerning|based on)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s:,-]+|[\s:,-]+$/g, '')
     .trim();
   const cleanTopic = topic || original;
   const title = cleanTopic.charAt(0).toUpperCase() + cleanTopic.slice(1);
