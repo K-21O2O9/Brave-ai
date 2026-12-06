@@ -126,6 +126,18 @@ export async function upsertBySource(doc) {
   return getKnowledge(id);
 }
 
+export async function pruneDocuBlendLegalFiles() {
+  const result = await db.query(
+    `DELETE FROM knowledge
+     WHERE source ILIKE 'github:K-21O2O9/Docu-Blend-Studio/%'
+       AND (source ILIKE '%/third-party-licenses/%'
+         OR source ILIKE '%/license'
+         OR source ILIKE '%/license.%')`
+  );
+  if (result.rowCount) invalidateIndex();
+  return result.rowCount;
+}
+
 export async function removeKnowledge(id) {
   const r = await db.query('DELETE FROM knowledge WHERE id = $1', [id]);
   invalidateIndex();
