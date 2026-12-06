@@ -1,284 +1,239 @@
-import Database from 'better-sqlite3';
-import fs from 'node:fs';
-import path from 'node:path';
+import pg from 'pg';
 import { chunkText, normalizeForMatch, tokenize } from './text.js';
 import { invalidateIndex } from './retrieval.js';
 
-const DB_PATH = process.env.DATABASE_PATH
-  ? path.resolve(process.env.DATABASE_PATH)
-  : path.join(process.cwd(), 'data', 'k2-x.db');
+const { Pool } = pg;
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) {
+  throw new Error('DATABASE_URL is required. Set the Neon pooled connection string in Render Environment.');
+}
 
-fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
-
-export const db = new Database(DB_PATH);
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
-
-db.exec(`
-CREATE TABLE IF NOT EXISTS knowledge (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  title TEXT NOT NULL,
-  source TEXT NOT NULL DEFAULT 'manual',
-  kind TEXT NOT NULL DEFAULT 'note',
-  content TEXT NOT NULL,
-  trust REAL NOT NULL DEFAULT 1.0,
-  boost REAL NOT NULL DEFAULT 0,
-  hits INTEGER NOT NULL DEFAULT 0,
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS chunks (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  knowledge_id INTEGER NOT NULL REFERENCES knowledge(id) ON DELETE CASCADE,
-  ord INTEGER NOT NULL DEFAULT 0,
-  text TEXT NOT NULL,
-  tokens TEXT NOT NULL,
-  len INTEGER NOT NULL,
-  hits INTEGER NOT NULL DEFAULT 0
-);
-
-CREATE INDEX IF NOT EXISTS idx_chunks_knowledge ON chunks(knowledge_id);
-
-CREATE TABLE IF NOT EXISTS feedback (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  question TEXT NOT NULL,
-  chunk_id INTEGER,
-  verdict TEXT NOT NULL,
-  created_at INTEGER NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS lessons (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  question TEXT NOT NULL,
-  tokens TEXT NOT NULL,
-  chunk_id INTEGER,
-  weight REAL NOT NULL DEFAULT 1,
-  created_at INTEGER NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS aliases (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  term TEXT NOT NULL,
-  expansion TEXT NOT NULL,
-  created_at INTEGER NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS messages (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  role TEXT NOT NULL,
-  content TEXT NOT NULL,
-  created_at INTEGER NOT NULL
-);
-`);
+export const db = new Pool({
+  connectionString,
+  max: Number(process.env.PG_POOL_MAX || 5),
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 10000,
+  ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: false },
+});
 
 const now = () => Date.now();
 
-const insertKnowledgeStmt = db.prepare(
-  `INSERT INTO knowledge (title, source, kind, content, trust, boost, hits, created_at, updated_at)
-   VALUES (@title, @source, @kind, @content, @trust, 0, 0, @ts, @ts)`
-);
-const insertChunkStmt = db.prepare(
-  `INSERT INTO chunks (knowledge_id, ord, text, tokens, len) VALUES (?, ?, ?, ?, ?)`
-);
+export async function initializeDatabase() {
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS knowledge (
+      id BIGSERIAL PRIMARY KEY,
+      title TEXT NOT NULL,
+      source TEXT NOT NULL DEFAULT 'manual',
+      kind TEXT NOT NULL DEFAULT 'note',
+      content TEXT NOT NULL,
+      trust DOUBLE PRECISION NOT NULL DEFAULT 1.0,
+      boost DOUBLE PRECISION NOT NULL DEFAULT 0,
+      hits BIGINT NOT NULL DEFAULT 0,
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_knowledge_source ON knowledge(source);
+    CREATE TABLE IF NOT EXISTS chunks (
+      id BIGSERIAL PRIMARY KEY,
+      knowledge_id BIGINT NOT NULL REFERENCES knowledge(id) ON DELETE CASCADE,
+      ord INTEGER NOT NULL DEFAULT 0,
+      text TEXT NOT NULL,
+      tokens TEXT NOT NULL,
+      len INTEGER NOT NULL,
+      hits BIGINT NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS idx_chunks_knowledge ON chunks(knowledge_id);
+    CREATE TABLE IF NOT EXISTS feedback (
+      id BIGSERIAL PRIMARY KEY,
+      question TEXT NOT NULL,
+      chunk_id BIGINT,
+      verdict TEXT NOT NULL,
+      created_at BIGINT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS lessons (
+      id BIGSERIAL PRIMARY KEY,
+      question TEXT NOT NULL,
+      tokens TEXT NOT NULL,
+      chunk_id BIGINT,
+      weight DOUBLE PRECISION NOT NULL DEFAULT 1,
+      created_at BIGINT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS aliases (
+      id BIGSERIAL PRIMARY KEY,
+      term TEXT NOT NULL,
+      expansion TEXT NOT NULL,
+      created_at BIGINT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS messages (
+      id BIGSERIAL PRIMARY KEY,
+      role TEXT NOT NULL,
+      content TEXT NOT NULL,
+      created_at BIGINT NOT NULL
+    );
+  `);
+}
 
-const addDocTx = db.transaction((doc) => {
-  const info = insertKnowledgeStmt.run({
-    title: String(doc.title || 'Untitled').slice(0, 300),
-    source: String(doc.source || 'manual').slice(0, 500),
-    kind: String(doc.kind || 'note').slice(0, 40),
-    content: String(doc.content || ''),
-    trust: Number.isFinite(doc.trust) ? doc.trust : 1,
-    ts: now(),
-  });
-  const id = info.lastInsertRowid;
-  chunkText(doc.content || '').forEach((text, ord) => {
+async function insertKnowledge(client, doc) {
+  const ts = now();
+  const result = await client.query(
+    `INSERT INTO knowledge (title, source, kind, content, trust, boost, hits, created_at, updated_at)
+     VALUES ($1,$2,$3,$4,$5,0,0,$6,$6) RETURNING id`,
+    [String(doc.title || 'Untitled').slice(0,300), String(doc.source || 'manual').slice(0,500),
+      String(doc.kind || 'note').slice(0,40), String(doc.content || ''),
+      Number.isFinite(doc.trust) ? doc.trust : 1, ts]
+  );
+  const id = result.rows[0].id;
+  for (const [ord, text] of chunkText(doc.content || '').entries()) {
     const tokens = tokenize(text);
-    insertChunkStmt.run(id, ord, text, tokens.join(' '), tokens.length);
-  });
+    await client.query(
+      'INSERT INTO chunks (knowledge_id, ord, text, tokens, len) VALUES ($1,$2,$3,$4,$5)',
+      [id, ord, text, tokens.join(' '), tokens.length]
+    );
+  }
   return id;
-});
+}
 
-export function addKnowledge(doc) {
+export async function addKnowledge(doc) {
   if (!doc || !String(doc.content || '').trim()) throw new Error('Content is required');
-  const id = addDocTx(doc);
+  const client = await db.connect();
+  let id;
+  try {
+    await client.query('BEGIN');
+    id = await insertKnowledge(client, doc);
+    await client.query('COMMIT');
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally { client.release(); }
   invalidateIndex();
   return getKnowledge(id);
 }
 
-/** Used by the GitHub importer: one repo file per source path, re-synced in place. */
-export function upsertBySource(doc) {
-  const existing = db.prepare('SELECT id FROM knowledge WHERE source = ?').get(doc.source);
-  if (existing) removeKnowledge(existing.id);
-  return addKnowledge(doc);
-}
-
-export function removeKnowledge(id) {
-  const info = db.prepare('DELETE FROM knowledge WHERE id = ?').run(id);
+export async function upsertBySource(doc) {
+  const client = await db.connect();
+  let id;
+  try {
+    await client.query('BEGIN');
+    await client.query('DELETE FROM knowledge WHERE source = $1', [doc.source]);
+    id = await insertKnowledge(client, doc);
+    await client.query('COMMIT');
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally { client.release(); }
   invalidateIndex();
-  return info.changes > 0;
+  return getKnowledge(id);
 }
 
-export function getKnowledge(id) {
-  const row = db
-    .prepare(
-      `SELECT k.*, (SELECT COUNT(*) FROM chunks c WHERE c.knowledge_id = k.id) AS chunk_count
-       FROM knowledge k WHERE k.id = ?`
-    )
-    .get(id);
-  return row;
+export async function removeKnowledge(id) {
+  const r = await db.query('DELETE FROM knowledge WHERE id = $1', [id]);
+  invalidateIndex();
+  return r.rowCount > 0;
 }
 
-export function listKnowledge({ q = '', limit = 50, offset = 0 } = {}) {
+export async function getKnowledge(id) {
+  const r = await db.query(
+    `SELECT k.*, (SELECT COUNT(*) FROM chunks c WHERE c.knowledge_id=k.id) AS chunk_count
+     FROM knowledge k WHERE k.id=$1`, [id]);
+  return r.rows[0] || null;
+}
+
+export async function listKnowledge({ q = '', limit = 50, offset = 0 } = {}) {
   const term = String(q || '').trim();
-  if (term) {
-    const like = `%${term}%`;
-    return db
-      .prepare(
-        `SELECT k.id, k.title, k.source, k.kind, k.trust, k.boost, k.hits, k.created_at, k.updated_at,
-                length(k.content) AS size,
-                (SELECT COUNT(*) FROM chunks c WHERE c.knowledge_id = k.id) AS chunk_count
-         FROM knowledge k
-         WHERE k.title LIKE ? OR k.source LIKE ? OR k.content LIKE ?
-         ORDER BY k.updated_at DESC LIMIT ? OFFSET ?`
-      )
-      .all(like, like, like, limit, offset);
-  }
-  return db
-    .prepare(
-      `SELECT k.id, k.title, k.source, k.kind, k.trust, k.boost, k.hits, k.created_at, k.updated_at,
-              length(k.content) AS size,
-              (SELECT COUNT(*) FROM chunks c WHERE c.knowledge_id = k.id) AS chunk_count
-       FROM knowledge k ORDER BY k.updated_at DESC LIMIT ? OFFSET ?`
-    )
-    .all(limit, offset);
+  const args = term ? [`%${term}%`, `%${term}%`, `%${term}%`, limit, offset] : [limit, offset];
+  const where = term ? 'WHERE k.title ILIKE $1 OR k.source ILIKE $2 OR k.content ILIKE $3' : '';
+  const limitIndex = term ? '$4' : '$1';
+  const offsetIndex = term ? '$5' : '$2';
+  const r = await db.query(
+    `SELECT k.id,k.title,k.source,k.kind,k.trust,k.boost,k.hits,k.created_at,k.updated_at,
+      length(k.content) AS size,(SELECT COUNT(*) FROM chunks c WHERE c.knowledge_id=k.id) AS chunk_count
+     FROM knowledge k ${where} ORDER BY k.updated_at DESC LIMIT ${limitIndex} OFFSET ${offsetIndex}`, args);
+  return r.rows;
 }
 
-export function sources() {
-  return db
-    .prepare(
-      `SELECT source, COUNT(*) AS docs, SUM(length(content)) AS bytes, MAX(updated_at) AS updated_at
-       FROM knowledge GROUP BY source ORDER BY updated_at DESC`
-    )
-    .all();
+export async function sources() {
+  const r = await db.query(
+    'SELECT source,COUNT(*) AS docs,SUM(length(content)) AS bytes,MAX(updated_at) AS updated_at FROM knowledge GROUP BY source ORDER BY updated_at DESC');
+  return r.rows;
 }
 
-export function recordFeedback({ question, chunkId, verdict }) {
-  db.prepare('INSERT INTO feedback (question, chunk_id, verdict, created_at) VALUES (?, ?, ?, ?)').run(
-    String(question || ''),
-    chunkId || null,
-    verdict === 'up' ? 'up' : 'down',
-    now()
-  );
-
-  if (chunkId) {
-    const delta = verdict === 'up' ? 0.25 : -0.3;
-    db.prepare(
-      `UPDATE knowledge SET boost = MAX(-2, MIN(4, boost + ?)), hits = MAX(0, hits + ?), updated_at = ?
-       WHERE id = (SELECT knowledge_id FROM chunks WHERE id = ?)`
-    ).run(delta, verdict === 'up' ? 1 : 0, now(), chunkId);
-    if (verdict === 'up') {
-      db.prepare('UPDATE chunks SET hits = hits + 1 WHERE id = ?').run(chunkId);
+export async function recordFeedback({ question, chunkId, verdict }) {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('INSERT INTO feedback (question,chunk_id,verdict,created_at) VALUES ($1,$2,$3,$4)',
+      [String(question || ''), chunkId || null, verdict === 'up' ? 'up' : 'down', now()]);
+    if (chunkId) {
+      const delta = verdict === 'up' ? 0.25 : -0.3;
+      await client.query(
+        `UPDATE knowledge SET boost=GREATEST(-2,LEAST(4,boost+$1)),hits=GREATEST(0,hits+$2),updated_at=$3
+         WHERE id=(SELECT knowledge_id FROM chunks WHERE id=$4)`,
+        [delta, verdict === 'up' ? 1 : 0, now(), chunkId]);
+      if (verdict === 'up') await client.query('UPDATE chunks SET hits=hits+1 WHERE id=$1',[chunkId]);
+      await client.query('INSERT INTO lessons (question,tokens,chunk_id,weight,created_at) VALUES ($1,$2,$3,$4,$5)',
+        [String(question || ''), tokenize(question).join(' '), chunkId, verdict === 'up' ? 1 : -0.8, now()]);
     }
-    db.prepare('INSERT INTO lessons (question, tokens, chunk_id, weight, created_at) VALUES (?, ?, ?, ?, ?)').run(
-      String(question || ''),
-      tokenize(question).join(' '),
-      chunkId,
-      verdict === 'up' ? 1 : -0.8,
-      now()
-    );
-  }
-
+    await client.query('COMMIT');
+  } catch (e) { await client.query('ROLLBACK'); throw e; }
+  finally { client.release(); }
   invalidateIndex();
   return true;
 }
 
-export function addAlias({ term, expansion }) {
-  const clean = String(term || '').trim();
-  const expand = String(expansion || '').trim();
-  if (!clean || !expand) throw new Error('Both term and expansion are required');
-  const existing = db.prepare('SELECT id FROM aliases WHERE lower(term) = lower(?)').get(clean);
-  if (existing) {
-    db.prepare('UPDATE aliases SET expansion = ? WHERE id = ?').run(expand, existing.id);
-  } else {
-    db.prepare('INSERT INTO aliases (term, expansion, created_at) VALUES (?, ?, ?)').run(clean, expand, now());
-  }
+export async function addAlias({ term, expansion }) {
+  const clean=String(term||'').trim(), expand=String(expansion||'').trim();
+  if(!clean||!expand) throw new Error('Both term and expansion are required');
+  const r=await db.query(
+    `INSERT INTO aliases(term,expansion,created_at) VALUES($1,$2,$3)
+     ON CONFLICT ((lower(term))) DO UPDATE SET expansion=EXCLUDED.expansion
+     RETURNING term,expansion`, [clean,expand,now()]);
   invalidateIndex();
-  return { term: clean, expansion: expand };
+  return r.rows[0];
 }
+export async function listAliases(){ return (await db.query('SELECT id,term,expansion FROM aliases ORDER BY id DESC')).rows; }
+export async function deleteAlias(id){ return (await db.query('DELETE FROM aliases WHERE id=$1',[id])).rowCount>0; }
+export async function saveMessage(role,content){ await db.query('INSERT INTO messages(role,content,created_at) VALUES($1,$2,$3)',[role,content,now()]); }
+export async function recentMessages(limit=8){ return (await db.query('SELECT role,content FROM (SELECT role,content,id FROM messages ORDER BY id DESC LIMIT $1) m ORDER BY id',[limit])).rows; }
+export async function clearMessages(){ await db.query('DELETE FROM messages'); }
 
-export function listAliases() {
-  return db.prepare('SELECT id, term, expansion FROM aliases ORDER BY id DESC').all();
+export async function stats(){
+  const [k,c,f,a,l,s]=await Promise.all([
+    db.query('SELECT COUNT(*) AS docs,COALESCE(SUM(length(content)),0) AS bytes FROM knowledge'),
+    db.query('SELECT COUNT(*) AS chunks FROM chunks'),
+    db.query("SELECT COUNT(*) AS total,COUNT(*) FILTER (WHERE verdict='up') AS up,COUNT(*) FILTER (WHERE verdict='down') AS down FROM feedback"),
+    db.query('SELECT COUNT(*) AS aliases FROM aliases'),
+    db.query('SELECT COUNT(*) AS lessons FROM lessons'),
+    sources()
+  ]);
+  return {docs:Number(k.rows[0].docs),chunks:Number(c.rows[0].chunks),bytes:Number(k.rows[0].bytes),
+    feedback:{total:Number(f.rows[0].total),up:Number(f.rows[0].up),down:Number(f.rows[0].down)},
+    aliases:Number(a.rows[0].aliases),lessons:Number(l.rows[0].lessons),sources:s.length,database:'Neon PostgreSQL'};
 }
-
-export function deleteAlias(id) {
-  return db.prepare('DELETE FROM aliases WHERE id = ?').run(id).changes > 0;
+export async function exportAll(){
+  const [k,a,f]=await Promise.all([
+    db.query('SELECT title,source,kind,content,trust FROM knowledge ORDER BY id'),
+    db.query('SELECT term,expansion FROM aliases ORDER BY id'),
+    db.query('SELECT question,verdict,created_at FROM feedback ORDER BY id')
+  ]);
+  return {exportedAt:new Date().toISOString(),knowledge:k.rows,aliases:a.rows,feedback:f.rows};
 }
-
-export function saveMessage(role, content) {
-  db.prepare('INSERT INTO messages (role, content, created_at) VALUES (?, ?, ?)').run(role, content, now());
+export async function isEmpty(){ return Number((await db.query('SELECT COUNT(*) AS n FROM knowledge')).rows[0].n)===0; }
+export async function updateKnowledgeContent(id,{title,content,trust}){
+  const old=await getKnowledge(id); if(!old)return null;
+  const client=await db.connect();
+  try{
+    await client.query('BEGIN');
+    await client.query('UPDATE knowledge SET title=$1,content=$2,trust=$3,updated_at=$4 WHERE id=$5',
+      [title??old.title,content??old.content,Number.isFinite(trust)?trust:old.trust,now(),id]);
+    if(content!=null){
+      await client.query('DELETE FROM chunks WHERE knowledge_id=$1',[id]);
+      for(const [ord,chunk] of chunkText(content).entries()){
+        const tokens=tokenize(chunk);
+        await client.query('INSERT INTO chunks(knowledge_id,ord,text,tokens,len) VALUES($1,$2,$3,$4,$5)',[id,ord,chunk,tokens.join(' '),tokens.length]);
+      }
+    }
+    await client.query('COMMIT');
+  }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
+  invalidateIndex(); return getKnowledge(id);
 }
-
-export function recentMessages(limit = 8) {
-  return db.prepare('SELECT role, content FROM messages ORDER BY id DESC LIMIT ?').all(limit).reverse();
-}
-
-export function clearMessages() {
-  db.prepare('DELETE FROM messages').run();
-}
-
-export function stats() {
-  const k = db.prepare('SELECT COUNT(*) AS docs, COALESCE(SUM(length(content)), 0) AS bytes FROM knowledge').get();
-  const c = db.prepare('SELECT COUNT(*) AS chunks FROM chunks').get();
-  const f = db
-    .prepare("SELECT COUNT(*) AS total, SUM(verdict = 'up') AS up, SUM(verdict = 'down') AS down FROM feedback")
-    .get();
-  const a = db.prepare('SELECT COUNT(*) AS aliases FROM aliases').get();
-  const lessons = db.prepare('SELECT COUNT(*) AS lessons FROM lessons').get();
-  return {
-    docs: k.docs,
-    chunks: c.chunks,
-    bytes: k.bytes,
-    feedback: { total: f.total || 0, up: f.up || 0, down: f.down || 0 },
-    aliases: a.aliases,
-    lessons: lessons.lessons,
-    sources: sources().length,
-    database: DB_PATH,
-  };
-}
-
-export function exportAll() {
-  return {
-    exportedAt: new Date().toISOString(),
-    knowledge: db.prepare('SELECT title, source, kind, content, trust FROM knowledge ORDER BY id').all(),
-    aliases: db.prepare('SELECT term, expansion FROM aliases ORDER BY id').all(),
-    feedback: db.prepare('SELECT question, verdict, created_at FROM feedback ORDER BY id').all(),
-  };
-}
-
-export function isEmpty() {
-  return db.prepare('SELECT COUNT(*) AS n FROM knowledge').get().n === 0;
-}
-
-export function updateKnowledgeContent(id, { title, content, trust }) {
-  const row = getKnowledge(id);
-  if (!row) return null;
-  db.prepare('UPDATE knowledge SET title = ?, content = ?, trust = ?, updated_at = ? WHERE id = ?').run(
-    title ?? row.title,
-    content ?? row.content,
-    Number.isFinite(trust) ? trust : row.trust,
-    now(),
-    id
-  );
-  if (content != null) {
-    db.prepare('DELETE FROM chunks WHERE knowledge_id = ?').run(id);
-    chunkText(content).forEach((text, ord) => {
-      const tokens = tokenize(text);
-      insertChunkStmt.run(id, ord, text, tokens.join(' '), tokens.length);
-    });
-  }
-  invalidateIndex();
-  return getKnowledge(id);
-}
-
-export { DB_PATH, normalizeForMatch };
+export { normalizeForMatch };
