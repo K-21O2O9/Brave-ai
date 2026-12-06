@@ -26,7 +26,7 @@ function cleanTopic(original, type) {
     .replace(/\b(?:a|an|the|please|me|my|our|some|complete|original)\b/gi, ' ')
     .replace(new RegExp('\\b' + type + 's?\\b', 'gi'), ' ')
     .replace(/\b(?:about|on|regarding|concerning|based on|format)\b/gi, ' ')
-    .replace(/\b(?:concise|standard|detailed|comprehensive|professional|academic|scientific|technical)\b/gi, ' ')
+    .replace(/\b(?:document|file|concise|standard|detailed|comprehensive|professional|academic|scientific|technical)\b/gi, ' ')
     .replace(/\s+/g, ' ')
     .replace(/^[\s:,-]+|[\s:,.!?-]+$/g, '')
     .trim();
