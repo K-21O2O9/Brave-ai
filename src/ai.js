@@ -117,9 +117,9 @@ export async function generateWithAI({
   ].filter(Boolean).join('\n');
 
   const prompt = [
-    'USER REQUEST / OPERATION:\n' + question,
-    history ? 'RECENT CONTEXT:\n' + history : '',
-    context.length ? 'RELEVANT KNOWLEDGE EXCERPTS (use only if relevant):\n' + context.map((c, i) => '[Source ' + (i + 1) + ': ' + c.title + ' | ' + c.source + ']\n' + c.text).join('\n\n') : '',
+    'USER REQUEST / OPERATION:\n' + compactQuestion,
+    compactHistory ? 'RECENT CONTEXT:\n' + compactHistory : '',
+    compactContext.length ? 'RELEVANT KNOWLEDGE EXCERPTS (use only if relevant):\n' + compactContext.map((c, i) => '[Source ' + (i + 1) + ': ' + c.title + ' | ' + c.source + ']\n' + c.text).join('\n\n') : '',
     mode === 'document' ? 'Return the complete document in Markdown. Do not return a plan instead of the document.' : '',
   ].filter(Boolean).join('\n\n');
 
