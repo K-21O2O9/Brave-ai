@@ -85,6 +85,24 @@ npx wrangler d1 migrations apply k2-x --remote
 - Do not commit access keys or GitHub tokens. Public GitHub imports do not need a token; private imports need a read-only token supplied for that request.
 - Cloudflare can change plan allowances. Check the current limits at https://developers.cloudflare.com/workers/platform/pricing/ and https://developers.cloudflare.com/d1/platform/limits/.
 
+## Deploy from the Cloudflare dashboard (no terminal)
+
+You can deploy from a phone or browser using Cloudflare's GitHub integration:
+
+1. In Cloudflare, open **Workers & Pages** and choose **Create application**.
+2. Choose **GitHub**, authorize Cloudflare if asked, and select this repository.
+3. Select the `cloudflare-free` branch. The Worker name must be exactly `k2-x`, matching `wrangler.toml`.
+4. Before deploying, create a D1 database named `k2-x` from **Storage & databases → D1 SQL Database → Create database**.
+5. Open the new D1 database's settings, copy its database ID, and replace `REPLACE_WITH_YOUR_D1_DATABASE_ID` in `wrangler.toml` on the `cloudflare-free` branch.
+6. Open the D1 database's **Console** and run the complete SQL from `migrations/0001_init.sql`. This creates the tables used by K2-X.
+7. In the Worker build configuration, use the repository root (no separate build command is required for the plain JavaScript Worker). Save and deploy.
+8. After the first deployment, open the Worker → **Settings → Variables and Secrets**. Add a secret named `K2X_ACCESS_KEY` and choose a long password. Save it and redeploy if prompted.
+9. Open the Worker `workers.dev` URL. Enter your access key when the app requests it.
+
+Cloudflare's Git integration can automatically rebuild and deploy future commits to the connected branch. The Git integration setup is documented at https://developers.cloudflare.com/workers/ci-cd/builds/. D1 can also be created and managed from the dashboard: https://developers.cloudflare.com/d1/get-started/.
+
+**Do not deploy before replacing the placeholder database ID and creating the D1 tables.** The Worker needs the `DB` binding and the schema before its API can work.
+
 ## Local Node.js development
 
 The original Express + `better-sqlite3` server is retained for local development:
