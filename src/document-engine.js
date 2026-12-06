@@ -121,7 +121,9 @@ function splitIntoSections(content, maxChars = 6500) {
   const blocks = [];
   let current = [];
   for (const line of lines) {
-    if (/^#{1,2}\s+/.test(line) && current.length && current.join('\n').length > 300) {
+    if (/^#{1,2}\s+/.test(line) && current.length &&
+      (current.join('\n').length > 300 ||
+        (/^#\s+/.test(current[0]) && !current.some((part) => /^##\s+/.test(part))))) {
       blocks.push(current.join('\n').trim());
       current = [];
     }
@@ -151,8 +153,9 @@ function targetedIndexes(parts, instruction) {
   const prompt = instruction.toLowerCase();
   const number = prompt.match(/\b(?:section|chapter|part)\s+(\d{1,2})\b/);
   if (number) {
-    const index = Number(number[1]) - 1;
-    return index >= 0 && index < parts.length ? [index] : [];
+    const titleOffset = parts[0] && /^#\s+/.test(parts[0]) && !/^##\s+/m.test(parts[0]) ? 1 : 0;
+    const index = Number(number[1]) - 1 + titleOffset;
+    return index >= titleOffset && index < parts.length ? [index] : [];
   }
   const specific = /\b(?:only|just|specifically|in the|inside|under)\b/.test(prompt);
   if (specific) {
@@ -199,6 +202,6 @@ export async function editDocument({ content, instructions, title = 'Edited docu
     summary: targets.length
       ? `Applied the requested changes to ${changed.length} targeted section(s). Other sections were retained from the original.`
       : `Processed ${changed.length} document section(s) and preserved the original section order.`,
-    changes: changed.map((index) => ({ section: index + 1 - (parts[0] && /^#\\s+/.test(parts[0]) && !/^##\\s+/m.test(parts[0]) ? 1 : 0), before: parts[index], after: revised[index] })),
+    changes: changed.map((index) => ({ section: index + 1 - (parts[0] && /^#\s+/.test(parts[0]) && !/^##\s+/m.test(parts[0]) ? 1 : 0), before: parts[index], after: revised[index] })),
   };
 }
