@@ -1,7 +1,7 @@
-/* Brave AI frontend: vanilla JS, no build step, no API keys. */
+/* Raven AI frontend: vanilla JS, no build step, no API keys. */
 
 const state = {
-  accessKey: localStorage.getItem('brave.key') || '',
+  accessKey: localStorage.getItem('raven.key') || '',
   history: [],
   lastAnswer: null,
   busy: false,
@@ -21,13 +21,13 @@ function toast(message, bad = false) {
 
 async function api(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
-  if (state.accessKey) headers['x-brave-key'] = state.accessKey;
+  if (state.accessKey) headers['x-raven-key'] = state.accessKey;
   const res = await fetch(path, { ...options, headers });
   if (res.status === 401) {
-    const key = prompt('This Brave instance is locked. Enter your access key:');
+    const key = prompt('This Raven instance is locked. Enter your access key:');
     if (key) {
       state.accessKey = key.trim();
-      localStorage.setItem('brave.key', state.accessKey);
+      localStorage.setItem('raven.key', state.accessKey);
       return api(path, options);
     }
     throw new Error('Locked. Access key required.');
@@ -119,7 +119,7 @@ function addBotAnswer(data) {
     <div class="actions">
       <button class="icon-btn" data-fb="up">Helpful</button>
       <button class="icon-btn" data-fb="down">Wrong</button>
-      <button class="icon-btn" data-teach="1">Teach Brave</button>
+      <button class="icon-btn" data-teach="1">Teach Raven</button>
     </div>`;
 
   el.querySelector('[data-fb="up"]').addEventListener('click', (e) => sendFeedback(e.currentTarget, data, 'up'));
