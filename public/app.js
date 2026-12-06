@@ -62,7 +62,7 @@ async function checkHealth() {
   try {
     const data = await api('/api/health');
     $('#dot').className = 'dot ok';
-    $('#statusText').textContent = data.locked ? 'locked · ready' : 'online';
+    $('#statusText').textContent = (data.locked ? 'locked · ' : '') + (data.ai && data.ai.ready ? data.ai.provider + ' ready' : 'AI not configured');
   } catch {
     $('#dot').className = 'dot err';
     $('#statusText').textContent = 'offline';
@@ -99,8 +99,8 @@ function addBotAnswer(data) {
   const conf = Number(data.confidence) || 0;
   const cls = conf >= 70 ? 'high' : conf >= 40 ? '' : 'low';
   const meta = `<div class="meta">
-      <span class="confidence ${cls}">${data.grounded ? conf + '% match' : 'no source found'}</span>
-      <span>${data.sources && data.sources.length ? data.sources.length + ' source' + (data.sources.length > 1 ? 's' : '') : 'not in database'}</span>
+      <span class="confidence ${cls}">${data.ai ? escapeHtml(data.provider + ' · AI') : data.grounded ? conf + '% knowledge match' : 'no knowledge source'}</span>
+      <span>${data.sources && data.sources.length ? data.sources.length + ' knowledge source' + (data.sources.length > 1 ? 's' : '') : 'general model knowledge'}</span>
     </div>`;
 
   const sources = (data.sources || [])
@@ -117,21 +117,36 @@ function addBotAnswer(data) {
     ${meta}
     ${sources ? `<div class="sources">${sources}</div>` : ''}
     <div class="actions">
-      ${data.document ? '<button class="icon-btn" data-download="1">Download draft</button>' : ''}
+      ${data.document ? '<button class="icon-btn" data-download="1">Download ' + (data.outputFormat === 'pdf' ? 'PDF' : data.outputFormat === 'txt' ? 'TXT' : 'Markdown') + '</button>' : ''}
       <button class="icon-btn" data-fb="up">Helpful</button>
       <button class="icon-btn" data-fb="down">Wrong</button>
       <button class="icon-btn" data-teach="1">Teach K2-X</button>
     </div>`;
 
   const download = el.querySelector('[data-download]');
-  if (download) download.addEventListener('click', () => {
-    const blob = new Blob([data.answer || ''], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = (data.documentTitle || 'k2-x-document').replace(/[^a-z0-9-_]+/gi, '-').toLowerCase() + '.md';
-    link.click();
-    URL.revokeObjectURL(url);
+  if (download) download.addEventListener('click', async () => {
+    try {
+      const format = data.outputFormat || 'markdown';
+      if (format === 'pdf') {
+        const headers = { 'Content-Type': 'application/json' };
+        if (state.accessKey) headers['x-k2-x-key'] = state.accessKey;
+        const response = await fetch('/api/document/pdf', { method: 'POST', headers, body: JSON.stringify({ title: data.documentTitle || 'K2-X Document', content: data.answer || '' }) });
+        if (!response.ok) { const error = await response.json().catch(() => ({})); throw new Error(error.error || 'PDF export failed.'); }
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a'); link.href = url;
+        link.download = (data.documentTitle || 'k2-x-document').replace(/[^a-z0-9-_]+/gi, '-').toLowerCase() + '.pdf';
+        link.click(); setTimeout(() => URL.revokeObjectURL(url), 1500);
+      } else {
+        const extension = format === 'txt' ? 'txt' : 'md';
+        const mime = format === 'txt' ? 'text/plain;charset=utf-8' : 'text/markdown;charset=utf-8';
+        const blob = new Blob([data.answer || ''], { type: mime });
+        const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url;
+        link.download = (data.documentTitle || 'k2-x-document').replace(/[^a-z0-9-_]+/gi, '-').toLowerCase() + '.' + extension;
+        link.click(); setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
+      toast('Document exported.');
+    } catch (error) { toast(error.message, true); }
   });
   el.querySelector('[data-fb="up"]').addEventListener('click', (e) => sendFeedback(e.currentTarget, data, 'up'));
   el.querySelector('[data-fb="down"]').addEventListener('click', (e) => sendFeedback(e.currentTarget, data, 'down'));
@@ -435,6 +450,20 @@ $('#historyClear').addEventListener('click', async () => {
   } catch (err) {
     toast(err.message, true);
   }
+});
+
+/* ---------- document studio ---------- */
+$('#createForm').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const subject = $('#docTopic').value.trim();
+  if (!subject) return toast('Describe the document first.', true);
+  const type = $('#docType').value;
+  const format = $('#docFormat').value;
+  const audience = $('#docAudience').value;
+  const depth = $('#docLength').value;
+  const prompt = 'Create a ' + type + ' about ' + subject + ' in ' + format + ' format. Audience: ' + audience + '. Depth: ' + depth + '. Write the complete original document, not an outline.';
+  showTab('ask');
+  ask(prompt);
 });
 
 /* ---------- boot ---------- */
