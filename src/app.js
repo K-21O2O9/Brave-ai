@@ -1,0 +1,246 @@
+import express from 'express';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  addAlias,
+  addKnowledge,
+  clearMessages,
+  deleteAlias,
+  exportAll,
+  getKnowledge,
+  isEmpty,
+  listAliases,
+  listKnowledge,
+  recentMessages,
+  recordFeedback,
+  removeKnowledge,
+  saveMessage,
+  sources,
+  stats,
+  updateKnowledgeContent,
+  upsertBySource,
+} from './db.js';
+import { answerQuestion } from './answer.js';
+import { fetchRepoDocs } from './github.js';
+import { seed } from './seed.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC_DIR = path.join(__dirname, '..', 'public');
+const ACCESS_KEY = String(process.env.RAVEN_ACCESS_KEY || '').trim();
+
+export function createApp() {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '25mb' }));
+
+  // Optional single-user lock. Set RAVEN_ACCESS_KEY on Render to protect your instance.
+  app.use('/api', (req, res, next) => {
+    if (!ACCESS_KEY) return next();
+    if (req.path === '/health') return next();
+    const supplied = req.get('x-raven-key') || req.query.key;
+    if (supplied && supplied === ACCESS_KEY) return next();
+    res.status(401).json({ error: 'Locked. Enter the Raven access key.' });
+  });
+
+  if (isEmpty() && process.env.RAVEN_AUTO_SEED !== 'false') seed({ silent: true });
+
+  app.get('/api/health', (req, res) => {
+    res.json({ ok: true, name: 'Raven AI', version: '1.0.0', locked: Boolean(ACCESS_KEY), time: new Date().toISOString() });
+  });
+
+  app.get('/api/stats', (req, res) => {
+    res.json(stats());
+  });
+
+  app.post('/api/ask', (req, res) => {
+    try {
+      const question = String(req.body?.question || '').trim();
+      if (!question) return res.status(400).json({ error: 'Ask a question first.' });
+      if (question.length > 4000) return res.status(400).json({ error: 'Question is too long (4000 chars max).' });
+
+      const includeHistory = req.body?.history !== false;
+      const lastUser = includeHistory
+        ? recentMessages(6).filter((m) => m.role === 'user').slice(-1)[0]?.content || ''
+        : '';
+
+      const result = answerQuestion(req.app.locals.db, question, { context: lastUser });
+      saveMessage('user', question);
+      saveMessage('assistant', result.answer);
+
+      res.json({
+        ...result,
+        question,
+        learnedSources: result.sources.length,
+        at: new Date().toISOString(),
+      });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.get('/api/knowledge', (req, res) => {
+    const limit = Math.min(Number(req.query.limit) || 50, 200);
+    const offset = Math.max(Number(req.query.offset) || 0, 0);
+    res.json({
+      items: listKnowledge({ q: req.query.q || '', limit, offset }),
+      sources: sources(),
+      total: stats().docs,
+    });
+  });
+
+  app.post('/api/knowledge', (req, res) => {
+    try {
+      const docs = Array.isArray(req.body?.documents) ? req.body.documents : [req.body];
+      const created = [];
+      for (const doc of docs) {
+        if (!doc || !String(doc.content || '').trim()) continue;
+        const payload = {
+          title: doc.title || 'Untitled note',
+          source: doc.source || `manual:${Date.now()}`,
+          kind: doc.kind || 'note',
+          content: doc.content,
+          trust: Number(doc.trust) || 1,
+        };
+        created.push(doc.replace ? upsertBySource(payload) : addKnowledge(payload));
+      }
+      if (!created.length) return res.status(400).json({ error: 'Nothing to save: content is required.' });
+      res.status(201).json({ created: created.length, items: created.map((d) => d && { id: d.id, title: d.title }) });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.get('/api/knowledge/:id', (req, res) => {
+    const row = getKnowledge(Number(req.params.id));
+    if (!row) return res.status(404).json({ error: 'Not found' });
+    res.json(row);
+  });
+
+  app.patch('/api/knowledge/:id', (req, res) => {
+    const row = updateKnowledgeContent(Number(req.params.id), req.body || {});
+    if (!row) return res.status(404).json({ error: 'Not found' });
+    res.json(row);
+  });
+
+  app.delete('/api/knowledge/:id', (req, res) => {
+    const ok = removeKnowledge(Number(req.params.id));
+    if (!ok) return res.status(404).json({ error: 'Not found' });
+    res.json({ deleted: true });
+  });
+
+  // Teach Raven: a high-trust note plus a learned alias between the question and its answer.
+  app.post('/api/teach', (req, res) => {
+    try {
+      const question = String(req.body?.question || '').trim();
+      const answer = String(req.body?.answer || '').trim();
+      if (!question || !answer) return res.status(400).json({ error: 'Both question and answer are required.' });
+
+      const doc = addKnowledge({
+        title: `Taught: ${question.slice(0, 140)}`,
+        source: 'taught',
+        kind: 'qa',
+        content: `Question: ${question}\n\nAnswer: ${answer}`,
+        trust: 2.5,
+      });
+      if (req.body?.alias) addAlias({ term: question, expansion: answer });
+      res.status(201).json({ id: doc.id, title: doc.title, taught: true });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/feedback', (req, res) => {
+    try {
+      const question = String(req.body?.question || '').trim();
+      const chunkId = Number(req.body?.chunkId) || null;
+      const verdict = req.body?.verdict === 'up' ? 'up' : 'down';
+      if (!question) return res.status(400).json({ error: 'Question is required.' });
+      recordFeedback({ question, chunkId, verdict });
+      res.json({ ok: true, verdict, stats: stats().feedback });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.get('/api/aliases', (req, res) => res.json({ items: listAliases() }));
+
+  app.post('/api/aliases', (req, res) => {
+    try {
+      res.status(201).json(addAlias({ term: req.body?.term, expansion: req.body?.expansion }));
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.delete('/api/aliases/:id', (req, res) => {
+    const ok = deleteAlias(Number(req.params.id));
+    if (!ok) return res.status(404).json({ error: 'Not found' });
+    res.json({ deleted: true });
+  });
+
+  app.get('/api/export', (req, res) => {
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Disposition', `attachment; filename="raven-knowledge-${stamp}.json"`);
+    res.json(exportAll());
+  });
+
+  app.post('/api/github/import', async (req, res) => {
+    try {
+      const repo = req.body?.repo;
+      const token = String(req.body?.token || process.env.GITHUB_TOKEN || '').trim() || undefined;
+      const maxFiles = Number(req.body?.maxFiles) || 40;
+      const result = await fetchRepoDocs({ repo, token, maxFiles, branch: req.body?.branch });
+
+      let imported = 0;
+      for (const doc of result.docs) {
+        upsertBySource(doc);
+        imported += 1;
+      }
+
+      res.json({
+        repo: `${result.owner}/${result.repo}`,
+        branch: result.branch,
+        imported,
+        truncated: result.truncated,
+        note:
+          imported === 0
+            ? 'No readable text files were found in that repository.'
+            : `Indexed ${imported} files. Ask Raven about that repository now.`,
+      });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.get('/api/github/repos', (req, res) => {
+    const rows = sources().filter((s) => s.source.startsWith('github:'));
+    const repos = new Map();
+    for (const row of rows) {
+      const parts = row.source.split('/');
+      const key = `${parts[0]}/br:${parts[1] || ''}`;
+      const current = repos.get(key) || { repo: `${parts[0].replace('github:', '')}/${parts[1] || ''}`, files: 0, updated_at: 0 };
+      current.files += row.docs;
+      current.updated_at = Math.max(current.updated_at, row.updated_at);
+      repos.set(key, current);
+    }
+    res.json({ items: [...repos.values()] });
+  });
+
+  app.post('/api/messages/clear', (req, res) => {
+    clearMessages();
+    res.json({ ok: true });
+  });
+
+  app.use(express.static(PUBLIC_DIR, { extensions: ['html'] }));
+  app.get('*', (req, res) => {
+    if (req.path.startsWith('/api')) return res.status(404).json({ error: 'Unknown API route' });
+    res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+  });
+
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    res.status(500).json({ error: err.message || 'Server error' });
+  });
+
+  return app;
+}
