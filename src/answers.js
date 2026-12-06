@@ -64,7 +64,7 @@ export async function answerQuestion(db, question, { limit = 6, maxSentences = 5
       ...sections.flatMap((section) => [`## ${section.title.replace(/^.*\//, '').replace(/\.[^.]+$/, '').replace(/[-_]/g, ' ')}`, ...section.lines.map((line) => `- ${line}`), '']),
       '## References',
       ...results.slice(0, 6).map((r, i) => `${i + 1}. ${r.title} — ${r.source}`),
-    ].join('\\n');
+    ].join('\n');
     return {
       answer: document,
       document: true,
