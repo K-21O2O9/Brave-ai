@@ -20,7 +20,7 @@ import {
   updateKnowledgeContent,
   upsertBySource,
 } from './db.js';
-import { answerQuestion } from './answer.js';
+import { answerQuestion } from './answers.js';
 import { fetchRepoDocs } from './github.js';
 import { seed } from './seed.js';
 
