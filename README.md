@@ -1,12 +1,12 @@
 # K2-X AI
 
-A private, single-user knowledge assistant that answers from your documents, cites its sources, learns from feedback, and indexes GitHub repositories.
+A private, single-user AI assistant by K210209 Studios. Gemini and Groq provide natural-language reasoning and original writing; Neon stores your knowledge, memory, lessons and indexed GitHub repositories.
 
 **Hosting: Render. Database: Neon PostgreSQL. No Cloudflare, no SQLite, and no Render disk required.**
 
 ## Features
 - Hybrid BM25 retrieval with phrase matching, aliases, trust weights and learned feedback.
-- Grounded extractive answers with source citations and refusal when evidence is missing.
+- Generative reasoning through Gemini and Groq, with automatic provider fallback.\n- Retrieval-augmented answers that use relevant knowledge and ignore unrelated files.\n- Original reports, essays, letters, study notes and guides.\n- PDF, Markdown and plain-text document exports with K210209 Studios branding.
 - Add, edit, delete, teach and export knowledge.
 - Import public or private GitHub repositories.
 - Mobile-first chat, knowledge, GitHub and learning tabs.
@@ -26,12 +26,12 @@ Set `DATABASE_URL` in `.env` to your **pooled** Neon connection string. K2-X cre
 3. Set these environment variables in Render:
    - `DATABASE_URL`: Neon pooled PostgreSQL connection string. Store as a secret; never commit it.
    - `K2X_ACCESS_KEY`: long random value to protect the app.
-   - `K2X_AUTO_SEED`: `true` to seed an empty database.
+   - `K2X_AUTO_SEED`: `true` to seed an empty database.\n   - `GEMINI_API_KEY`: your Gemini API key (recommended primary model).\n   - `GROQ_API_KEY`: your Groq API key (automatic fallback).\n   - `AI_PROVIDER`: `auto`, `gemini` or `groq` (default `auto`).\n   - `GEMINI_MODEL` / `GROQ_MODEL`: optional model overrides.
    - `NODE_ENV`: `production`.
 
 The included `render.yaml` declares `DATABASE_URL` as a secret input and generates an access key. No Render disk is configured: Neon stores data independently of Render deploys and restarts.
 
-## Database
+## Generative AI\nK2-X keeps provider credentials on the server. Add `GEMINI_API_KEY` and/or `GROQ_API_KEY` in Render → your K2-X service → Environment. Never paste keys into the browser, GitHub source, or a public issue. In `auto` mode, K2-X tries Gemini first and falls back to Groq if the first provider is unavailable. The health endpoint reports which provider is configured, never the secret.\n\nWithout either key, K2-X can still retrieve and quote stored knowledge, but original generative writing is unavailable.\n\n## Database
 K2-X uses the existing Neon production branch and the PostgreSQL `pg` driver. Its schema is initialized automatically:
 - `knowledge` and `chunks`
 - `feedback` and `lessons`
@@ -61,4 +61,4 @@ When `K2X_ACCESS_KEY` is set, send it in the `x-k2-x-key` header.
 Set `TEST_DATABASE_URL` to a **separate disposable Neon test branch** before running `npm test`. The smoke test writes test data; never point it at production.
 
 ## Accuracy
-K2-X does not call an external language model. It retrieves relevant passages, scores their coverage, and composes answers from source sentences. If evidence is insufficient, it refuses rather than inventing an answer.
+K2-X uses a generative model for natural-language answers and original documents. Retrieved repository and user knowledge is supplied only when it is relevant. For project-specific questions, the model is instructed not to invent unsupported implementation details. General educational and writing requests can use the model's learned knowledge. Sources are shown separately from generated content.
