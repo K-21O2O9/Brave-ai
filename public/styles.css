@@ -660,4 +660,5 @@ button:disabled {
     top: 68px;
   }
 }
-\n.studio-mark{padding:1rem .75rem calc(env(safe-area-inset-bottom) + 1rem);text-align:center;color:#8f7780;font-size:.72rem;letter-spacing:.04em;border-top:1px solid rgba(225,29,72,.16);background:#080607}.studio-mark strong{color:#fb7185;font-weight:700}\n
+
+.studio-mark{padding:1rem .75rem calc(env(safe-area-inset-bottom) + 1rem);text-align:center;color:#8f7780;font-size:.72rem;letter-spacing:.04em;border-top:1px solid rgba(225,29,72,.16);background:#080607}.studio-mark strong{color:#fb7185;font-weight:700}
