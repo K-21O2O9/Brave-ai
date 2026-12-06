@@ -60,7 +60,7 @@ export async function createApp() {
 
       const includeHistory = req.body?.history !== false;
       const lastUser = includeHistory
-        ? await recentMessages(6).filter((m) => m.role === 'user').slice(-1)[0]?.content || ''
+        ? (await recentMessages(6)).filter((m) => m.role === 'user').slice(-1)[0]?.content || ''
         : '';
 
       const result = await answerQuestion(req.app.locals.db, question, { context: lastUser });
@@ -164,7 +164,7 @@ export async function createApp() {
 
   app.get('/api/aliases', async (req, res) => res.json({ items: await listAliases() }));
 
-  app.post('/api/aliases', (req, res) => {
+  app.post('/api/aliases', async (req, res) => {
     try {
       res.status(201).json(await addAlias({ term: req.body?.term, expansion: req.body?.expansion }));
     } catch (err) {
