@@ -16,7 +16,22 @@ assert.equal(createForm.isDocument, true);
 assert.equal(createForm.format, 'pdf');
 assert.equal(createForm.topic, 'carrots');
 
-const normalQuestion = understandRequest('How do carrots grow?');
+
+const detailedStars = understandRequest('Create a detailed document about stars in pdf format. Audience: professional audience. Depth: comprehensive. Write the complete original document, not an outline.');
+assert.equal(detailedStars.isDocument, true);
+assert.equal(detailedStars.format, 'pdf');
+assert.equal(detailedStars.topic, 'stars');
+assert.equal(detailedStars.type, 'document');
+
+const docxRequest = understandRequest('Create a comprehensive research paper about stellar evolution in DOCX format.');
+assert.equal(docxRequest.isDocument, true);
+assert.equal(docxRequest.format, 'docx');
+assert.equal(docxRequest.topic, 'stellar evolution');
+
+const editRequest = understandRequest('Proofread this document and correct grammar without changing its meaning.');
+assert.equal(editRequest.isDocument, true);
+assert.equal(editRequest.isEdit, true);
+\nconst normalQuestion = understandRequest('How do carrots grow?');
 assert.equal(normalQuestion.isDocument, false);
 
 const markdown = understandRequest('Write study notes about photosynthesis in markdown');
