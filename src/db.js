@@ -71,6 +71,26 @@ export async function initializeDatabase() {
       content TEXT NOT NULL,
       created_at BIGINT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS k2_documents (
+      id BIGSERIAL PRIMARY KEY,
+      title TEXT NOT NULL,
+      content TEXT NOT NULL,
+      format TEXT NOT NULL DEFAULT 'markdown',
+      source_name TEXT NOT NULL DEFAULT '',
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_k2_documents_updated ON k2_documents(updated_at DESC);
+    CREATE TABLE IF NOT EXISTS k2_document_revisions (
+      id BIGSERIAL PRIMARY KEY,
+      document_id BIGINT NOT NULL REFERENCES k2_documents(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      content TEXT NOT NULL,
+      format TEXT NOT NULL,
+      note TEXT NOT NULL DEFAULT '',
+      created_at BIGINT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_k2_document_revisions_doc ON k2_document_revisions(document_id, created_at DESC);
   `);
 }
 
@@ -250,3 +270,85 @@ export async function updateKnowledgeContent(id,{title,content,trust}){
   invalidateIndex(); return getKnowledge(id);
 }
 export { normalizeForMatch };
+
+
+/* K2-X document library: originals and immutable snapshots of earlier revisions. */
+export async function saveDocument({ id = null, title, content, format = 'markdown', sourceName = '', note = 'Saved document' }) {
+  const name = String(title || 'Untitled document').slice(0, 300);
+  const body = String(content || '');
+  if (!body.trim()) throw new Error('Document content is required.');
+  if (body.length > 150000) throw new Error('Document content exceeds the 150,000 character limit.');
+  const fmt = ['pdf', 'docx', 'markdown', 'txt'].includes(format) ? format : 'markdown';
+  const ts = now();
+  const client = await db.connect();
+  let row;
+  try {
+    await client.query('BEGIN');
+    if (id) {
+      const existing = await client.query('SELECT * FROM k2_documents WHERE id=$1 FOR UPDATE', [Number(id)]);
+      if (existing.rows[0]) {
+        const current = existing.rows[0];
+        await client.query(
+          'INSERT INTO k2_document_revisions(document_id,title,content,format,note,created_at) VALUES($1,$2,$3,$4,$5,$6)',
+          [current.id, current.title, current.content, current.format, String(note || 'Updated document').slice(0, 300), ts]
+        );
+        const updated = await client.query(
+          'UPDATE k2_documents SET title=$1,content=$2,format=$3,source_name=$4,updated_at=$5 WHERE id=$6 RETURNING *',
+          [name, body, fmt, String(sourceName || current.source_name || '').slice(0, 240), ts, current.id]
+        );
+        row = updated.rows[0];
+      }
+    }
+    if (!row) {
+      const created = await client.query(
+        'INSERT INTO k2_documents(title,content,format,source_name,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$5) RETURNING *',
+        [name, body, fmt, String(sourceName || '').slice(0, 240), ts]
+      );
+      row = created.rows[0];
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+  return row;
+}
+
+export async function listDocuments({ q = '', limit = 40 } = {}) {
+  const term = String(q || '').trim();
+  const cap = Math.max(1, Math.min(Number(limit) || 40, 100));
+  const result = term
+    ? await db.query(
+      'SELECT id,title,format,source_name,length(content) AS characters,created_at,updated_at FROM k2_documents WHERE title ILIKE $1 OR source_name ILIKE $1 ORDER BY updated_at DESC LIMIT $2',
+      ['%' + term + '%', cap])
+    : await db.query(
+      'SELECT id,title,format,source_name,length(content) AS characters,created_at,updated_at FROM k2_documents ORDER BY updated_at DESC LIMIT $1',
+      [cap]);
+  return result.rows;
+}
+
+export async function getDocument(id) {
+  const result = await db.query('SELECT * FROM k2_documents WHERE id=$1', [Number(id)]);
+  return result.rows[0] || null;
+}
+
+export async function deleteDocument(id) {
+  return (await db.query('DELETE FROM k2_documents WHERE id=$1', [Number(id)])).rowCount > 0;
+}
+
+export async function listDocumentRevisions(documentId) {
+  return (await db.query(
+    'SELECT id,document_id,title,format,note,created_at,length(content) AS characters FROM k2_document_revisions WHERE document_id=$1 ORDER BY created_at DESC,id DESC LIMIT 30',
+    [Number(documentId)]
+  )).rows;
+}
+
+export async function getDocumentRevision(documentId, revisionId) {
+  const result = await db.query(
+    'SELECT * FROM k2_document_revisions WHERE document_id=$1 AND id=$2',
+    [Number(documentId), Number(revisionId)]
+  );
+  return result.rows[0] || null;
+}
