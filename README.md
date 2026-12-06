@@ -1,4 +1,4 @@
-# Brave AI
+# Raven AI
 
 A private AI that answers from **your own database**, shows its sources, learns from your feedback, and
 can index your GitHub repositories. **No API keys and no external AI service**: retrieval and answering
@@ -13,7 +13,7 @@ Built to be hosted on **Render** as one Node web service.
 | Feature | How it works |
 | --- | --- |
 | Answers questions from your data | Hybrid retrieval: BM25 term scoring, exact-phrase matching, title/source matching, trust weights, and chunked documents stored in SQLite |
-| Stays accurate | Answers are extracted from retrieved sentences only, with a confidence score and sources. If the best passage does not cover enough of the question, Brave says "not in my knowledge base" instead of guessing |
+| Stays accurate | Answers are extracted from retrieved sentences only, with a confidence score and sources. If the best passage does not cover enough of the question, Raven says "not in my knowledge base" instead of guessing |
 | Learns | Thumbs up / down permanently boosts or demotes the exact source used, and records a lesson so a similar question prefers that source next time. Taught facts are stored at high trust. Query aliases teach your wording |
 | Connects to GitHub | Imports a repo's code, docs and config via the public GitHub API (no token for public repos) and answers questions with file citations |
 | Hosts on Render | `render.yaml` included: build `npm install`, start `npm start`, health check `/api/health`, persistent disk at `/var/data` |
@@ -27,20 +27,20 @@ npm start
 # open http://localhost:3000
 ```
 
-The database is created automatically at `data/brave.db` and seeded with five starter documents that
-explain Brave itself, so the chat works immediately.
+The database is created automatically at `data/raven.db` and seeded with five starter documents that
+explain Raven itself, so the chat works immediately.
 
 Optional `.env` (copy from `.env.example`):
 
 ```
 PORT=3000
-DATABASE_PATH=./data/brave.db
-BRAVE_ACCESS_KEY=
-BRAVE_AUTO_SEED=true
+DATABASE_PATH=./data/raven.db
+RAVEN_ACCESS_KEY=
+RAVEN_AUTO_SEED=true
 ```
 
-`BRAVE_ACCESS_KEY` is an app lock, not an AI key. Set any long random string and the browser asks for it
-once; every API call then sends it in the `x-brave-key` header. Leave it empty for local use.
+`RAVEN_ACCESS_KEY` is an app lock, not an AI key. Set any long random string and the browser asks for it
+once; every API call then sends it in the `x-raven-key` header. Leave it empty for local use.
 
 ## Deploy on Render
 
@@ -48,7 +48,7 @@ once; every API call then sends it in the `x-brave-key` header. Leave it empty f
 
 1. Push this folder to a GitHub repository.
 2. In Render: **New +** -> **Blueprint**, pick the repo. Render reads `render.yaml`.
-3. Deploy. Render generates `BRAVE_ACCESS_KEY` for you; copy its value from the service's Environment tab.
+3. Deploy. Render generates `RAVEN_ACCESS_KEY` for you; copy its value from the service's Environment tab.
 4. Open the Render URL on your phone, paste the access key when prompted.
 
 ### Option B - Manual web service
@@ -56,8 +56,8 @@ once; every API call then sends it in the `x-brave-key` header. Leave it empty f
 1. **New +** -> **Web Service**, pick the repo.
 2. Runtime: Node. Build command: `npm install`. Start command: `npm start`.
 3. Environment variables:
-   - `BRAVE_ACCESS_KEY` = a long random string (locks the app)
-   - `DATABASE_PATH` = `/var/data/brave.db`
+   - `RAVEN_ACCESS_KEY` = a long random string (locks the app)
+   - `DATABASE_PATH` = `/var/data/raven.db`
    - `NODE_ENV` = `production`
 4. Add a **Disk**: mount path `/var/data`, 1 GB. (Render disks need a paid instance type.)
 
@@ -72,8 +72,8 @@ No secrets are needed in the project. Do not commit `.env` (already in `.gitigno
 ## Use it
 
 ### Ask
-Type a question. Brave replies with the answer, a match percentage, and the documents it used. Buttons
-under each answer: **Helpful**, **Wrong** (both train the ranking), and **Teach Brave**.
+Type a question. Raven replies with the answer, a match percentage, and the documents it used. Buttons
+under each answer: **Helpful**, **Wrong** (both train the ranking), and **Teach Raven**.
 
 ### Knowledge
 Add a title, a source label, and the text. Files `.txt .md .csv .json .yml .yaml` can be loaded and
@@ -92,8 +92,8 @@ hour; if you hit the limit, wait a few minutes.
 Re-importing a repo replaces its previously indexed files (matched by source path).
 
 ### Learn
-- **Teach Brave** stores a question + answer at high trust. Tick the alias box to also learn the wording.
-- **Query aliases**: if you say "deploy" and your docs say "release pipeline", add that mapping and Brave
+- **Teach Raven** stores a question + answer at high trust. Tick the alias box to also learn the wording.
+- **Query aliases**: if you say "deploy" and your docs say "release pipeline", add that mapping and Raven
   searches both.
 - **Learning stats**: documents, chunks, sources, helpful votes, lessons, aliases.
 - **Download backup**: full JSON export of knowledge, aliases and feedback.
@@ -116,14 +116,14 @@ Re-importing a repo replaces its previously indexed files (matched by source pat
 | GET | `/api/github/repos` | Imported repos |
 | GET | `/api/export` | JSON backup |
 
-Add `x-brave-key: <BRAVE_ACCESS_KEY>` to every request when the lock is enabled.
+Add `x-raven-key: <RAVEN_ACCESS_KEY>` to every request when the lock is enabled.
 
 ## How accuracy works (no hallucination)
 
 1. Your question is tokenized and stemmed; aliases expand it.
 2. Every chunk is scored with BM25 + phrase bonus + title bonus + trust + learned boost + past lessons.
 3. The best passable chunk must contain enough of the question's words (about a third) to count as
-   coverage. Otherwise Brave refuses to answer and offers to learn.
+   coverage. Otherwise Raven refuses to answer and offers to learn.
 4. The reply is built from the highest-scoring sentences of the top passages. No sentence is generated
    that was not in your data.
 5. Sources are listed with a relevance percentage and a chunk id, so feedback targets exactly the
@@ -132,7 +132,7 @@ Add `x-brave-key: <BRAVE_ACCESS_KEY>` to every request when the lock is enabled.
 ## Project structure
 
 ```
-brave-ai/
+raven-ai/
   src/
     server.js      entry point, .env loader, graceful shutdown
     app.js         Express app and API routes
@@ -158,7 +158,7 @@ teaching, aliases, deletion, export, and static UI serving.
 
 ## Limits (by design)
 
-- No external LLM, so answers are extractive: Brave quotes and stitches your documents rather than
+- No external LLM, so answers are extractive: Raven quotes and stitches your documents rather than
   paraphrasing freely. That is what keeps it accurate and key-free.
 - Same-language matching; English stemming is built in.
 - Large repos: raise `maxFiles` or import the subset you care about.
