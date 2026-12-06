@@ -52,7 +52,7 @@ function compactSources(sources = []) {
   let budget = 9800;
   for (const source of (Array.isArray(sources) ? sources : []).slice(0, 10)) {
     if (budget <= 0) break;
-    const raw = String(source?.text || '').replace(/\\s+/g, ' ').trim();
+    const raw = String(source?.text || '').replace(/\s+/g, ' ').trim();
     const signature = raw.slice(0, 220).toLowerCase();
     if (!raw || seen.has(signature)) continue;
     seen.add(signature);
