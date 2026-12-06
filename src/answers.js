@@ -25,11 +25,11 @@ function emptyAnswer(question) {
  * Build an extractive answer that only uses retrieved text (no invented facts).
  */
 export async function answerQuestion(db, question, { limit = 6, maxSentences = 5, context = '' } = {}) {
-  const documentIntent = /\\b(create|write|draft|prepare|generate|make)\\b.{0,45}\\b(document|report|letter|essay|proposal|summary|guide|article|minutes)\\b|\\b(document|report|letter|essay|proposal|summary|guide|article|minutes)\\b.{0,35}\\b(about|on|for)\\b/i.test(question);
+  const documentIntent = /\b(create|write|draft|prepare|generate|make)\b.{0,45}\b(document|report|letter|essay|proposal|summary|guide|article|minutes)\b|\b(document|report|letter|essay|proposal|summary|guide|article|minutes)\b.{0,35}\b(about|on|for)\b/i.test(question);
   const topic = documentIntent
     ? question
-        .replace(/\\b(create|write|draft|prepare|generate|make|me|a|an|the|document|report|letter|essay|proposal|summary|guide|article|minutes|about|on|for|based on)\\b/gi, ' ')
-        .replace(/\\s+/g, ' ')
+        .replace(/\b(create|write|draft|prepare|generate|make|me|a|an|the|document|report|letter|essay|proposal|summary|guide|article|minutes|about|on|for|based on)\b/gi, ' ')
+        .replace(/\s+/g, ' ')
         .trim() || question
     : question;
   const results = await search(db, topic, { limit: documentIntent ? 10 : limit, context });
@@ -45,7 +45,7 @@ export async function answerQuestion(db, question, { limit = 6, maxSentences = 5
     for (const result of results.slice(0, 6)) {
       const lines = sentences(String(result.text || '')
         .replace(/^(Repository|File|Branch):.*$/gm, '')
-        .replace(/\\s+/g, ' ')
+        .replace(/\s+/g, ' ')
         .trim());
       const selected = lines
         .filter((line) => line.length > 35 && !used.has(line.toLowerCase()))
@@ -61,7 +61,7 @@ export async function answerQuestion(db, question, { limit = 6, maxSentences = 5
       '## Introduction',
       `This draft was assembled from the information currently stored in the K2-X knowledge base about ${topic}.`,
       '',
-      ...sections.flatMap((section) => [`## ${section.title.replace(/^.*\\//, '').replace(/\\.[^.]+$/, '').replace(/[-_]/g, ' ')}`, ...section.lines.map((line) => `- ${line}`), '']),
+      ...sections.flatMap((section) => [`## ${section.title.replace(/^.*\//, '').replace(/\.[^.]+$/, '').replace(/[-_]/g, ' ')}`, ...section.lines.map((line) => `- ${line}`), '']),
       '## References',
       ...results.slice(0, 6).map((r, i) => `${i + 1}. ${r.title} — ${r.source}`),
     ].join('\\n');
