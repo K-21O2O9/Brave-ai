@@ -1,4 +1,4 @@
-import { addKnowledge, isEmpty } from './db.js';
+import { addKnowledge, initializeDatabase, isEmpty } from './db.js';
 
 const DOCS = [
   {
@@ -11,7 +11,7 @@ knowledge stored in its own database. It does not call any external AI model and
 API key. Every answer is extracted from your documents and comes with the sources it used, so you can
 check it.
 
-K2-X AI runs as a Node.js web app with an Express server and a SQLite database. The chat interface,
+K2-X AI runs as a Node.js web app with an Express server and a Neon PostgreSQL database. The chat interface,
 knowledge manager, GitHub importer and teaching tools all live in the same app, so it can be hosted on
 one Render web service.
 
@@ -91,7 +91,7 @@ New and then Web Service, pick the repository, and Render reads the included ren
 command is npm install and the start command is npm start. The server listens on the PORT variable that
 Render provides and on host 0.0.0.0.
 
-The SQLite database lives at the path in the DATABASE_PATH environment variable. Free Render web
+K2-X stores its knowledge in Neon PostgreSQL using the DATABASE_URL environment variable. Free Render web
 services have an ephemeral filesystem, so the database resets on every deploy. To keep your knowledge
 permanently, attach a Render disk: mount path /var/data, size 1 GB, and set DATABASE_PATH to
 /var/data/k2-x.db. Render requires a paid instance type for persistent disks.
@@ -120,5 +120,6 @@ export async function seed({ silent = false } = {}) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
+  await initializeDatabase();
   await seed();
 }
