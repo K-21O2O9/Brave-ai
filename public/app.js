@@ -118,6 +118,7 @@ function addBotAnswer(data) {
     ${sources ? `<div class="sources">${sources}</div>` : ''}
     <div class="actions">
       ${data.document ? '<button class="icon-btn" data-download="1">Download ' + (data.outputFormat === 'pdf' ? 'PDF' : data.outputFormat === 'txt' ? 'TXT' : 'Markdown') + '</button>' : ''}
+      ${data.ai ? '<button class="icon-btn" data-remember="1">Remember answer</button>' : ''}
       <button class="icon-btn" data-fb="up">Helpful</button>
       <button class="icon-btn" data-fb="down">Wrong</button>
       <button class="icon-btn" data-teach="1">Teach K2-X</button>
@@ -147,6 +148,28 @@ function addBotAnswer(data) {
       }
       toast('Document exported.');
     } catch (error) { toast(error.message, true); }
+  });
+  const remember = el.querySelector('[data-remember]');
+  if (remember) remember.addEventListener('click', async () => {
+    remember.disabled = true;
+    try {
+      await api('/api/knowledge', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: (data.document ? 'Created document: ' : 'Learned answer: ') + (data.documentTitle || data.question || 'K2-X response'),
+          source: 'learned:approved',
+          kind: data.document ? 'document' : 'qa',
+          trust: 1.6,
+          content: 'User-approved K2-X learning.\n\nQuestion: ' + (data.question || '') + '\n\n' + (data.answer || ''),
+        }),
+      });
+      remember.textContent = 'Remembered';
+      remember.classList.add('on');
+      toast('Saved to K2-X long-term knowledge.');
+    } catch (error) {
+      remember.disabled = false;
+      toast(error.message, true);
+    }
   });
   el.querySelector('[data-fb="up"]').addEventListener('click', (e) => sendFeedback(e.currentTarget, data, 'up'));
   el.querySelector('[data-fb="down"]').addEventListener('click', (e) => sendFeedback(e.currentTarget, data, 'down'));
