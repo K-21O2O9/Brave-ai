@@ -6,12 +6,12 @@ function providers() {
   const available = [];
   if (process.env.GEMINI_API_KEY) available.push({
     name: 'Gemini',
-    model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+    model: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
     preferred: preferred === 'gemini',
   });
   if (process.env.GROQ_API_KEY) available.push({
     name: 'Groq',
-    model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
+    model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
     preferred: preferred === 'groq',
   });
   if (preferred === 'gemini' || preferred === 'groq') {
@@ -60,8 +60,7 @@ async function callGroq(provider, system, prompt) {
     signal: AbortSignal.timeout(45000),
     body: JSON.stringify({
       model: provider.model,
-      temperature: 0.55,
-      max_tokens: 5000,
+      max_completion_tokens: 5000,
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: prompt },
