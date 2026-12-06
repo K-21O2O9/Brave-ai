@@ -105,14 +105,14 @@ project to GitHub and Render redeploys automatically on every commit.`,
   },
 ];
 
-export function seed({ silent = false } = {}) {
-  if (!isEmpty()) {
+export async function seed({ silent = false } = {}) {
+  if (!(await isEmpty())) {
     if (!silent) console.log('Database already has knowledge; seed skipped.');
     return 0;
   }
   let added = 0;
   for (const doc of DOCS) {
-    addKnowledge(doc);
+    await addKnowledge(doc);
     added += 1;
   }
   if (!silent) console.log(`Seeded ${added} starter documents.`);
@@ -120,5 +120,5 @@ export function seed({ silent = false } = {}) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  seed();
+  await seed();
 }
