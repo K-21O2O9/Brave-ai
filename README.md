@@ -45,7 +45,7 @@ cp .env.example .env
 npm start
 ```
 
-Set `DATABASE_URL` to your **pooled Neon PostgreSQL connection string**. K2-X creates its tables on startup. The database uses existing knowledge tables and adds `k2_documents` and `k2_document_revisions` for document storage and history.
+Set `DATABASE_URL` to your **pooled Neon PostgreSQL connection string**. K2-X creates its tables on startup. The database uses existing knowledge tables and adds `k2_documents`, `k2_document_revisions` and `k2_document_jobs` for document storage, history and persistent operation progress.
 
 ## Deploy on Render
 
@@ -76,9 +76,10 @@ In `auto` mode, K2-X tries the configured Gemini provider first and falls back t
 |---|---|---|
 | GET | `/api/health` | Service and AI status |
 | GET | `/api/documents` | List saved documents |
-| POST | `/api/documents/generate` | Multi-stage document generation |
+| POST | `/api/documents/generate` | Queue multi-stage document generation (202 + job ID) |
 | POST | `/api/documents/import` | Import and extract a document |
-| POST | `/api/document/edit` | AI document editing |
+| POST | `/api/document/edit` | Queue AI document editing (202 + job ID) |
+| GET | `/api/jobs/:id` | Poll operation progress and retrieve its result |
 | GET | `/api/documents/:id` | Read a saved document |
 | PATCH | `/api/documents/:id` | Save edits and create a revision |
 | GET | `/api/documents/:id/revisions` | List prior revisions |
