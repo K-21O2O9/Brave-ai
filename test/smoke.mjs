@@ -8,7 +8,7 @@ if (!process.env.TEST_DATABASE_URL) {
 const PORT = 3999;
 const BASE = `http://127.0.0.1:${PORT}`;
 const server = spawn(process.execPath, ['src/server.js'], {
-  env: { ...process.env, PORT: String(PORT), DATABASE_URL: process.env.TEST_DATABASE_URL, K2X_ACCESS_KEY: 'test-key', K2X_AUTO_SEED: 'true' },
+  env: { ...process.env, PORT: String(PORT), DATABASE_URL: process.env.TEST_DATABASE_URL, K2X_ACCESS_KEY: 'test-key', K2X_AUTO_SEED: 'true', GEMINI_API_KEY: '', GROQ_API_KEY: '', AI_PROVIDER: 'auto' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 
@@ -147,6 +147,19 @@ try {
 
   const revisions = await get(`/api/documents/${documentId}/revisions`);
   check('lists earlier document revisions', revisions.status === 200 && revisions.data.items.length >= 1);
+
+  const queuedJob = await post('/api/documents/generate', {
+    topic: 'A short smoke-test report', documentType: 'report', audience: 'general reader', depth: 'concise', format: 'markdown',
+  });
+  check('queues long-running document generation', queuedJob.status === 202 && queuedJob.data.jobId);
+  let jobState = null;
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const polled = await get('/api/jobs/' + queuedJob.data.jobId);
+    jobState = polled.data;
+    if (jobState.status === 'failed' || jobState.status === 'completed') break;
+    await sleep(150);
+  }
+  check('reports background job completion or failure', jobState?.status === 'failed' && /No generative model/i.test(jobState.error || ''), JSON.stringify(jobState));
 
   const originalRevision = revisions.data.items[0];
   const restored = await post(`/api/documents/${documentId}/restore/${originalRevision.id}`, {});
