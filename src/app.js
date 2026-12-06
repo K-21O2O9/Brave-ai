@@ -26,26 +26,26 @@ import { seed } from './seed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
-const ACCESS_KEY = String(process.env.RAVEN_ACCESS_KEY || '').trim();
+const ACCESS_KEY = String(process.env.BRAVE_ACCESS_KEY || '').trim();
 
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '25mb' }));
 
-  // Optional single-user lock. Set RAVEN_ACCESS_KEY on Render to protect your instance.
+  // Optional single-user lock. Set BRAVE_ACCESS_KEY on Render to protect your instance.
   app.use('/api', (req, res, next) => {
     if (!ACCESS_KEY) return next();
     if (req.path === '/health') return next();
-    const supplied = req.get('x-raven-key') || req.query.key;
+    const supplied = req.get('x-brave-key') || req.query.key;
     if (supplied && supplied === ACCESS_KEY) return next();
-    res.status(401).json({ error: 'Locked. Enter the Raven access key.' });
+    res.status(401).json({ error: 'Locked. Enter the Brave access key.' });
   });
 
-  if (isEmpty() && process.env.RAVEN_AUTO_SEED !== 'false') seed({ silent: true });
+  if (isEmpty() && process.env.BRAVE_AUTO_SEED !== 'false') seed({ silent: true });
 
   app.get('/api/health', (req, res) => {
-    res.json({ ok: true, name: 'Raven AI', version: '1.0.0', locked: Boolean(ACCESS_KEY), time: new Date().toISOString() });
+    res.json({ ok: true, name: 'Brave AI', version: '1.0.0', locked: Boolean(ACCESS_KEY), time: new Date().toISOString() });
   });
 
   app.get('/api/stats', (req, res) => {
@@ -128,7 +128,7 @@ export function createApp() {
     res.json({ deleted: true });
   });
 
-  // Teach Raven: a high-trust note plus a learned alias between the question and its answer.
+  // Teach Brave: a high-trust note plus a learned alias between the question and its answer.
   app.post('/api/teach', (req, res) => {
     try {
       const question = String(req.body?.question || '').trim();
@@ -180,7 +180,7 @@ export function createApp() {
 
   app.get('/api/export', (req, res) => {
     const stamp = new Date().toISOString().slice(0, 10);
-    res.setHeader('Content-Disposition', `attachment; filename="raven-knowledge-${stamp}.json"`);
+    res.setHeader('Content-Disposition', `attachment; filename="brave-knowledge-${stamp}.json"`);
     res.json(exportAll());
   });
 
@@ -205,7 +205,7 @@ export function createApp() {
         note:
           imported === 0
             ? 'No readable text files were found in that repository.'
-            : `Indexed ${imported} files. Ask Raven about that repository now.`,
+            : `Indexed ${imported} files. Ask Brave about that repository now.`,
       });
     } catch (err) {
       res.status(400).json({ error: err.message });
