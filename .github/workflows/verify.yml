@@ -21,6 +21,8 @@ jobs:
           node --check src/ai.js
           node --check src/intent.js
           node --check src/documents.js
+          node --check src/document-engine.js
+          node --check src/document-io.js
           node --check src/app.js
           node --check src/seed.js
           node --check public/app.js
