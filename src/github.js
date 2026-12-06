@@ -10,7 +10,7 @@ const TEXT_EXTENSIONS = new Set([
   'env.example', 'dockerfile', 'makefile', 'gitignore', 'lock', 'proto', 'swift', 'dart', 'lua', 'r',
 ]);
 
-const SKIP_PATH = /(^|\/)(node_modules|\.git|dist|build|out|vendor|\.next|coverage|__pycache__|\.venv|venv|target|package-lock\.json|yarn\.lock|pnpm-lock\.yaml)(\/|$)/i;
+const SKIP_PATH = /(^|\/)(node_modules|\.git|dist|build|out|vendor|\.next|coverage|__pycache__|\.venv|venv|target|licenses|package-lock\.json|yarn\.lock|pnpm-lock\.yaml)(\/|$)/i;
 
 const MAX_FILE_BYTES = 200_000;
 
@@ -65,7 +65,7 @@ async function ghJson(url, token) {
 const EXTENSIONLESS_DOCS = /^(readme|license|licence|changelog|authors|contributors|notice|copying|dockerfile|makefile|procfile|gemfile|rakefile)$/i;
 
 function looksTextual(pathname) {
-  if (SKIP_PATH.test(pathname)) return false;
+  if (SKIP_PATH.test(pathname)) return false;\n  if (/^(third.party|privacy|terms|acceptable.use|legal.release|copyright|security|license|licence)/i.test(base)) return false;
   const base = pathname.split('/').pop() || '';
   const lower = base.toLowerCase();
   if (lower.startsWith('.env')) return false; // never ingest secrets
