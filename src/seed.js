@@ -8,7 +8,7 @@ if(fs.existsSync(envFile)){
     if(match&&process.env[match[1]]===undefined)process.env[match[1]]=match[2].replace(/^['\"]|['\"]$/g,'');
   }
 }
-const { addKnowledge, initializeDatabase, isEmpty } = await import('./db.js');
+const { addKnowledge, db, initializeDatabase } = await import('./db.js');
 
 const DOCS = [
   {
@@ -116,16 +116,14 @@ project to GitHub and Render redeploys automatically on every commit.`,
 ];
 
 export async function seed({ silent = false } = {}) {
-  if (!(await isEmpty())) {
-    if (!silent) console.log('Database already has knowledge; seed skipped.');
-    return 0;
-  }
   let added = 0;
   for (const doc of DOCS) {
+    const existing = await db.query('SELECT 1 FROM knowledge WHERE source = $1 LIMIT 1', [doc.source]);
+    if (existing.rowCount) continue;
     await addKnowledge(doc);
     added += 1;
   }
-  if (!silent) console.log(`Seeded ${added} starter documents.`);
+  if (!silent) console.log(`Added ${added} missing starter documents.`);
   return added;
 }
 
