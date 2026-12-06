@@ -4,18 +4,18 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0b0b12" />
-    <title>Brave AI</title>
+    <title>Raven AI</title>
     <link rel="stylesheet" href="/styles.css" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0b12'/%3E%3Cpath d='M7 22c4-1 6-4 6-9 2 2 3 4 3 6 1-4 3-7 6-9-1 5 0 8 3 10-3 1-6 1-9-1-2 3-5 4-9 3z' fill='%238b7cf6'/%3E%3C/svg%3E" />
   </head>
   <body>
     <header class="topbar">
       <div class="brand">
-        <svg class="brave-mark" viewBox="0 0 40 40" aria-hidden="true">
+        <svg class="raven-mark" viewBox="0 0 40 40" aria-hidden="true">
           <path d="M8 28c5-1.4 7.6-5 7.6-11.4 2.6 2.5 4 5.2 4 8 1.4-5.2 3.8-9 7.4-11.6-1.2 6.4 0 10.4 4 13-4 1.2-7.8 1-11.4-1.4-2.4 3.6-6.2 4.8-11.6 3.4z" />
         </svg>
         <div>
-          <h1>Brave AI</h1>
+          <h1>Raven AI</h1>
           <p id="tagline">Answers from your database</p>
         </div>
       </div>
@@ -37,16 +37,16 @@
       <section class="panel active" id="panel-ask">
         <div class="chat" id="chat">
           <div class="welcome">
-            <h2>Ask Brave</h2>
+            <h2>Ask Raven</h2>
             <p>
-              Brave answers only from the documents in your database and shows the sources it used. If
+              Raven answers only from the documents in your database and shows the sources it used. If
               something is missing, it says so instead of guessing.
             </p>
             <div class="chips">
-              <button class="chip" data-q="What is Brave AI?">What is Brave AI?</button>
-              <button class="chip" data-q="How does Brave keep answers accurate?">How is it accurate?</button>
+              <button class="chip" data-q="What is Raven AI?">What is Raven AI?</button>
+              <button class="chip" data-q="How does Raven keep answers accurate?">How is it accurate?</button>
               <button class="chip" data-q="How do I connect a GitHub repository?">Connect GitHub</button>
-              <button class="chip" data-q="How do I deploy Brave AI on Render?">Deploy on Render</button>
+              <button class="chip" data-q="How do I deploy Raven AI on Render?">Deploy on Render</button>
             </div>
           </div>
         </div>
@@ -65,7 +65,7 @@
           <p class="muted">Your database is the source of truth. Everything here is searchable instantly.</p>
           <label>Title <input id="kTitle" placeholder="Team handbook" /></label>
           <label>Source label <input id="kSource" placeholder="team-handbook" /></label>
-          <label>Content <textarea id="kContent" rows="6" placeholder="Paste the exact text Brave should use..."></textarea></label>
+          <label>Content <textarea id="kContent" rows="6" placeholder="Paste the exact text Raven should use..."></textarea></label>
           <div class="row">
             <button class="primary" id="kAdd">Add document</button>
             <label class="file-btn">Import file<input type="file" id="kFile" accept=".txt,.md,.markdown,.csv,.json,.log,.yml,.yaml" /></label>
@@ -86,7 +86,7 @@
         <div class="card">
           <h2>Connect a GitHub repository</h2>
           <p class="muted">
-            Public repos need no token and no API key. Brave reads the repo tree and indexes code and docs
+            Public repos need no token and no API key. Raven reads the repo tree and indexes code and docs
             so you can ask questions about your own projects.
           </p>
           <label>Repository <input id="ghRepo" placeholder="owner/repository or full URL" autocapitalize="off" autocorrect="off" /></label>
@@ -112,17 +112,17 @@
       <!-- LEARN -->
       <section class="panel" id="panel-learn">
         <div class="card">
-          <h2>Teach Brave</h2>
+          <h2>Teach Raven</h2>
           <p class="muted">Taught answers are stored with high trust so they win against ordinary documents.</p>
           <label>Question<input id="tQuestion" placeholder="What is our deploy process?" /></label>
-          <label>Answer<textarea id="tAnswer" rows="4" placeholder="Type the exact answer Brave should give."></textarea></label>
+          <label>Answer<textarea id="tAnswer" rows="4" placeholder="Type the exact answer Raven should give."></textarea></label>
           <label class="check"><input type="checkbox" id="tAlias" checked /> Also learn wording links for this question</label>
-          <button class="primary" id="tTeach">Teach Brave</button>
+          <button class="primary" id="tTeach">Teach Raven</button>
         </div>
 
         <div class="card">
           <h2>Query aliases</h2>
-          <p class="muted">Teach Brave that your words mean something else in your data.</p>
+          <p class="muted">Teach Raven that your words mean something else in your data.</p>
           <div class="row">
             <input id="aTerm" class="grow" placeholder="when I say (deploy)" />
             <input id="aExpansion" class="grow" placeholder="also search (release pipeline)" />
