@@ -30,7 +30,7 @@ response.setHeader = () => response;
 const chunks = [];
 response.on('data', (chunk) => chunks.push(chunk));
 const finished = once(response, 'end');
-sendPdf(response, { title: 'Carrots', content: '# Carrots\\n\\n## Introduction\\nCarrots are root vegetables.' });
+sendPdf(response, { title: 'Carrots', content: '# Carrots\n\n## Introduction\nCarrots are root vegetables.' });
 await finished;
 const pdfBytes = Buffer.concat(chunks);
 assert.equal(pdfBytes.subarray(0, 4).toString(), '%PDF');
