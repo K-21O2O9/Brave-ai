@@ -24,8 +24,8 @@ function emptyAnswer(question) {
 /**
  * Build an extractive answer that only uses retrieved text (no invented facts).
  */
-export function answerQuestion(db, question, { limit = 6, maxSentences = 5, context = '' } = {}) {
-  const results = search(db, question, { limit, context });
+export async function answerQuestion(db, question, { limit = 6, maxSentences = 5, context = '' } = {}) {
+  const results = await search(db, question, { limit, context });
   if (!results.length) return emptyAnswer(question);
 
   const best = results[0];
@@ -92,11 +92,8 @@ export function answerQuestion(db, question, { limit = 6, maxSentences = 5, cont
   // "What files are in this repo?" is answered from the indexed file list directly.
   if (isFileQuestion && best.kind === 'code') {
     const repoPrefix = best.source.split('/').slice(0, 2).join('/');
-    const files = db
-      .prepare('SELECT title FROM knowledge WHERE source LIKE ? ORDER BY title')
-      .all(`${repoPrefix}/%`)
-      .map((row) => row.title.split('/').slice(1).join('/'))
-      .filter(Boolean);
+    const fileRows = await db.query('SELECT title FROM knowledge WHERE source LIKE $1 ORDER BY title', [`${repoPrefix}/%`]);
+    const files = fileRows.rows.map((row) => row.title.split('/').slice(1).join('/')).filter(Boolean);
     if (files.length) {
       body += `\n\nIndexed files in ${repoPrefix.replace('github:', '')}: ${files.join(', ')}`;
     }
