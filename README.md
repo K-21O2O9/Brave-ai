@@ -12,7 +12,7 @@ Built to be hosted on **Render** as one Node web service.
 
 | Feature | How it works |
 | --- | --- |
-| Answers questions from your data | Hybrid retrieval: BM25 term scoring, exact-phrase matching, title/source matching, trust weights, and chunked documents stored in SQLite |
+| Answers questions from your data | Hybrid retrieval: BM25 term scoring, exact-phrase matching, title/source matching, trust weights, and chunked documents stored in Neon PostgreSQL |
 | Stays accurate | Answers are extracted from retrieved sentences only, with a confidence score and sources. If the best passage does not cover enough of the question, K2-X says "not in my knowledge base" instead of guessing |
 | Learns | Thumbs up / down permanently boosts or demotes the exact source used, and records a lesson so a similar question prefers that source next time. Taught facts are stored at high trust. Query aliases teach your wording |
 | Connects to GitHub | Imports a repo's code, docs and config via the public GitHub API (no token for public repos) and answers questions with file citations |
@@ -27,14 +27,14 @@ npm start
 # open http://localhost:3000
 ```
 
-The database is created automatically at `data/k2-x.db` and seeded with five starter documents that
+The PostgreSQL schema is created automatically in Neon and seeded with five starter documents that
 explain K2-X itself, so the chat works immediately.
 
 Optional `.env` (copy from `.env.example`):
 
 ```
 PORT=3000
-DATABASE_PATH=./data/k2-x.db
+DATABASE_URL=postgresql://...
 K2X_ACCESS_KEY=
 K2X_AUTO_SEED=true
 ```
@@ -57,13 +57,13 @@ once; every API call then sends it in the `x-k2-x-key` header. Leave it empty fo
 2. Runtime: Node. Build command: `npm install`. Start command: `npm start`.
 3. Environment variables:
    - `K2X_ACCESS_KEY` = a long random string (locks the app)
-   - `DATABASE_PATH` = `/var/data/k2-x.db`
+   - `DATABASE_URL` = your Neon pooled connection string
    - `NODE_ENV` = `production`
 4. Add a **Disk**: mount path `/var/data`, 1 GB. (Render disks need a paid instance type.)
 
 ### About persistence
 
-Free Render web services have an **ephemeral filesystem**: the SQLite database resets on every deploy or
+Free Render web services have an **ephemeral filesystem**: the Neon PostgreSQL database resets on every deploy or
 restart. For permanent knowledge, use the paid instance + disk above. Either way you can download a full
 JSON backup from `/api/export` at any time. Re-import your knowledge after a reset, or keep the disk.
 
@@ -136,7 +136,7 @@ k2-x/
   src/
     server.js      entry point, .env loader, graceful shutdown
     app.js         Express app and API routes
-    db.js          SQLite schema and data access
+    db.js          Neon PostgreSQL schema and data access
     retrieval.js   hybrid BM25 / phrase / learned retrieval
     answer.js      extractive answering + refusal logic
     github.js      GitHub repo import
