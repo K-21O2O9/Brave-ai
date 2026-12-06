@@ -8,7 +8,6 @@ import {
   deleteAlias,
   exportAll,
   getKnowledge,
-  isEmpty,
   listAliases,
   listKnowledge,
   recentMessages,
@@ -42,7 +41,7 @@ export async function createApp() {
     res.status(401).json({ error: 'Locked. Enter the K2-X access key.' });
   });
 
-  if (await isEmpty() && process.env.K2X_AUTO_SEED !== 'false') await seed({ silent: true });
+  if (process.env.K2X_AUTO_SEED !== 'false') await seed({ silent: true });
 
   app.get('/api/health', (req, res) => {
     res.json({ ok: true, name: 'K2-X AI', version: '1.0.0', locked: Boolean(ACCESS_KEY), time: new Date().toISOString() });
