@@ -91,6 +91,19 @@ export async function initializeDatabase() {
       created_at BIGINT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_k2_document_revisions_doc ON k2_document_revisions(document_id, created_at DESC);
+    CREATE TABLE IF NOT EXISTS k2_document_jobs (
+      id BIGSERIAL PRIMARY KEY,
+      kind TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'queued',
+      progress INTEGER NOT NULL DEFAULT 0,
+      step TEXT NOT NULL DEFAULT 'Queued',
+      document_id BIGINT REFERENCES k2_documents(id) ON DELETE SET NULL,
+      error TEXT,
+      result JSONB NOT NULL DEFAULT '{}'::jsonb,
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_k2_document_jobs_updated ON k2_document_jobs(updated_at DESC);
   `);
 }
 
@@ -351,4 +364,43 @@ export async function getDocumentRevision(documentId, revisionId) {
     [Number(documentId), Number(revisionId)]
   );
   return result.rows[0] || null;
+}
+
+
+/* Persistent operation status lets the browser safely poll long AI document tasks. */
+export async function createDocumentJob(kind) {
+  const ts = now();
+  const result = await db.query(
+    'INSERT INTO k2_document_jobs(kind,status,progress,step,created_at,updated_at) VALUES($1,\'queued\',0,\'Queued\',$2,$2) RETURNING *',
+    [String(kind || 'document').slice(0, 40), ts]
+  );
+  return result.rows[0];
+}
+
+export async function updateDocumentJob(id, {
+  status, progress, step, documentId, error = null, result,
+}) {
+  const row = await db.query(
+    `UPDATE k2_document_jobs SET
+      status=COALESCE($2,status),
+      progress=COALESCE($3,progress),
+      step=COALESCE($4,step),
+      document_id=COALESCE($5,document_id),
+      error=$6,
+      result=COALESCE($7::jsonb,result),
+      updated_at=$8
+     WHERE id=$1 RETURNING *`,
+    [
+      Number(id), status ?? null,
+      Number.isFinite(progress) ? Math.max(0, Math.min(100, Math.round(progress))) : null,
+      step ?? null, documentId ?? null, error,
+      result === undefined ? null : JSON.stringify(result), now(),
+    ]
+  );
+  return row.rows[0] || null;
+}
+
+export async function getDocumentJob(id) {
+  const row = await db.query('SELECT * FROM k2_document_jobs WHERE id=$1', [Number(id)]);
+  return row.rows[0] || null;
 }
