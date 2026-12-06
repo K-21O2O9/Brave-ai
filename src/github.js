@@ -69,7 +69,7 @@ function looksTextual(pathname) {
   const base = pathname.split('/').pop() || '';
   const lower = base.toLowerCase();
   if (lower.startsWith('.env')) return false; // never ingest secrets
-  if (EXTENSIONLESS_DOCS.test(base)) return true;
+  if (/^(third.party|privacy|terms|acceptable.use|legal.release|copyright|security|license|licence)/i.test(base)) return false;\n  if (EXTENSIONLESS_DOCS.test(base)) return true;
   if (lower.endsWith('.min.js') || lower.endsWith('.map')) return false;
   const ext = lower.includes('.') ? lower.split('.').pop() : '';
   return TEXT_EXTENSIONS.has(ext);
