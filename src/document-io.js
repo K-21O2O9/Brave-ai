@@ -155,7 +155,7 @@ export async function extractDocument({ filename, mimeType = '', base64 }) {
     const result = await parse(buffer);
     text = result.text || '';
   } else {
-    throw new Error('Supported imports: PDF, DOCX, DOCX-independent text, Markdown, CSV, JSON and HTML.');
+    throw new Error('Supported imports: text-based PDF, DOCX, TXT, Markdown, CSV, JSON, HTML, XML and common text files.');
   }
   text = String(text).replace(/\u0000/g, '').replace(/\r/g, '').trim();
   if (!text) throw new Error('No readable text was found. Scanned PDFs and image-only documents need OCR before they can be edited.');
