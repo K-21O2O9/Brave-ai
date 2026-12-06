@@ -445,7 +445,8 @@ label.check input {
 }
 
 input,
-textarea {
+textarea,
+select {
   width: 100%;
   border-radius: 12px;
   border: 1px solid var(--line);
@@ -460,6 +461,24 @@ textarea {
 textarea {
   resize: vertical;
 }
+
+select {
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  color: var(--text);
+  padding: 0.65rem 0.75rem;
+  font: inherit;
+  margin-top: 0.2rem;
+  min-width: 0;
+}
+
+.eyebrow { color: #fb7185; font-size: .68rem; font-weight: 800; letter-spacing: .12em; margin: 0 0 .5rem; }
+.create-card { border-color: rgba(225,29,72,.45); background: linear-gradient(145deg, rgba(58,15,29,.58), var(--card) 58%); }
+#createForm .row { gap: .7rem; }
+#createForm button.primary { width: 100%; min-height: 46px; }
+
 
 button {
   cursor: pointer;
