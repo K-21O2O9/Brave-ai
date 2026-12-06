@@ -79,6 +79,7 @@ function setCurrentDocument(data) {
   $('#charCount').textContent = (data?.content || '').length.toLocaleString() + ' characters';
   $('#docPreview').innerHTML = data?.content ? renderMarkdown(data.content) : '<p class="muted">The document preview will appear here.</p>';
   $('#docBadge').textContent = data ? (data.format || 'markdown').toUpperCase() + ' · Saved' : 'No document open';
+  if (data?.format && $('#docExportFormat').querySelector('option[value="' + data.format + '"]')) $('#docExportFormat').value = data.format;
   $('#docStatus').textContent = data ? (data.sourceName || data.source_name || 'K2-X document') + ' · ID ' + (data.documentId || data.id || '') : 'Generate a document or import an existing file to begin.';
   $('#editorHeading').textContent = data ? 'Editing: ' + (data.title || 'Untitled document') : 'Document editor';
   $('#docChanges').hidden = true; $('#docQuality').hidden = true; $('#docHistory').hidden = true; $('#comparePanel').hidden = true;
