@@ -1,13 +1,13 @@
 :root {
-  --bg: #08080f;
-  --bg-2: #0d0d17;
-  --card: #121222;
-  --card-2: #171730;
-  --line: #262643;
+  --bg: #080607;
+  --bg-2: #100b0d;
+  --card: #151012;
+  --card-2: #1d1216;
+  --line: #3a1b24;
   --text: #eceaf6;
   --muted: #9a97b5;
-  --accent: #8b7cf6;
-  --accent-2: #5b47d6;
+  --accent: #e11d48;
+  --accent-2: #9f1239;
   --good: #34d399;
   --bad: #f87171;
   --radius: 16px;
@@ -22,7 +22,7 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background: radial-gradient(120% 80% at 50% -10%, #1b1440 0%, var(--bg) 55%) fixed;
+  background: radial-gradient(120% 80% at 50% -10%, #250a12 0%, var(--bg) 55%) fixed;
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   font-size: 16px;
@@ -89,10 +89,10 @@ p {
   height: 34px;
   flex: 0 0 34px;
   fill: var(--accent);
-  background: linear-gradient(160deg, #241b52, #130f2a);
+  background: linear-gradient(160deg, #3b101d, #110b0e);
   border-radius: 10px;
   padding: 4px;
-  border: 1px solid #332a63;
+  border: 1px solid #6b1730;
 }
 
 .brand p {
@@ -189,7 +189,7 @@ main {
 }
 
 .welcome {
-  background: linear-gradient(165deg, #161233, #0f0f1e);
+  background: linear-gradient(165deg, #1b0b10, #111114);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 1rem;
@@ -261,7 +261,7 @@ main {
   padding: 0.15rem 0.45rem;
   border-radius: 999px;
   border: 1px solid var(--line);
-  background: #101024;
+  background: #171114;
 }
 
 .confidence.high {
@@ -282,7 +282,7 @@ main {
 }
 
 .source {
-  background: #0f0f1e;
+  background: #111114;
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 0.5rem 0.65rem;
@@ -301,7 +301,7 @@ main {
   display: block;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.7rem;
-  color: #a5b4fc;
+  color: #fda4af;
   word-break: break-all;
 }
 
@@ -390,7 +390,7 @@ input:focus,
 textarea:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(139, 124, 246, 0.16);
+  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.18);
 }
 
 .composer button {
@@ -625,8 +625,8 @@ button:disabled {
   left: 50%;
   bottom: calc(env(safe-area-inset-bottom) + 18px);
   transform: translate(-50%, 20px);
-  background: #221c4a;
-  border: 1px solid #3b3172;
+  background: #2a1018;
+  border: 1px solid #6b1730;
   color: var(--text);
   padding: 0.6rem 1rem;
   border-radius: 12px;
@@ -660,3 +660,4 @@ button:disabled {
     top: 68px;
   }
 }
+\n.studio-mark{padding:1rem .75rem calc(env(safe-area-inset-bottom) + 1rem);text-align:center;color:#8f7780;font-size:.72rem;letter-spacing:.04em;border-top:1px solid rgba(225,29,72,.16);background:#080607}.studio-mark strong{color:#fb7185;font-weight:700}\n
