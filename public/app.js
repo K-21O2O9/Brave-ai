@@ -1,494 +1,376 @@
-/* K2-X AI frontend: vanilla JS, no build step, no API keys. */
-
-const state = {
-  accessKey: localStorage.getItem('k2-x.key') || '',
-  history: [],
-  lastAnswer: null,
-  busy: false,
-};
-
-const $ = (sel) => document.querySelector(sel);
-const $$ = (sel) => [...document.querySelectorAll(sel)];
+/* K2-X v3 · Document Intelligence Workspace */
+const state = { accessKey: localStorage.getItem('k2-x.key') || '', busy: false, currentDocument: null, pendingChanges: [], lastAnswer: null };
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
 
 function toast(message, bad = false) {
-  const el = $('#toast');
-  el.textContent = message;
-  el.classList.toggle('bad', Boolean(bad));
-  el.classList.add('show');
-  clearTimeout(el._t);
-  el._t = setTimeout(() => el.classList.remove('show'), 3200);
+  const el = $('#toast'); el.textContent = message; el.classList.toggle('bad', !!bad); el.classList.add('show');
+  clearTimeout(el._timer); el._timer = setTimeout(() => el.classList.remove('show'), 3500);
 }
-
 async function api(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
   if (state.accessKey) headers['x-k2-x-key'] = state.accessKey;
-  const res = await fetch(path, { ...options, headers });
-  if (res.status === 401) {
+  const response = await fetch(path, { ...options, headers });
+  if (response.status === 401) {
     const key = prompt('This K2-X instance is locked. Enter your access key:');
-    if (key) {
-      state.accessKey = key.trim();
-      localStorage.setItem('k2-x.key', state.accessKey);
-      return api(path, options);
-    }
+    if (key) { state.accessKey = key.trim(); localStorage.setItem('k2-x.key', state.accessKey); return api(path, options); }
     throw new Error('Locked. Access key required.');
   }
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-    data = null;
-  }
-  if (!res.ok) throw new Error((data && data.error) || `Request failed (${res.status})`);
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.error || 'Request failed (' + response.status + ')');
   return data;
 }
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[c]);
+}
+function inlineMarkdown(value) {
+  const tick = String.fromCharCode(96);
+  return escapeHtml(value)
+    .replace(new RegExp(tick + '([^' + tick + ']+)' + tick, 'g'), '<code>$1</code>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>');
+}
+function renderMarkdown(markdown) {
+  return String(markdown || '').replace(/\r/g, '').split(/\n{2,}/).map((block) => {
+    const value = block.trim(); if (!value) return '';
+    const heading = /^(#{1,3})\s+([\s\S]+)$/.exec(value);
+    if (heading) { const tag = 'h' + heading[1].length; return '<' + tag + '>' + inlineMarkdown(heading[2]) + '</' + tag + '>'; }
+    if (/^\s*\|.*\|\s*$/m.test(value)) {
+      const rows = value.split('\n').filter((line) => /^\s*\|/.test(line)).map((line) => line.split('|').slice(1,-1).map((cell) => cell.trim()));
+      const visible = rows.filter((row) => !row.every((cell) => /^:?-{2,}:?$/.test(cell)));
+      if (visible.length) return '<table>' + visible.map((row,i) => '<tr>' + row.map((cell) => {
+        const tag = i === 0 ? 'th' : 'td'; return '<' + tag + '>' + inlineMarkdown(cell) + '</' + tag + '>';
+      }).join('') + '</tr>').join('') + '</table>';
+    }
+    const lines = value.split('\n');
+    if (lines.every((line) => /^\s*[-*+]\s+/.test(line))) return '<ul>' + lines.map((line) => '<li>' + inlineMarkdown(line.replace(/^\s*[-*+]\s+/,'')) + '</li>').join('') + '</ul>';
+    if (lines.every((line) => /^\s*\d+[.)]\s+/.test(line))) return '<ol>' + lines.map((line) => '<li>' + inlineMarkdown(line.replace(/^\s*\d+[.)]\s+/,'')) + '</li>').join('') + '</ol>';
+    if (lines.every((line) => /^\s*>/.test(line))) return '<blockquote>' + lines.map((line) => inlineMarkdown(line.replace(/^\s*>\s?/,''))).join('<br>') + '</blockquote>';
+    const fence = String.fromCharCode(96).repeat(3);
+    if (value.startsWith(fence) && value.endsWith(fence)) return '<pre><code>' + escapeHtml(value.slice(fence.length, -fence.length)) + '</code></pre>';
+    return '<p>' + lines.map(inlineMarkdown).join('<br>') + '</p>';
+  }).join('');
+}
 
-/* ---------- tabs ---------- */
+/* Navigation and health */
 function showTab(name) {
-  $$('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
-  $$('.panel').forEach((p) => p.classList.toggle('active', p.id === `panel-${name}`));
+  $$('.tab').forEach((tab) => tab.classList.toggle('active', tab.dataset.tab === name));
+  $$('.panel').forEach((panel) => panel.classList.toggle('active', panel.id === 'panel-' + name));
+  if (name === 'documents') loadDocuments();
   if (name === 'knowledge') loadKnowledge();
   if (name === 'github') loadRepos();
-  if (name === 'learn') {
-    loadAliases();
-    loadStats();
-  }
+  if (name === 'learn') { loadAliases(); loadStats(); }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
-
 $$('.tab').forEach((tab) => tab.addEventListener('click', () => showTab(tab.dataset.tab)));
-
-/* ---------- status ---------- */
 async function checkHealth() {
   try {
-    const data = await api('/api/health');
-    $('#dot').className = 'dot ok';
-    $('#statusText').textContent = (data.locked ? 'locked · ' : '') + (data.ai && data.ai.ready ? data.ai.provider + ' ready' : 'AI not configured');
-  } catch {
-    $('#dot').className = 'dot err';
-    $('#statusText').textContent = 'offline';
-  }
+    const data = await api('/api/health'); $('#dot').className = 'dot ok';
+    const provider = data.ai?.ready ? data.ai.provider + (data.ai.fallback ? ' + fallback' : '') : 'AI not configured';
+    $('#statusText').textContent = (data.locked ? 'locked · ' : '') + provider;
+  } catch { $('#dot').className = 'dot err'; $('#statusText').textContent = 'offline'; }
 }
 
-/* ---------- chat ---------- */
-function escapeHtml(str) {
-  return String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/* Document workspace */
+function setCurrentDocument(data) {
+  state.currentDocument = data ? { ...data } : null; state.pendingChanges = [];
+  $('#docId').value = data?.documentId || data?.id || '';
+  $('#docTitle').value = data?.title || ''; $('#docContent').value = data?.content || '';
+  $('#charCount').textContent = (data?.content || '').length.toLocaleString() + ' characters';
+  $('#docPreview').innerHTML = data?.content ? renderMarkdown(data.content) : '<p class="muted">The document preview will appear here.</p>';
+  $('#docBadge').textContent = data ? (data.format || 'markdown').toUpperCase() + ' · Saved' : 'No document open';
+  $('#docStatus').textContent = data ? (data.sourceName || data.source_name || 'K2-X document') + ' · ID ' + (data.documentId || data.id || '') : 'Generate a document or import an existing file to begin.';
+  $('#editorHeading').textContent = data ? 'Editing: ' + (data.title || 'Untitled document') : 'Document editor';
+  $('#docChanges').hidden = true; $('#docQuality').hidden = true; $('#docHistory').hidden = true; $('#comparePanel').hidden = true;
 }
-
-function addUserMessage(text) {
-  const el = document.createElement('div');
-  el.className = 'msg user';
-  el.innerHTML = `<div class="bubble">${escapeHtml(text)}</div>`;
-  $('#chat').appendChild(el);
-  scrollChat();
+function updatePreview() {
+  const content = $('#docContent').value; $('#charCount').textContent = content.length.toLocaleString() + ' characters';
+  $('#docPreview').innerHTML = content ? renderMarkdown(content) : '<p class="muted">The document preview will appear here.</p>';
 }
-
-function addTyping() {
-  const el = document.createElement('div');
-  el.className = 'msg bot';
-  el.id = 'typing';
-  el.innerHTML = `<div class="bubble"><span class="typing"><i></i><i></i><i></i></span></div>`;
-  $('#chat').appendChild(el);
-  scrollChat();
-  return el;
+$('#docContent').addEventListener('input', updatePreview);
+function showQuality(report, metadata = '') {
+  const box = $('#docQuality'); box.hidden = false; box.textContent = (metadata ? metadata + '\n\n' : '') + (report || 'No editorial review report was returned.');
 }
-
-function addBotAnswer(data) {
-  const el = document.createElement('div');
-  el.className = 'msg bot';
-
-  const conf = Number(data.confidence) || 0;
-  const cls = conf >= 70 ? 'high' : conf >= 40 ? '' : 'low';
-  const meta = `<div class="meta">
-      <span class="confidence ${cls}">${data.ai ? escapeHtml(data.provider + ' · AI') : data.grounded ? conf + '% knowledge match' : 'no knowledge source'}</span>
-      <span>${data.sources && data.sources.length ? data.sources.length + ' knowledge source' + (data.sources.length > 1 ? 's' : '') : 'general model knowledge'}</span>
-    </div>`;
-
-  const sources = (data.sources || [])
-    .map(
-      (s) => `<div class="source">
-        <b>[${s.n}] ${escapeHtml(s.title || 'Untitled')}</b> <span>· ${s.relevance}%</span>
-        <span class="path">${escapeHtml(s.source || '')}</span>
-      </div>`
-    )
-    .join('');
-
-  el.innerHTML = `
-    <div class="bubble">${escapeHtml(data.answer)}</div>
-    ${meta}
-    ${sources ? `<div class="sources">${sources}</div>` : ''}
-    <div class="actions">
-      ${data.document ? '<button class="icon-btn" data-download="1">Download ' + (data.outputFormat === 'pdf' ? 'PDF' : data.outputFormat === 'txt' ? 'TXT' : 'Markdown') + '</button>' : ''}
-      ${data.ai ? '<button class="icon-btn" data-remember="1">Remember answer</button>' : ''}
-      <button class="icon-btn" data-fb="up">Helpful</button>
-      <button class="icon-btn" data-fb="down">Wrong</button>
-      <button class="icon-btn" data-teach="1">Teach K2-X</button>
-    </div>`;
-
-  const download = el.querySelector('[data-download]');
-  if (download) download.addEventListener('click', async () => {
-    try {
-      const format = data.outputFormat || 'markdown';
-      if (format === 'pdf') {
-        const headers = { 'Content-Type': 'application/json' };
-        if (state.accessKey) headers['x-k2-x-key'] = state.accessKey;
-        const response = await fetch('/api/document/pdf', { method: 'POST', headers, body: JSON.stringify({ title: data.documentTitle || 'K2-X Document', content: data.answer || '' }) });
-        if (!response.ok) { const error = await response.json().catch(() => ({})); throw new Error(error.error || 'PDF export failed.'); }
-        const blob = await response.blob();
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a'); link.href = url;
-        link.download = (data.documentTitle || 'k2-x-document').replace(/[^a-z0-9-_]+/gi, '-').toLowerCase() + '.pdf';
-        link.click(); setTimeout(() => URL.revokeObjectURL(url), 1500);
-      } else {
-        const extension = format === 'txt' ? 'txt' : 'md';
-        const mime = format === 'txt' ? 'text/plain;charset=utf-8' : 'text/markdown;charset=utf-8';
-        const blob = new Blob([data.answer || ''], { type: mime });
-        const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url;
-        link.download = (data.documentTitle || 'k2-x-document').replace(/[^a-z0-9-_]+/gi, '-').toLowerCase() + '.' + extension;
-        link.click(); setTimeout(() => URL.revokeObjectURL(url), 1500);
-      }
-      toast('Document exported.');
-    } catch (error) { toast(error.message, true); }
+function showComparison(before, after) {
+  const box = $('#comparePanel'); box.hidden = false;
+  box.innerHTML = '<h3>Original and revised document</h3><p class="muted tiny">Review the text before saving or exporting. Use section-level controls to reject individual edits.</p><div class="compare-columns"><div><b>Original</b><pre>' + escapeHtml(before) + '</pre></div><div><b>Revised</b><pre>' + escapeHtml(after) + '</pre></div></div>';
+}
+function renderPendingChanges() {
+  const box = $('#docChanges'); if (!state.pendingChanges.length) { box.hidden = true; return; }
+  box.hidden = false; box.innerHTML = '<h3>Review section changes</h3><p class="muted tiny">AI changes are applied. Accept each section or reject it to restore the original passage.</p>';
+  state.pendingChanges.forEach((change, index) => {
+    const item = document.createElement('div'); item.className = 'change-item';
+    const details = document.createElement('details'); const summary = document.createElement('summary');
+    summary.textContent = 'Section ' + change.section + ' · Review before / after';
+    const before = document.createElement('pre'); before.textContent = 'ORIGINAL\n' + change.before;
+    const after = document.createElement('pre'); after.textContent = 'REVISED\n' + change.after;
+    details.append(summary,before,after);
+    const buttons = document.createElement('div'); buttons.className = 'change-buttons';
+    const accept = document.createElement('button'); accept.className = 'secondary compact'; accept.textContent = 'Accept';
+    accept.addEventListener('click', () => { state.pendingChanges.splice(index,1); renderPendingChanges(); });
+    const reject = document.createElement('button'); reject.className = 'danger'; reject.textContent = 'Reject and restore original';
+    reject.addEventListener('click', async () => {
+      const current = $('#docContent').value; const position = current.indexOf(change.after);
+      if (position < 0) { toast('Could not safely locate this exact section. No change was made.',true); return; }
+      $('#docContent').value = current.slice(0,position) + change.before + current.slice(position + change.after.length);
+      updatePreview(); state.pendingChanges.splice(index,1); renderPendingChanges();
+      try { await saveCurrentDocument(true); toast('Section restored to its original wording.'); }
+      catch (error) { toast(error.message,true); }
+    });
+    buttons.append(accept,reject); item.append(details,buttons); box.appendChild(item);
   });
-  const remember = el.querySelector('[data-remember]');
-  if (remember) remember.addEventListener('click', async () => {
-    remember.disabled = true;
-    try {
-      await api('/api/knowledge', {
-        method: 'POST',
-        body: JSON.stringify({
-          title: (data.document ? 'Created document: ' : 'Learned answer: ') + (data.documentTitle || data.question || 'K2-X response'),
-          source: 'learned:approved',
-          kind: data.document ? 'document' : 'qa',
-          trust: 1.6,
-          content: 'User-approved K2-X learning.\n\nQuestion: ' + (data.question || '') + '\n\n' + (data.answer || ''),
-        }),
+}
+async function generateFromBrief(event) {
+  event.preventDefault(); const topic = $('#docTopic').value.trim();
+  if (!topic) return toast('Describe the document you need.',true);
+  const button = $('#createBtn'); button.disabled = true; button.textContent = 'Planning and producing document…';
+  $('#docStatus').textContent = 'K2-X is planning sections, drafting content and performing an editorial review.'; showTab('create');
+  try {
+    const result = await api('/api/documents/generate',{method:'POST',body:JSON.stringify({
+      topic,documentType:$('#docType').value,audience:$('#docAudience').value,depth:$('#docLength').value,
+      format:$('#docFormat').value,instructions:$('#docRequirements').value.trim(),
+    })});
+    setCurrentDocument(result); $('#docBadge').textContent = result.format.toUpperCase() + ' · Generated';
+    showQuality(result.qualityReport,'Generated with ' + result.provider + ' · ' + result.wordCount.toLocaleString() + ' words · ' + result.sourceCount + ' relevant knowledge excerpts');
+    toast('Document created and saved to your library.');
+  } catch (error) { $('#docStatus').textContent = error.message; toast(error.message,true); }
+  finally { button.disabled = false; button.innerHTML = 'Generate complete document <span aria-hidden="true">→</span>'; }
+}
+$('#createForm').addEventListener('submit',generateFromBrief);
+function readFileAsDataUrl(file) {
+  return new Promise((resolve,reject) => {
+    const reader = new FileReader(); reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Could not read the selected file.')); reader.readAsDataURL(file);
+  });
+}
+$('#docUpload').addEventListener('change',async (event) => {
+  const file = event.target.files?.[0]; if (!file) return;
+  if (file.size > 12 * 1024 * 1024) { toast('Files must be 12 MB or smaller.',true); event.target.value=''; return; }
+  $('#docImportStatus').textContent = 'Reading and extracting document text…';
+  try {
+    const dataUrl = await readFileAsDataUrl(file);
+    const result = await api('/api/documents/import',{method:'POST',body:JSON.stringify({filename:file.name,mimeType:file.type,base64:dataUrl})});
+    setCurrentDocument(result);
+    $('#docImportStatus').textContent = result.characters.toLocaleString() + ' characters imported from ' + file.name + (result.truncated ? ' · text limit reached' : '');
+    toast('Document imported. You can now edit it.');
+  } catch (error) { $('#docImportStatus').textContent=error.message; toast(error.message,true); }
+  finally { event.target.value=''; }
+});
+$('#editForm').addEventListener('submit',async (event) => {
+  event.preventDefault(); const original=$('#docContent').value; const instructions=$('#editInstructions').value.trim();
+  if (!original.trim()) return toast('Open or create a document before editing.',true);
+  if (!instructions) return toast('Describe the changes you want K2-X to make.',true);
+  const button=$('#editBtn'); button.disabled=true; button.textContent='Editing document…';
+  try {
+    const result=await api('/api/document/edit',{method:'POST',body:JSON.stringify({
+      documentId:$('#docId').value || undefined,title:$('#docTitle').value || 'Edited document',
+      newTitle:$('#docTitle').value || 'Edited document',content:original,instructions,mode:$('#editMode').value,
+      format:state.currentDocument?.format || 'markdown',sourceName:state.currentDocument?.source_name || state.currentDocument?.sourceName || '',
+    })});
+    setCurrentDocument(result); $('#docBadge').textContent=(result.format || 'markdown').toUpperCase() + ' · Revised';
+    $('#docStatus').textContent=result.summary + ' · Version saved'; state.pendingChanges=result.changes || [];
+    renderPendingChanges(); showComparison(original,result.content);
+    showQuality(result.summary,result.changeScope + ' · ' + result.changedSections + ' of ' + result.totalSections + ' sections changed');
+    toast('Edits applied. Review each changed section before exporting.'); $('#editInstructions').value='';
+  } catch (error) { toast(error.message,true); }
+  finally { button.disabled=false; button.textContent='Apply AI edits'; }
+});
+async function saveCurrentDocument(silent=false) {
+  const id=$('#docId').value; if (!id) throw new Error('This document has not been saved yet.');
+  const result=await api('/api/documents/' + encodeURIComponent(id),{method:'PATCH',body:JSON.stringify({
+    title:$('#docTitle').value.trim() || 'Untitled document',content:$('#docContent').value,format:state.currentDocument?.format || 'markdown',
+  })});
+  state.currentDocument=result; $('#docStatus').textContent='Saved · Updated ' + new Date(Number(result.updated_at)).toLocaleString();
+  $('#docBadge').textContent=(result.format || 'markdown').toUpperCase() + ' · Saved';
+  if (!silent) toast('Document saved. Previous version retained in history.'); return result;
+}
+$('#saveDocBtn').addEventListener('click',async()=>{try{await saveCurrentDocument();}catch(error){toast(error.message,true);}});
+async function exportCurrentDocument() {
+  const format=$('#docExportFormat').value; const title=$('#docTitle').value.trim() || 'K2-X Document'; const content=$('#docContent').value;
+  if (!content.trim()) return toast('There is no document to export.',true);
+  const headers={'Content-Type':'application/json'}; if (state.accessKey) headers['x-k2-x-key']=state.accessKey;
+  const response=await fetch('/api/document/export/' + encodeURIComponent(format),{method:'POST',headers,body:JSON.stringify({title,content})});
+  if (response.status===401) {
+    const key=prompt('Enter your K2-X access key:');
+    if(key){state.accessKey=key.trim();localStorage.setItem('k2-x.key',state.accessKey);return exportCurrentDocument();}
+    throw new Error('Locked. Access key required.');
+  }
+  if(!response.ok){const error=await response.json().catch(()=>({}));throw new Error(error.error || 'Export failed.');}
+  const blob=await response.blob(); const objectUrl=URL.createObjectURL(blob); const link=document.createElement('a');
+  link.href=objectUrl;link.download=title.replace(/[^a-z0-9-_]+/gi,'-').replace(/^-|-$/g,'').toLowerCase()+'.'+(format==='markdown'?'md':format);
+  document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),2000);
+  toast('Document exported as ' + format.toUpperCase() + '.');
+}
+$('#exportDocBtn').addEventListener('click',()=>exportCurrentDocument().catch((error)=>toast(error.message,true)));
+
+async function loadDocuments() {
+  const list=$('#documentsList'); if(!list)return;
+  try{
+    const data=await api('/api/documents');
+    if(!data.items?.length){list.innerHTML='<p class="muted small">No saved documents yet. Create a document or import a file in the Workspace.</p>';return;}
+    list.innerHTML='';
+    data.items.forEach((doc)=>{
+      const row=document.createElement('div');row.className='item';const main=document.createElement('div');main.className='item-main';
+      const name=document.createElement('div');name.className='t';name.textContent=doc.title;
+      const meta=document.createElement('div');meta.className='item-meta';meta.textContent=(doc.format||'markdown').toUpperCase()+' · '+Number(doc.characters).toLocaleString()+' characters · Updated '+new Date(Number(doc.updated_at)).toLocaleDateString();
+      main.append(name,meta);main.addEventListener('click',()=>openDocument(doc.id));
+      const actions=document.createElement('div');const open=document.createElement('button');open.className='secondary compact';open.textContent='Open';open.addEventListener('click',()=>openDocument(doc.id));
+      const remove=document.createElement('button');remove.className='danger';remove.textContent='Delete';
+      remove.addEventListener('click',async()=>{
+        if(!confirm('Delete this saved document and its revision history?'))return;
+        try{await api('/api/documents/'+doc.id,{method:'DELETE'});toast('Document deleted.');loadDocuments();}
+        catch(error){toast(error.message,true);}
       });
-      remember.textContent = 'Remembered';
-      remember.classList.add('on');
-      toast('Saved to K2-X long-term knowledge.');
-    } catch (error) {
-      remember.disabled = false;
-      toast(error.message, true);
-    }
-  });
-  el.querySelector('[data-fb="up"]').addEventListener('click', (e) => sendFeedback(e.currentTarget, data, 'up'));
-  el.querySelector('[data-fb="down"]').addEventListener('click', (e) => sendFeedback(e.currentTarget, data, 'down'));
-  el.querySelector('[data-teach="1"]').addEventListener('click', () => {
-    showTab('learn');
-    $('#tQuestion').value = data.question || '';
-    $('#tAnswer').focus();
-  });
-
-  $('#chat').appendChild(el);
-  scrollChat();
-  state.lastAnswer = data;
-}
-
-async function sendFeedback(btn, data, verdict) {
-  try {
-    const chunkId = data.sources && data.sources[0] ? data.sources[0].chunkId : null;
-    await api('/api/feedback', {
-      method: 'POST',
-      body: JSON.stringify({ question: data.question || '', chunkId, verdict }),
+      actions.append(open,remove);row.append(main,actions);list.appendChild(row);
     });
-    btn.classList.add('on');
-    toast(verdict === 'up' ? 'Learned: that source gets a boost.' : 'Noted: that source gets demoted.');
-    loadStats();
-  } catch (err) {
-    toast(err.message, true);
-  }
+  }catch(error){list.innerHTML='<p class="muted">'+escapeHtml(error.message)+'</p>';}
 }
-
-function scrollChat() {
-  requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }));
+async function openDocument(id) {
+  try{const data=await api('/api/documents/'+encodeURIComponent(id));setCurrentDocument(data);showTab('create');toast('Document opened.');}
+  catch(error){toast(error.message,true);}
 }
-
-async function ask(question) {
-  const text = String(question || '').trim();
-  if (!text || state.busy) return;
-  state.busy = true;
-  $('#sendBtn').disabled = true;
-  $('#question').value = '';
-  autoGrow($('#question'));
-
-  const welcome = $('#chat .welcome');
-  if (welcome) welcome.remove();
-
-  addUserMessage(text);
-  const typing = addTyping();
-
-  try {
-    const data = await api('/api/ask', {
-      method: 'POST',
-      body: JSON.stringify({ question: text, history: true }),
+$('#refreshDocs').addEventListener('click',loadDocuments);
+$('#historyBtn').addEventListener('click',async()=>{
+  const id=$('#docId').value;if(!id)return toast('Save or import a document first.',true);
+  try{
+    const data=await api('/api/documents/'+encodeURIComponent(id)+'/revisions');const box=$('#docHistory');box.hidden=false;box.innerHTML='<h3>Version history</h3>';
+    if(!data.items.length){box.innerHTML+='<p class="muted tiny">No previous revisions yet. Each edit or manual save creates a snapshot.</p>';return;}
+    data.items.forEach((revision)=>{
+      const row=document.createElement('div');row.className='history-row';const label=document.createElement('span');
+      label.textContent=new Date(Number(revision.created_at)).toLocaleString()+' · '+revision.note;
+      const restore=document.createElement('button');restore.className='secondary compact';restore.textContent='Restore';
+      restore.addEventListener('click',async()=>{
+        if(!confirm('Restore this revision? The current version will first be saved in history.'))return;
+        try{const restored=await api('/api/documents/'+id+'/restore/'+revision.id,{method:'POST',body:'{}'});setCurrentDocument(restored);toast('Revision restored.');$('#docHistory').hidden=true;}
+        catch(error){toast(error.message,true);}
+      });
+      row.append(label,restore);box.appendChild(row);
     });
-    typing.remove();
-    addBotAnswer({ ...data, question: text });
-  } catch (err) {
-    typing.remove();
-    addBotAnswer({
-      answer: `Request failed: ${err.message}`,
-      confidence: 0,
-      grounded: false,
-      sources: [],
-      question: text,
+  }catch(error){toast(error.message,true);}
+});
+
+/* Supporting knowledge query tool */
+function appendToolMessage(text,role='bot'){
+  const el=document.createElement('div');el.className='msg '+role;const bubble=document.createElement('div');bubble.className='bubble';
+  bubble.textContent=text;el.appendChild(bubble);$('#chat').appendChild(el);window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});
+}
+async function ask(question){
+  const text=String(question||'').trim();if(!text||state.busy)return;
+  state.busy=true;$('#sendBtn').disabled=true;$('#question').value='';
+  const welcome=$('#chat .welcome');if(welcome)welcome.remove();appendToolMessage(text,'user');
+  const waiting=document.createElement('div');waiting.className='msg bot';waiting.textContent='Searching relevant K2-X knowledge…';$('#chat').appendChild(waiting);
+  try{
+    const data=await api('/api/ask',{method:'POST',body:JSON.stringify({question:text,history:true})});waiting.remove();
+    if(data.document&&data.content){setCurrentDocument(data);showTab('create');showQuality(data.qualityReport,'Created from a Tools query · '+(data.provider||'AI'));toast('Document generated and saved in the Workspace.');}
+    else{appendToolMessage(data.answer||'No response returned.');if(data.sources?.length)appendToolMessage('Sources: '+data.sources.map((source)=>source.title+' ('+source.source+')').join('; '));}
+    state.lastAnswer=data;
+  }catch(error){waiting.remove();appendToolMessage('Request failed: '+error.message);}
+  finally{state.busy=false;$('#sendBtn').disabled=false;}
+}
+$('#askForm').addEventListener('submit',(event)=>{event.preventDefault();ask($('#question').value);});
+$('#question').addEventListener('keydown',(event)=>{if(event.key==='Enter'&&!event.shiftKey&&window.innerWidth>720){event.preventDefault();ask($('#question').value);}});
+$$('.chip').forEach((chip)=>chip.addEventListener('click',()=>ask(chip.dataset.q)));
+
+/* Knowledge library */
+const fmtBytes=(n)=>Number(n)>1024?(Number(n)/1024).toFixed(1)+' KB':Number(n||0)+' B';
+async function loadKnowledge(query=''){
+  try{
+    const data=await api('/api/knowledge?limit=100&q='+encodeURIComponent(query));const list=$('#kList');
+    if(!data.items.length){list.innerHTML='<p class="muted small">No knowledge documents found.</p>';return;}
+    list.innerHTML='';
+    data.items.forEach((item)=>{
+      const row=document.createElement('div');row.className='item';const info=document.createElement('div');
+      const title=document.createElement('div');title.className='t';title.textContent=item.title;
+      const source=document.createElement('div');source.className='s';source.textContent=item.source;
+      const meta=document.createElement('div');meta.className='m';meta.textContent=item.chunk_count+' chunks · '+fmtBytes(item.size)+' · trust '+item.trust;
+      info.append(title,source,meta);const remove=document.createElement('button');remove.className='danger';remove.textContent='Delete';
+      remove.addEventListener('click',async()=>{
+        if(!confirm('Delete this knowledge source?'))return;
+        try{await api('/api/knowledge/'+item.id,{method:'DELETE'});toast('Knowledge source deleted.');loadKnowledge($('#kSearch').value.trim());}
+        catch(error){toast(error.message,true);}
+      });row.append(info,remove);list.appendChild(row);
     });
-  } finally {
-    state.busy = false;
-    $('#sendBtn').disabled = false;
-  }
+  }catch(error){$('#kList').textContent=error.message;}
 }
-
-$('#askForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  ask($('#question').value);
-  $('#question').focus();
+$('#kAdd').addEventListener('click',async()=>{
+  const title=$('#kTitle').value.trim();const content=$('#kContent').value.trim();if(!content)return toast('Paste reference material first.',true);
+  try{
+    await api('/api/knowledge',{method:'POST',body:JSON.stringify({title:title||'Untitled reference',source:$('#kSource').value.trim()||'manual',content})});
+    $('#kTitle').value='';$('#kSource').value='';$('#kContent').value='';toast('Reference material added to knowledge.');loadKnowledge();
+  }catch(error){toast(error.message,true);}
+});
+$('#kFile').addEventListener('change',async(event)=>{
+  const file=event.target.files?.[0];if(!file)return;if(file.size>4*1024*1024){toast('Knowledge text file must be 4 MB or smaller.',true);return;}
+  $('#kTitle').value=file.name.replace(/\.[^.]+$/,'');$('#kSource').value='file:'+file.name;$('#kContent').value=await file.text();event.target.value='';
+  toast('File loaded. Review it and add it to knowledge.');
+});
+let knowledgeSearchTimer;
+$('#kSearch').addEventListener('input',(event)=>{
+  clearTimeout(knowledgeSearchTimer);knowledgeSearchTimer=setTimeout(()=>loadKnowledge(event.target.value.trim()),280);
 });
 
-$('#question').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey && window.innerWidth > 720) {
-    e.preventDefault();
-    ask($('#question').value);
-  }
+/* GitHub sources */
+$('#ghImport').addEventListener('click',async()=>{
+  const repo=$('#ghRepo').value.trim();if(!repo)return toast('Enter a repository as owner/name.',true);
+  const button=$('#ghImport');button.disabled=true;$('#ghStatus').textContent='Reading repository and indexing eligible files…';
+  try{
+    const result=await api('/api/github/import',{method:'POST',body:JSON.stringify({
+      repo,branch:$('#ghBranch').value.trim()||undefined,maxFiles:Number($('#ghMax').value)||60,token:$('#ghToken').value.trim()||undefined,
+    })});
+    $('#ghStatus').textContent=result.repo+' ('+result.branch+'): '+result.imported+' files indexed.'+(result.truncated?' File limit reached.':'');
+    $('#ghToken').value='';toast('Repository indexing completed.');loadRepos();
+  }catch(error){$('#ghStatus').textContent=error.message;toast(error.message,true);}
+  finally{button.disabled=false;}
 });
-
-function autoGrow(el) {
-  el.style.height = 'auto';
-  el.style.height = Math.min(el.scrollHeight, 140) + 'px';
+async function loadRepos(){
+  try{
+    const data=await api('/api/github/repos');const list=$('#ghList');
+    if(!data.items.length){list.innerHTML='<p class="muted small">No repositories imported yet.</p>';return;}
+    list.innerHTML=data.items.map((repo)=>'<div class="item"><div><div class="t">'+escapeHtml(repo.repo)+'</div><div class="m">'+repo.files+' files indexed · '+new Date(Number(repo.updated_at)).toLocaleString()+'</div></div></div>').join('');
+  }catch(error){$('#ghList').textContent=error.message;}
 }
 
-$('#question').addEventListener('input', () => autoGrow($('#question')));
-
-$$('.chip').forEach((chip) => chip.addEventListener('click', () => ask(chip.dataset.q)));
-
-/* ---------- knowledge ---------- */
-const fmtBytes = (n) => (n > 1024 ? (n / 1024).toFixed(1) + ' KB' : n + ' B');
-
-async function loadKnowledge(q = '') {
-  try {
-    const data = await api(`/api/knowledge?limit=100&q=${encodeURIComponent(q)}`);
-    const list = $('#kList');
-    if (!data.items.length) {
-      list.innerHTML = '<p class="muted">No documents yet. Add one above.</p>';
-      return;
-    }
-    list.innerHTML = data.items
-      .map(
-        (item) => `<div class="item">
-          <div>
-            <div class="t">${escapeHtml(item.title)}</div>
-            <div class="s">${escapeHtml(item.source)}</div>
-            <div class="m">${item.chunk_count} chunk${item.chunk_count === 1 ? '' : 's'} · ${fmtBytes(item.size)} · trust ${item.trust}${
-          item.boost ? ' · boost ' + item.boost.toFixed(2) : ''
-        }</div>
-          </div>
-          <button class="danger" data-del="${item.id}">Delete</button>
-        </div>`
-      )
-      .join('');
-    list.querySelectorAll('[data-del]').forEach((btn) =>
-      btn.addEventListener('click', async () => {
-        if (!confirm('Delete this document?')) return;
-        try {
-          await api(`/api/knowledge/${btn.dataset.del}`, { method: 'DELETE' });
-          toast('Deleted.');
-          loadKnowledge($('#kSearch').value.trim());
-        } catch (err) {
-          toast(err.message, true);
-        }
-      })
-    );
-  } catch (err) {
-    $('#kList').innerHTML = `<p class="muted">${escapeHtml(err.message)}</p>`;
-  }
-}
-
-$('#kAdd').addEventListener('click', async () => {
-  const title = $('#kTitle').value.trim();
-  const content = $('#kContent').value.trim();
-  const source = $('#kSource').value.trim() || 'manual';
-  if (!content) return toast('Paste some content first.', true);
-  try {
-    await api('/api/knowledge', {
-      method: 'POST',
-      body: JSON.stringify({ title: title || 'Untitled note', source, content }),
+/* Learning controls */
+$('#tTeach').addEventListener('click',async()=>{
+  const question=$('#tQuestion').value.trim();const answer=$('#tAnswer').value.trim();if(!question||!answer)return toast('Provide both a concept and approved information.',true);
+  try{
+    await api('/api/teach',{method:'POST',body:JSON.stringify({question,answer,alias:$('#tAlias').checked})});
+    $('#tQuestion').value='';$('#tAnswer').value='';toast('Approved information saved to K2-X.');loadStats();loadAliases();
+  }catch(error){toast(error.message,true);}
+});
+async function loadAliases(){
+  try{
+    const data=await api('/api/aliases');const list=$('#aliasList');
+    if(!data.items.length){list.innerHTML='<p class="muted tiny">No terminology links yet.</p>';return;}list.innerHTML='';
+    data.items.forEach((alias)=>{
+      const row=document.createElement('div');row.className='item';const info=document.createElement('div');
+      info.innerHTML='<div class="t">'+escapeHtml(alias.term)+'</div><div class="m">also search: '+escapeHtml(alias.expansion)+'</div>';
+      const remove=document.createElement('button');remove.className='danger';remove.textContent='Remove';
+      remove.addEventListener('click',async()=>{await api('/api/aliases/'+alias.id,{method:'DELETE'});loadAliases();});
+      row.append(info,remove);list.appendChild(row);
     });
-    $('#kTitle').value = '';
-    $('#kContent').value = '';
-    toast('Saved to your knowledge base.');
-    loadKnowledge();
-  } catch (err) {
-    toast(err.message, true);
-  }
-});
-
-$('#kFile').addEventListener('change', async (e) => {
-  const file = e.target.files && e.target.files[0];
-  if (!file) return;
-  if (file.size > 4 * 1024 * 1024) return toast('File is larger than 4 MB.', true);
-  const text = await file.text();
-  $('#kTitle').value = file.name.replace(/\.[^.]+$/, '');
-  $('#kSource').value = `file:${file.name}`;
-  $('#kContent').value = text;
-  toast('File loaded. Review it and press Add document.');
-  e.target.value = '';
-});
-
-let searchTimer;
-$('#kSearch').addEventListener('input', (e) => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => loadKnowledge(e.target.value.trim()), 250);
-});
-
-/* ---------- github ---------- */
-$('#ghImport').addEventListener('click', async () => {
-  const repo = $('#ghRepo').value.trim();
-  if (!repo) return toast('Enter a repository as owner/name.', true);
-  const btn = $('#ghImport');
-  btn.disabled = true;
-  $('#ghStatus').textContent = 'Reading repository and indexing files...';
-  try {
-    const data = await api('/api/github/import', {
-      method: 'POST',
-      body: JSON.stringify({
-        repo,
-        branch: $('#ghBranch').value.trim() || undefined,
-        maxFiles: Number($('#ghMax').value) || 40,
-        token: $('#ghToken').value.trim() || undefined,
-      }),
-    });
-    $('#ghStatus').textContent = `${data.repo} (${data.branch}): ${data.imported} files indexed.${data.truncated ? ' File limit reached.' : ''}`;
-    toast('Repository indexed.');
-    loadRepos();
-  } catch (err) {
-    $('#ghStatus').textContent = err.message;
-    toast(err.message, true);
-  } finally {
-    btn.disabled = false;
-  }
-});
-
-async function loadRepos() {
-  try {
-    const data = await api('/api/github/repos');
-    const list = $('#ghList');
-    if (!data.items.length) {
-      list.innerHTML = '<p class="muted">Nothing imported yet.</p>';
-      return;
-    }
-    list.innerHTML = data.items
-      .map(
-        (r) => `<div class="item"><div>
-          <div class="t">${escapeHtml(r.repo)}</div>
-          <div class="m">${r.files} file${r.files === 1 ? '' : 's'} indexed · ${new Date(r.updated_at).toLocaleString()}</div>
-        </div></div>`
-      )
-      .join('');
-  } catch (err) {
-    $('#ghList').innerHTML = `<p class="muted">${escapeHtml(err.message)}</p>`;
-  }
+  }catch{/* Learning panel remains usable */}
 }
-
-/* ---------- learn ---------- */
-$('#tTeach').addEventListener('click', async () => {
-  const question = $('#tQuestion').value.trim();
-  const answer = $('#tAnswer').value.trim();
-  if (!question || !answer) return toast('Both a question and an answer are needed.', true);
-  try {
-    await api('/api/teach', {
-      method: 'POST',
-      body: JSON.stringify({ question, answer, alias: $('#tAlias').checked }),
-    });
-    $('#tQuestion').value = '';
-    $('#tAnswer').value = '';
-    toast('Taught. Ask it now.');
-    loadStats();
-    loadAliases();
-  } catch (err) {
-    toast(err.message, true);
-  }
+$('#aAdd').addEventListener('click',async()=>{
+  const term=$('#aTerm').value.trim();const expansion=$('#aExpansion').value.trim();if(!term||!expansion)return toast('Fill both terminology fields.',true);
+  try{await api('/api/aliases',{method:'POST',body:JSON.stringify({term,expansion})});$('#aTerm').value='';$('#aExpansion').value='';toast('Terminology link saved.');loadAliases();}
+  catch(error){toast(error.message,true);}
 });
-
-async function loadAliases() {
-  try {
-    const data = await api('/api/aliases');
-    const list = $('#aliasList');
-    if (!data.items.length) {
-      list.innerHTML = '<p class="muted small">No aliases yet.</p>';
-      return;
-    }
-    list.innerHTML = data.items
-      .map(
-        (a) => `<div class="item"><div>
-          <div class="t">${escapeHtml(a.term)}</div>
-          <div class="m">expands to ${escapeHtml(a.expansion)}</div>
-        </div><button class="danger" data-alias="${a.id}">Remove</button></div>`
-      )
-      .join('');
-    list.querySelectorAll('[data-alias]').forEach((btn) =>
-      btn.addEventListener('click', async () => {
-        await api(`/api/aliases/${btn.dataset.alias}`, { method: 'DELETE' });
-        loadAliases();
-      })
-    );
-  } catch {
-    /* ignore */
-  }
+async function loadStats(){
+  try{
+    const data=await api('/api/stats');
+    $('#stats').innerHTML=[
+      ['docs',data.docs,'knowledge documents'],['chunks',data.chunks,'indexed passages'],['sources',data.sources,'knowledge sources'],
+      ['feedback',data.feedback.up+'/'+data.feedback.total,'helpful feedback'],['lessons',data.lessons,'learned lessons'],['aliases',data.aliases,'terminology links'],
+    ].map((entry)=>'<div class="stat"><b>'+escapeHtml(entry[1])+'</b><span>'+entry[2]+'</span></div>').join('');
+  }catch{/* keep panel usable */}
 }
-
-$('#aAdd').addEventListener('click', async () => {
-  const term = $('#aTerm').value.trim();
-  const expansion = $('#aExpansion').value.trim();
-  if (!term || !expansion) return toast('Fill both alias fields.', true);
-  try {
-    await api('/api/aliases', { method: 'POST', body: JSON.stringify({ term, expansion }) });
-    $('#aTerm').value = '';
-    $('#aExpansion').value = '';
-    toast('Alias learned.');
-    loadAliases();
-  } catch (err) {
-    toast(err.message, true);
-  }
+$('#historyClear').addEventListener('click',async()=>{
+  try{await api('/api/messages/clear',{method:'POST',body:'{}'});$('#chat').innerHTML='';toast('Tools history cleared.');}
+  catch(error){toast(error.message,true);}
 });
 
-async function loadStats() {
-  try {
-    const s = await api('/api/stats');
-    $('#stats').innerHTML = `
-      <div class="stat"><b>${s.docs}</b><span>documents</span></div>
-      <div class="stat"><b>${s.chunks}</b><span>chunks</span></div>
-      <div class="stat"><b>${s.sources}</b><span>sources</span></div>
-      <div class="stat"><b>${s.feedback.up}/${s.feedback.total}</b><span>helpful</span></div>
-      <div class="stat"><b>${s.lessons}</b><span>lessons</span></div>
-      <div class="stat"><b>${s.aliases}</b><span>aliases</span></div>`;
-  } catch {
-    /* ignore */
-  }
-}
-
-$('#historyClear').addEventListener('click', async () => {
-  try {
-    await api('/api/messages/clear', { method: 'POST', body: '{}' });
-    toast('Chat history cleared.');
-  } catch (err) {
-    toast(err.message, true);
-  }
-});
-
-/* ---------- document studio ---------- */
-$('#createForm').addEventListener('submit', (event) => {
-  event.preventDefault();
-  const subject = $('#docTopic').value.trim();
-  if (!subject) return toast('Describe the document first.', true);
-  const type = $('#docType').value;
-  const format = $('#docFormat').value;
-  const audience = $('#docAudience').value;
-  const depth = $('#docLength').value;
-  const prompt = 'Create a ' + type + ' about ' + subject + ' in ' + format + ' format. Audience: ' + audience + '. Depth: ' + depth + '. Write the complete original document, not an outline.';
-  showTab('ask');
-  ask(prompt);
-});
-
-/* ---------- boot ---------- */
+/* Initial state */
 checkHealth();
-setInterval(checkHealth, 30000);
+loadDocuments();
+setInterval(checkHealth,45000);
