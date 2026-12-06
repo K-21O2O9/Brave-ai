@@ -22,6 +22,8 @@ import {
 import { answerQuestion } from './answers.js';
 import { fetchRepoDocs } from './github.js';
 import { seed } from './seed.js';
+import { aiStatus } from './ai.js';
+import { sendPdf } from './documents.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -66,7 +68,7 @@ export async function createApp() {
   }
 
   app.get('/api/health', (req, res) => {
-    res.json({ ok: true, name: 'K2-X AI', version: '1.0.0', locked: Boolean(ACCESS_KEY), time: new Date().toISOString() });
+    res.json({ ok: true, name: 'K2-X AI', version: '2.0.0', locked: Boolean(ACCESS_KEY), ai: aiStatus(), time: new Date().toISOString() });
   });
 
   app.get('/api/stats', async (req, res) => {
@@ -80,11 +82,11 @@ export async function createApp() {
       if (question.length > 4000) return res.status(400).json({ error: 'Question is too long (4000 chars max).' });
 
       const includeHistory = req.body?.history !== false;
-      const lastUser = includeHistory
-        ? (await recentMessages(6)).filter((m) => m.role === 'user').slice(-1)[0]?.content || ''
-        : '';
+      const prior = includeHistory ? await recentMessages(8) : [];
+      const lastUser = prior.filter((m) => m.role === 'user').slice(-1)[0]?.content || '';
+      const history = prior.map((m) => `${m.role.toUpperCase()}: ${m.content}`).join('\n');
 
-      const result = await answerQuestion(req.app.locals.db, question, { context: lastUser });
+      const result = await answerQuestion(req.app.locals.db, question, { context: lastUser, history });
       await saveMessage('user', question);
       await saveMessage('assistant', result.answer);
 
@@ -96,6 +98,18 @@ export async function createApp() {
       });
     } catch (err) {
       res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/document/pdf', async (req, res, next) => {
+    try {
+      const title = String(req.body?.title || 'K2-X Document').slice(0, 140);
+      const content = String(req.body?.content || '');
+      if (!content.trim()) return res.status(400).json({ error: 'Document content is required.' });
+      if (content.length > 100000) return res.status(400).json({ error: 'Document is too long to export (100,000 characters maximum).' });
+      sendPdf(res, { title, content });
+    } catch (err) {
+      next(err);
     }
   });
 
