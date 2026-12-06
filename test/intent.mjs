@@ -31,7 +31,8 @@ assert.equal(docxRequest.topic, 'stellar evolution');
 const editRequest = understandRequest('Proofread this document and correct grammar without changing its meaning.');
 assert.equal(editRequest.isDocument, true);
 assert.equal(editRequest.isEdit, true);
-\nconst normalQuestion = understandRequest('How do carrots grow?');
+
+const normalQuestion = understandRequest('How do carrots grow?');
 assert.equal(normalQuestion.isDocument, false);
 
 const markdown = understandRequest('Write study notes about photosynthesis in markdown');
