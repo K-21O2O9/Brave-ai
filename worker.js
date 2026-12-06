@@ -359,8 +359,8 @@ async function api(request, env, url) {
     const rows=await all(db,"SELECT source,COUNT(*) AS docs,MAX(updated_at) AS updated_at FROM knowledge WHERE source LIKE 'github:%' GROUP BY source ORDER BY updated_at DESC");
     const repos=new Map();
     for(const row of rows) {
-      const p=row.source.split("/"), key=p.slice(0,3).join("/");
-      const entry=repos.get(key)||{repo:p.slice(0,3).join("/").replace("github:",""),files:0,updated_at:0};
+      const p=row.source.split("/"), key=p.slice(0,2).join("/");
+      const entry=repos.get(key)||{repo:p[0].replace("github:","")+"/"+(p[1]||""),files:0,updated_at:0};
       entry.files+=row.docs; entry.updated_at=Math.max(entry.updated_at,row.updated_at); repos.set(key,entry);
     }
     return json({items:[...repos.values()]});
