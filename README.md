@@ -30,8 +30,8 @@ Set `DATABASE_URL` in `.env` to your **pooled** Neon connection string. K2-X cre
    - `DATABASE_URL`: Neon pooled PostgreSQL connection string. Store as a secret; never commit it.
    - `K2X_ACCESS_KEY`: long random value to protect the app.
    - `K2X_AUTO_SEED`: `true` to seed an empty database.
-   - `GEMINI_API_KEY`: your Gemini API key (recommended primary model).
-   - `GROQ_API_KEY`: your Groq API key (automatic fallback).
+   - `GEMINI_API_KEY`: your Gemini API key (recommended primary model; default `gemini-3.8-flash`).
+   - `GROQ_API_KEY`: your Groq API key (automatic fallback; default `openai/gpt-oss-120b`).
    - `AI_PROVIDER`: `auto`, `gemini` or `groq` (default `auto`).
    - `GEMINI_MODEL` / `GROQ_MODEL`: optional model overrides.
    - `NODE_ENV`: `production`.
