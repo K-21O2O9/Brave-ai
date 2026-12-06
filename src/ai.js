@@ -32,10 +32,10 @@ export function aiStatus() {
 }
 
 async function callGemini(provider, system, prompt) {
-  const url = `${GEMINI_BASE}${encodeURIComponent(provider.model)}:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`;
+  const url = `${GEMINI_BASE}${encodeURIComponent(provider.model)}:generateContent`;
   const response = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
     signal: AbortSignal.timeout(45000),
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
