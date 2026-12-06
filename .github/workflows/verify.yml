@@ -18,6 +18,12 @@ jobs:
           node --check src/db.js
           node --check src/retrieval.js
           node --check src/answers.js
+          node --check src/ai.js
+          node --check src/intent.js
+          node --check src/documents.js
           node --check src/app.js
           node --check src/seed.js
+          node --check public/app.js
+          node --check test/intent.mjs
           node --check test/smoke.mjs
+      - run: node test/intent.mjs
