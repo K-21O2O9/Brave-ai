@@ -13,6 +13,7 @@ import {
   recentMessages,
   recordFeedback,
   removeKnowledge,
+  pruneDocuBlendLegalFiles,
   saveMessage,
   sources,
   stats,
@@ -44,6 +45,8 @@ export async function createApp() {
   });
 
   if (process.env.K2X_AUTO_SEED !== 'false') await seed({ silent: true });
+  const prunedFiles = await pruneDocuBlendLegalFiles();
+  if (prunedFiles) console.log('[K2-X] Removed ' + prunedFiles + ' irrelevant Docu-Blend license files from retrieval.');
 
   // First boot: feed K2-X from the user's real Docu-Blend Studio source.
   // Run in the background so repository indexing never delays the web server health check.
