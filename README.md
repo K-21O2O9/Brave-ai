@@ -12,7 +12,7 @@ A private, single-user AI assistant by K210209 Studios. Gemini and Groq provide 
 - PDF, Markdown and plain-text document exports with K210209 Studios branding.
 - Add, edit, delete, teach and export knowledge.
 - Import public or private GitHub repositories.
-- Mobile-first chat, knowledge, GitHub and learning tabs.
+- Mobile-first Ask, Create, Knowledge, GitHub and Learn workspaces.
 
 ## Run locally
 Node.js 20 or newer is required.
@@ -57,7 +57,7 @@ Use the pooled connection string. Never place database credentials in source fil
 | --- | --- | --- |
 | GET | `/api/health` | Liveness check |
 | GET | `/api/stats` | Knowledge and learning counts |
-| POST | `/api/ask` | Ask a question |
+| POST | `/api/ask` | Ask a question or generate a document |\n| POST | `/api/document/pdf` | Export a generated document as a branded PDF |
 | GET/POST | `/api/knowledge` | List/search or add documents |
 | GET/PATCH/DELETE | `/api/knowledge/:id` | Read, edit or delete a document |
 | POST | `/api/teach` | Teach K2-X a fact |
