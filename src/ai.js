@@ -79,12 +79,24 @@ async function callGroq(provider, system, prompt, options = {}) {
 
 export async function generateWithAI({
   question, context = [], history = '', mode = 'answer', title = '',
-  maxOutputTokens = 5000, temperature = 0.3, systemExtra = '',
+  maxOutputTokens = 3200, temperature = 0.3, systemExtra = '',
 }) {
   const available = providers();
   if (!available.length) return { text: null, provider: null, error: 'No generative model is configured.' };
 
   const strictProject = /\b(my|our)\s+(repo|repository|project|code|website|app)|\b(in|inside)\s+(K2-X|Docu-Blend|Bloodbound|TITAN)|\b(this|the)\s+(repository|codebase|code|project)\b/i.test(question);
+  const compactHistory = String(history || '').slice(-5000);
+  const compactQuestion = String(question || '').slice(0, 48000);
+  const compactContext = [];
+  let contextBudget = 10000;
+  for (const item of (Array.isArray(context) ? context : []).slice(0, 5)) {
+    if (contextBudget <= 0) break;
+    const text = String(item?.text || '').slice(0, Math.min(2400, contextBudget));
+    if (!text.trim()) continue;
+    compactContext.push({ title: String(item?.title || 'Untitled source').slice(0, 140), source: String(item?.source || 'knowledge base').slice(0, 180), text });
+    contextBudget -= text.length;
+  }
+
   const system = [
     'You are K2-X, an independent document-intelligence system created by K210209 Studios.',
     'Understand the requested operation and perform it precisely. Do not behave like a social chatbot.',
@@ -101,7 +113,7 @@ export async function generateWithAI({
       : mode === 'custom'
         ? 'Follow the operation-specific system instructions and user prompt exactly.'
         : 'Answer the actual question. If steps are requested, provide actionable ordered steps. If a comparison is requested, compare the relevant options.',
-    systemExtra,
+    String(systemExtra || '').slice(0, 4500),
   ].filter(Boolean).join('\n');
 
   const prompt = [
