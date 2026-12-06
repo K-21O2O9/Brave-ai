@@ -23,9 +23,9 @@ const app = createApp();
 app.locals.db = db;
 
 app.listen(PORT, HOST, () => {
-  console.log(`Brave AI listening on http://${HOST}:${PORT}`);
-  console.log(`Database: ${process.env.DATABASE_PATH || 'data/brave.db'}`);
-  console.log(`Access lock: ${process.env.BRAVE_ACCESS_KEY ? 'ON' : 'OFF'}`);
+  console.log(`K2-X AI listening on http://${HOST}:${PORT}`);
+  console.log(`Database: ${process.env.DATABASE_PATH || 'data/k2-x.db'}`);
+  console.log(`Access lock: ${process.env.K2X_ACCESS_KEY ? 'ON' : 'OFF'}`);
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
