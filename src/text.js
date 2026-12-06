@@ -1,4 +1,4 @@
-// Text utilities for Brave AI. No external models, no API keys: plain deterministic NLP.
+// Text utilities for K2-X AI. No external models, no API keys: plain deterministic NLP.
 
 const STOPWORDS = new Set(
   `a an the and or but if then else of in on at to for with without from by as is are was were be
