@@ -2,7 +2,7 @@ services:
   - type: web
     name: k2-x
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm install
     startCommand: npm start
     healthCheckPath: /api/health
@@ -10,13 +10,9 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      - key: DATABASE_PATH
-        value: /var/data/k2-x.db
+      - key: DATABASE_URL
+        sync: false
       - key: K2X_ACCESS_KEY
         generateValue: true
       - key: K2X_AUTO_SEED
         value: "true"
-    disk:
-      name: k2-x-data
-      mountPath: /var/data
-      sizeGB: 1
