@@ -120,16 +120,32 @@ function renderPendingChanges() {
     buttons.append(accept,reject); item.append(details,buttons); box.appendChild(item);
   });
 }
+async function waitForDocumentJob(jobId, onUpdate) {
+  while (true) {
+    await new Promise((resolve) => setTimeout(resolve, 1600));
+    const job = await api('/api/jobs/' + encodeURIComponent(jobId));
+    if (typeof onUpdate === 'function') onUpdate(job);
+    if (job.status === 'completed') return job;
+    if (job.status === 'failed') throw new Error(job.error || 'The document operation failed.');
+    if (!['queued', 'running'].includes(job.status)) throw new Error('Unexpected document job status: ' + job.status);
+  }
+}
+
 async function generateFromBrief(event) {
   event.preventDefault(); const topic = $('#docTopic').value.trim();
   if (!topic) return toast('Describe the document you need.',true);
   const button = $('#createBtn'); button.disabled = true; button.textContent = 'Planning and producing document…';
   $('#docStatus').textContent = 'K2-X is planning sections, drafting content and performing an editorial review.'; showTab('create');
   try {
-    const result = await api('/api/documents/generate',{method:'POST',body:JSON.stringify({
+    const queued = await api('/api/documents/generate',{method:'POST',body:JSON.stringify({
       topic,documentType:$('#docType').value,audience:$('#docAudience').value,depth:$('#docLength').value,
       format:$('#docFormat').value,instructions:$('#docRequirements').value.trim(),
     })});
+    const job = await waitForDocumentJob(queued.jobId, (progress) => {
+      $('#docStatus').textContent = (progress.step || 'Working') + ' · ' + progress.progress + '%';
+      button.textContent = (progress.step || 'Producing document') + ' · ' + progress.progress + '%';
+    });
+    const result = { ...job.result, ...job.document, documentId: job.document.id, sources: job.result.sources || [] };
     setCurrentDocument(result); $('#docBadge').textContent = result.format.toUpperCase() + ' · Generated';
     showQuality(result.qualityReport,'Generated with ' + result.provider + ' · ' + result.wordCount.toLocaleString() + ' words · ' + result.sourceCount + ' relevant knowledge excerpts');
     toast('Document created and saved to your library.');
@@ -162,11 +178,16 @@ $('#editForm').addEventListener('submit',async (event) => {
   if (!instructions) return toast('Describe the changes you want K2-X to make.',true);
   const button=$('#editBtn'); button.disabled=true; button.textContent='Editing document…';
   try {
-    const result=await api('/api/document/edit',{method:'POST',body:JSON.stringify({
+    const queued=await api('/api/document/edit',{method:'POST',body:JSON.stringify({
       documentId:$('#docId').value || undefined,title:$('#docTitle').value || 'Edited document',
       newTitle:$('#docTitle').value || 'Edited document',content:original,instructions,mode:$('#editMode').value,
       format:state.currentDocument?.format || 'markdown',sourceName:state.currentDocument?.source_name || state.currentDocument?.sourceName || '',
     })});
+    const job=await waitForDocumentJob(queued.jobId,(progress)=>{
+      $('#docStatus').textContent=(progress.step || 'Editing document')+' · '+progress.progress+'%';
+      button.textContent=(progress.step || 'Editing document')+' · '+progress.progress+'%';
+    });
+    const result={...job.result,...job.document,documentId:job.document.id};
     setCurrentDocument(result); $('#docBadge').textContent=(result.format || 'markdown').toUpperCase() + ' · Revised';
     $('#docStatus').textContent=result.summary + ' · Version saved'; state.pendingChanges=result.changes || [];
     renderPendingChanges(); showComparison(original,result.content);
