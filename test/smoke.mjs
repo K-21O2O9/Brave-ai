@@ -1,8 +1,6 @@
 import { spawn } from 'node:child_process';
-import fs from 'node:fs';
-import path from 'node:path';
 
-const PORT = 3999;
+if (!process.env.TEST_DATABASE_URL) {\n  console.log('SKIP smoke tests: set TEST_DATABASE_URL to a disposable Neon test branch.');\n  process.exit(0);\n}\n\nconst PORT = 3999;
 const BASE = `http://127.0.0.1:${PORT}`;
 const tmpDb = path.join(process.cwd(), 'test', 'test-k2-x.db');
 
@@ -15,7 +13,7 @@ for (const suffix of ['', '-shm', '-wal']) {
 }
 
 const server = spawn(process.execPath, ['src/server.js'], {
-  env: { ...process.env, PORT: String(PORT), DATABASE_PATH: tmpDb, K2X_ACCESS_KEY: 'test-key' },
+  env: { ...process.env, PORT: String(PORT), DATABASE_URL: process.env.TEST_DATABASE_URL, K2X_ACCESS_KEY: 'test-key', K2X_AUTO_SEED: 'true' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 
