@@ -17,7 +17,7 @@ const MAX_FILE_BYTES = 200_000;
 function headers(token) {
   const h = {
     Accept: 'application/vnd.github+json',
-    'User-Agent': 'raven-ai',
+    'User-Agent': 'brave-ai',
     'X-GitHub-Api-Version': '2022-11-28',
   };
   if (token) h.Authorization = `Bearer ${token}`;
@@ -111,7 +111,7 @@ export async function fetchRepoDocs({ repo, branch, token, maxFiles = 40 }) {
     const rawUrl = `https://raw.githubusercontent.com/${owner}/${name}/${encodeURIComponent(
       selectedBranch
     )}/${blob.path.split('/').map(encodeURIComponent).join('/')}`;
-    const res = await fetch(rawUrl, { headers: { 'User-Agent': 'raven-ai' } });
+    const res = await fetch(rawUrl, { headers: { 'User-Agent': 'brave-ai' } });
     if (!res.ok) continue;
     const content = await res.text();
     if (!content.trim() || content.length > MAX_FILE_BYTES * 2) continue;
