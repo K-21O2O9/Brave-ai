@@ -6,7 +6,7 @@ import { invalidateIndex } from './retrieval.js';
 
 const DB_PATH = process.env.DATABASE_PATH
   ? path.resolve(process.env.DATABASE_PATH)
-  : path.join(process.cwd(), 'data', 'raven.db');
+  : path.join(process.cwd(), 'data', 'brave.db');
 
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 
