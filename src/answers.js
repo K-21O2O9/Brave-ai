@@ -25,10 +25,60 @@ function emptyAnswer(question) {
  * Build an extractive answer that only uses retrieved text (no invented facts).
  */
 export async function answerQuestion(db, question, { limit = 6, maxSentences = 5, context = '' } = {}) {
-  const results = await search(db, question, { limit, context });
+  const documentIntent = /\\b(create|write|draft|prepare|generate|make)\\b.{0,45}\\b(document|report|letter|essay|proposal|summary|guide|article|minutes)\\b|\\b(document|report|letter|essay|proposal|summary|guide|article|minutes)\\b.{0,35}\\b(about|on|for)\\b/i.test(question);
+  const topic = documentIntent
+    ? question
+        .replace(/\\b(create|write|draft|prepare|generate|make|me|a|an|the|document|report|letter|essay|proposal|summary|guide|article|minutes|about|on|for|based on)\\b/gi, ' ')
+        .replace(/\\s+/g, ' ')
+        .trim() || question
+    : question;
+  const results = await search(db, topic, { limit: documentIntent ? 10 : limit, context });
   if (!results.length) return emptyAnswer(question);
 
   const best = results[0];
+
+  // Document mode builds a structured draft only from passages K2-X actually retrieved.
+  // It does not pretend to be a generative model or invent missing facts.
+  if (documentIntent) {
+    const sections = [];
+    const used = new Set();
+    for (const result of results.slice(0, 6)) {
+      const lines = sentences(String(result.text || '')
+        .replace(/^(Repository|File|Branch):.*$/gm, '')
+        .replace(/\\s+/g, ' ')
+        .trim());
+      const selected = lines
+        .filter((line) => line.length > 35 && !used.has(line.toLowerCase()))
+        .slice(0, 3);
+      for (const line of selected) used.add(line.toLowerCase());
+      if (selected.length) sections.push({ title: result.title || 'Reference material', lines: selected });
+    }
+    if (!sections.length) return emptyAnswer(question);
+    const heading = topic.replace(/[.!?]+$/, '').replace(/^./, (c) => c.toUpperCase()).slice(0, 100) || 'Knowledge-based document';
+    const document = [
+      `# ${heading}`,
+      '',
+      '## Introduction',
+      `This draft was assembled from the information currently stored in the K2-X knowledge base about ${topic}.`,
+      '',
+      ...sections.flatMap((section) => [`## ${section.title.replace(/^.*\\//, '').replace(/\\.[^.]+$/, '').replace(/[-_]/g, ' ')}`, ...section.lines.map((line) => `- ${line}`), '']),
+      '## References',
+      ...results.slice(0, 6).map((r, i) => `${i + 1}. ${r.title} — ${r.source}`),
+    ].join('\\n');
+    return {
+      answer: document,
+      document: true,
+      documentTitle: heading,
+      sources: results.slice(0, 6).map((r, i) => ({
+        n: i + 1, chunkId: r.chunkId, knowledgeId: r.knowledgeId,
+        title: r.title, source: r.source, kind: r.kind,
+        relevance: Math.round(r.confidence * 100), preview: r.text.slice(0, 240),
+      })),
+      confidence: Math.round(Math.min(1, best.confidence) * 100),
+      grounded: true,
+      topChunkId: best.chunkId,
+    };
+  }
   if (best.coverage < MIN_COVERAGE) return emptyAnswer(question);
 
   const qTerms = new Set(tokenize(question));
