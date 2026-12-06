@@ -8,7 +8,7 @@ function emptyAnswer(question) {
     answer:
       `I could not find that in my knowledge base, so I will not guess.\n\n` +
       `Add a document on the Knowledge tab, import a GitHub repository, or use ` +
-      `"Teach Raven" to store the correct answer. Next time I will answer from it.\n\n` +
+      `"Teach Brave" to store the correct answer. Next time I will answer from it.\n\n` +
       `Asked: "${String(question || '').trim()}"`,
     sources: [],
     confidence: 0,
@@ -16,7 +16,7 @@ function emptyAnswer(question) {
     suggestions: [
       'Add a document to Knowledge',
       'Import a GitHub repository',
-      'Teach Raven this answer directly',
+      'Teach Brave this answer directly',
     ],
   };
 }
