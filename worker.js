@@ -1,4 +1,5 @@
 const VERSION = "1.1.0";
+let seedChecked = false;
 const STOP = new Set("a an the and or but if then else of in on at to for with without from by as is are was were be been being do does did doing have has had having i me my we our you your he she it its they them their this that these those what which who whom when where why how can could should would will shall may might must not no yes so than too very just about into over under again also any some all each few more most other such only own same up down out off done get got make made like want need please tell know let us".split(/\s+/));
 
 function stem(w) {
@@ -84,12 +85,13 @@ async function addKnowledge(db, doc) {
     String(doc.kind || "note").slice(0,40), content, Number.isFinite(doc.trust) ? doc.trust : 1, ts, ts);
   const id = info.meta.last_row_id;
   const chunks = chunkText(content);
-  if (chunks.length) {
-    await db.batch(chunks.map((part, ord) => {
+  for (let start = 0; start < chunks.length; start += 75) {
+    const statements = chunks.slice(start, start + 75).map((part, index) => {
       const tokens = tokenize(part);
       return db.prepare("INSERT INTO chunks (knowledge_id,ord,text,tokens,len) VALUES (?,?,?,?,?)")
-        .bind(id, ord, part, tokens.join(" "), tokens.length);
-    }));
+        .bind(id, start + index, part, tokens.join(" "), tokens.length);
+    });
+    if (statements.length) await db.batch(statements);
   }
   return first(db, "SELECT * FROM knowledge WHERE id=?", id);
 }
@@ -132,10 +134,17 @@ async function searchKnowledge(db, question, context = "") {
     if (term.length && term.every(t => primary.includes(t))) tokenize(a.expansion).forEach(t => expanded.add(t));
   }
   const expansionOnly = [...expanded].filter(t => !primary.includes(t));
+  const searchTerms = [...new Set([...primary, ...expansionOnly])].slice(0, 10);
+  const predicates = searchTerms.map(() => "instr(' ' || c.tokens || ' ', ?) > 0");
+  const params = searchTerms.map(t => " " + t + " ");
+  const titlePredicates = searchTerms.map(() => "instr(lower(k.title || ' ' || k.source), ?) > 0");
+  const titleParams = searchTerms;
+  const where = [...predicates, ...titlePredicates].join(" OR ");
   const rows = await all(db, `SELECT c.id,c.knowledge_id,c.text,c.tokens,c.len,c.hits,k.title,k.source,k.kind,k.trust,k.boost
-    FROM chunks c JOIN knowledge k ON k.id=c.knowledge_id ORDER BY c.id DESC LIMIT 4000`);
+    FROM chunks c JOIN knowledge k ON k.id=c.knowledge_id
+    WHERE ${where} ORDER BY c.id DESC LIMIT 600`, ...params, ...titleParams);
   if (!rows.length) return [];
-  const lessons = await all(db, "SELECT tokens,chunk_id,weight FROM lessons ORDER BY id DESC LIMIT 300");
+  const lessons = await all(db, "SELECT tokens,chunk_id,weight FROM lessons ORDER BY id DESC LIMIT 100");
   const chunks = rows.map(r => {
     const toks = (r.tokens || "").split(" ").filter(Boolean);
     const tf = new Map();
@@ -373,7 +382,10 @@ export default {
     const url=new URL(request.url);
     try {
       if(url.pathname.startsWith("/api/")) {
-        if(env.K2X_AUTO_SEED!=="false") await seed(env.DB);
+        if(!seedChecked && env.K2X_AUTO_SEED!=="false") {
+          await seed(env.DB);
+          seedChecked = true;
+        }
         return await api(request,env,url);
       }
       return env.ASSETS.fetch(request);
