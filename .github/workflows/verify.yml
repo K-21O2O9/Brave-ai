@@ -13,19 +13,33 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - run: |
-          node --check src/server.js
-          node --check src/db.js
-          node --check src/retrieval.js
-          node --check src/answers.js
-          node --check src/ai.js
-          node --check src/intent.js
-          node --check src/documents.js
-          node --check src/document-engine.js
-          node --check src/document-io.js
-          node --check src/app.js
-          node --check src/seed.js
-          node --check public/app.js
-          node --check test/intent.mjs
-          node --check test/smoke.mjs
-      - run: node test/intent.mjs
+      - name: Syntax check src/server.js
+        run: node --check src/server.js
+      - name: Syntax check src/db.js
+        run: node --check src/db.js
+      - name: Syntax check src/retrieval.js
+        run: node --check src/retrieval.js
+      - name: Syntax check src/answers.js
+        run: node --check src/answers.js
+      - name: Syntax check src/ai.js
+        run: node --check src/ai.js
+      - name: Syntax check src/intent.js
+        run: node --check src/intent.js
+      - name: Syntax check src/documents.js
+        run: node --check src/documents.js
+      - name: Syntax check src/document-engine.js
+        run: node --check src/document-engine.js
+      - name: Syntax check src/document-io.js
+        run: node --check src/document-io.js
+      - name: Syntax check src/app.js
+        run: node --check src/app.js
+      - name: Syntax check src/seed.js
+        run: node --check src/seed.js
+      - name: Syntax check public/app.js
+        run: node --check public/app.js
+      - name: Syntax check test/intent.mjs
+        run: node --check test/intent.mjs
+      - name: Syntax check test/smoke.mjs
+        run: node --check test/smoke.mjs
+      - name: Document intent and PDF tests
+        run: node test/intent.mjs
