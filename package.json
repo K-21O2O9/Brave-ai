@@ -1,8 +1,8 @@
 {
-  "name": "raven-ai",
+  "name": "k2-x",
   "version": "1.0.0",
   "private": true,
-  "description": "Raven AI - a no-API-key AI that answers from your own database, learns from feedback, and can index your GitHub repositories.",
+  "description": "K2-X AI - a no-API-key AI that answers from your own database, learns from feedback, and can index your GitHub repositories.",
   "type": "module",
   "engines": {
     "node": ">=20"
