@@ -29,8 +29,8 @@ function parseOutline(text, title, count) {
   const headings = String(text)
     .split(/\r?\n/)
     .map((line) => line.trim())
-    .filter((line) => /^#{1,3}\s+/.test(line))
-    .map((line) => line.replace(/^#{1,3}\s+/, '').replace(/\*\*/g, '').trim())
+    .filter((line) => /^##\s+/.test(line))
+    .map((line) => line.replace(/^##\s+/, '').replace(/\*\*/g, '').trim())
     .filter((line) => line && !/^(table of contents|references|bibliography)$/i.test(line));
   const unique = [...new Set(headings)];
   const sections = unique.slice(0, count);
@@ -199,6 +199,6 @@ export async function editDocument({ content, instructions, title = 'Edited docu
     summary: targets.length
       ? `Applied the requested changes to ${changed.length} targeted section(s). Other sections were retained from the original.`
       : `Processed ${changed.length} document section(s) and preserved the original section order.`,
-    changes: changed.map((index) => ({ section: index + 1, before: parts[index], after: revised[index] })),
+    changes: changed.map((index) => ({ section: index + 1 - (parts[0] && /^#\\s+/.test(parts[0]) && !/^##\\s+/m.test(parts[0]) ? 1 : 0), before: parts[index], after: revised[index] })),
   };
 }
