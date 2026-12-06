@@ -58,13 +58,13 @@ export async function initializeDatabase() {
       weight DOUBLE PRECISION NOT NULL DEFAULT 1,
       created_at BIGINT NOT NULL
     );
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_aliases_term_lower ON aliases (lower(term));
     CREATE TABLE IF NOT EXISTS aliases (
       id BIGSERIAL PRIMARY KEY,
       term TEXT NOT NULL,
       expansion TEXT NOT NULL,
       created_at BIGINT NOT NULL
     );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_aliases_term_lower ON aliases (lower(term));
     CREATE TABLE IF NOT EXISTS messages (
       id BIGSERIAL PRIMARY KEY,
       role TEXT NOT NULL,
