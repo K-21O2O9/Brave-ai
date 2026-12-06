@@ -1,17 +1,12 @@
 import { spawn } from 'node:child_process';
 
-if (!process.env.TEST_DATABASE_URL) {\n  console.log('SKIP smoke tests: set TEST_DATABASE_URL to a disposable Neon test branch.');\n  process.exit(0);\n}\n\nconst PORT = 3999;
-const BASE = `http://127.0.0.1:${PORT}`;
-const tmpDb = path.join(process.cwd(), 'test', 'test-k2-x.db');
-
-for (const suffix of ['', '-shm', '-wal']) {
-  try {
-    fs.unlinkSync(tmpDb + suffix);
-  } catch {
-    /* not there */
-  }
+if (!process.env.TEST_DATABASE_URL) {
+  console.log('SKIP smoke tests: set TEST_DATABASE_URL to a disposable Neon test branch.');
+  process.exit(0);
 }
 
+const PORT = 3999;
+const BASE = `http://127.0.0.1:${PORT}`;
 const server = spawn(process.execPath, ['src/server.js'], {
   env: { ...process.env, PORT: String(PORT), DATABASE_URL: process.env.TEST_DATABASE_URL, K2X_ACCESS_KEY: 'test-key', K2X_AUTO_SEED: 'true' },
   stdio: ['ignore', 'pipe', 'pipe'],
@@ -33,7 +28,8 @@ async function waitForReady() {
     }
     await sleep(250);
   }
-  throw new Error(`Server did not start.\n${output}`);
+  throw new Error(`Server did not start.
+${output}`);
 }
 
 const headers = { 'Content-Type': 'application/json', 'x-k2-x-key': 'test-key' };
@@ -140,19 +136,14 @@ try {
   const css = await fetch(`${BASE}/styles.css`);
   check('serves the stylesheet', css.status === 200);
 
-  console.log(failures === 0 ? '\nALL CHECKS PASSED' : `\n${failures} CHECK(S) FAILED`);
+  console.log(failures === 0 ? '
+ALL CHECKS PASSED' : `
+${failures} CHECK(S) FAILED`);
 } catch (err) {
   failures += 1;
   console.error('TEST ERROR:', err.message);
 } finally {
   server.kill('SIGTERM');
   await sleep(300);
-  for (const suffix of ['', '-shm', '-wal']) {
-    try {
-      fs.unlinkSync(tmpDb + suffix);
-    } catch {
-      /* ignore */
-    }
-  }
   process.exit(failures === 0 ? 0 : 1);
                                                                                            }
