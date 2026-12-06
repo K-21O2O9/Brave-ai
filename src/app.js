@@ -28,7 +28,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const ACCESS_KEY = String(process.env.K2X_ACCESS_KEY || '').trim();
 
-export function createApp() {
+export async function createApp() {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '25mb' }));
@@ -42,17 +42,17 @@ export function createApp() {
     res.status(401).json({ error: 'Locked. Enter the K2-X access key.' });
   });
 
-  if (isEmpty() && process.env.K2X_AUTO_SEED !== 'false') seed({ silent: true });
+  if (await isEmpty() && process.env.K2X_AUTO_SEED !== 'false') await seed({ silent: true });
 
   app.get('/api/health', (req, res) => {
     res.json({ ok: true, name: 'K2-X AI', version: '1.0.0', locked: Boolean(ACCESS_KEY), time: new Date().toISOString() });
   });
 
-  app.get('/api/stats', (req, res) => {
-    res.json(stats());
+  app.get('/api/stats', async (req, res) => {
+    res.json(await stats());
   });
 
-  app.post('/api/ask', (req, res) => {
+  app.post('/api/ask', async (req, res) => {
     try {
       const question = String(req.body?.question || '').trim();
       if (!question) return res.status(400).json({ error: 'Ask a question first.' });
@@ -60,12 +60,12 @@ export function createApp() {
 
       const includeHistory = req.body?.history !== false;
       const lastUser = includeHistory
-        ? recentMessages(6).filter((m) => m.role === 'user').slice(-1)[0]?.content || ''
+        ? await recentMessages(6).filter((m) => m.role === 'user').slice(-1)[0]?.content || ''
         : '';
 
-      const result = answerQuestion(req.app.locals.db, question, { context: lastUser });
-      saveMessage('user', question);
-      saveMessage('assistant', result.answer);
+      const result = await answerQuestion(req.app.locals.db, question, { context: lastUser });
+      await saveMessage('user', question);
+      await saveMessage('assistant', result.answer);
 
       res.json({
         ...result,
@@ -78,17 +78,17 @@ export function createApp() {
     }
   });
 
-  app.get('/api/knowledge', (req, res) => {
+  app.get('/api/knowledge', async (req, res) => {
     const limit = Math.min(Number(req.query.limit) || 50, 200);
     const offset = Math.max(Number(req.query.offset) || 0, 0);
     res.json({
-      items: listKnowledge({ q: req.query.q || '', limit, offset }),
-      sources: sources(),
-      total: stats().docs,
+      items: await listKnowledge({ q: req.query.q || '', limit, offset }),
+      sources: await sources(),
+      total: (await stats()).docs,
     });
   });
 
-  app.post('/api/knowledge', (req, res) => {
+  app.post('/api/knowledge', async (req, res) => {
     try {
       const docs = Array.isArray(req.body?.documents) ? req.body.documents : [req.body];
       const created = [];
@@ -101,7 +101,7 @@ export function createApp() {
           content: doc.content,
           trust: Number(doc.trust) || 1,
         };
-        created.push(doc.replace ? upsertBySource(payload) : addKnowledge(payload));
+        created.push(await (doc.replace ? upsertBySource(payload) : addKnowledge(payload)));
       }
       if (!created.length) return res.status(400).json({ error: 'Nothing to save: content is required.' });
       res.status(201).json({ created: created.length, items: created.map((d) => d && { id: d.id, title: d.title }) });
@@ -110,78 +110,78 @@ export function createApp() {
     }
   });
 
-  app.get('/api/knowledge/:id', (req, res) => {
-    const row = getKnowledge(Number(req.params.id));
+  app.get('/api/knowledge/:id', async (req, res) => {
+    const row = await getKnowledge(Number(req.params.id));
     if (!row) return res.status(404).json({ error: 'Not found' });
     res.json(row);
   });
 
-  app.patch('/api/knowledge/:id', (req, res) => {
-    const row = updateKnowledgeContent(Number(req.params.id), req.body || {});
+  app.patch('/api/knowledge/:id', async (req, res) => {
+    const row = await updateKnowledgeContent(Number(req.params.id), req.body || {});
     if (!row) return res.status(404).json({ error: 'Not found' });
     res.json(row);
   });
 
-  app.delete('/api/knowledge/:id', (req, res) => {
-    const ok = removeKnowledge(Number(req.params.id));
+  app.delete('/api/knowledge/:id', async (req, res) => {
+    const ok = await removeKnowledge(Number(req.params.id));
     if (!ok) return res.status(404).json({ error: 'Not found' });
     res.json({ deleted: true });
   });
 
   // Teach K2-X: a high-trust note plus a learned alias between the question and its answer.
-  app.post('/api/teach', (req, res) => {
+  app.post('/api/teach', async (req, res) => {
     try {
       const question = String(req.body?.question || '').trim();
       const answer = String(req.body?.answer || '').trim();
       if (!question || !answer) return res.status(400).json({ error: 'Both question and answer are required.' });
 
-      const doc = addKnowledge({
+      const doc = await addKnowledge({
         title: `Taught: ${question.slice(0, 140)}`,
         source: 'taught',
         kind: 'qa',
         content: `Question: ${question}\n\nAnswer: ${answer}`,
         trust: 2.5,
       });
-      if (req.body?.alias) addAlias({ term: question, expansion: answer });
+      if (req.body?.alias) await addAlias({ term: question, expansion: answer });
       res.status(201).json({ id: doc.id, title: doc.title, taught: true });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
   });
 
-  app.post('/api/feedback', (req, res) => {
+  app.post('/api/feedback', async (req, res) => {
     try {
       const question = String(req.body?.question || '').trim();
       const chunkId = Number(req.body?.chunkId) || null;
       const verdict = req.body?.verdict === 'up' ? 'up' : 'down';
       if (!question) return res.status(400).json({ error: 'Question is required.' });
-      recordFeedback({ question, chunkId, verdict });
-      res.json({ ok: true, verdict, stats: stats().feedback });
+      await recordFeedback({ question, chunkId, verdict });
+      res.json({ ok: true, verdict, stats: (await stats()).feedback });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
   });
 
-  app.get('/api/aliases', (req, res) => res.json({ items: listAliases() }));
+  app.get('/api/aliases', async (req, res) => res.json({ items: await listAliases() }));
 
   app.post('/api/aliases', (req, res) => {
     try {
-      res.status(201).json(addAlias({ term: req.body?.term, expansion: req.body?.expansion }));
+      res.status(201).json(await addAlias({ term: req.body?.term, expansion: req.body?.expansion }));
     } catch (err) {
       res.status(400).json({ error: err.message });
     }
   });
 
-  app.delete('/api/aliases/:id', (req, res) => {
-    const ok = deleteAlias(Number(req.params.id));
+  app.delete('/api/aliases/:id', async (req, res) => {
+    const ok = await deleteAlias(Number(req.params.id));
     if (!ok) return res.status(404).json({ error: 'Not found' });
     res.json({ deleted: true });
   });
 
-  app.get('/api/export', (req, res) => {
+  app.get('/api/export', async (req, res) => {
     const stamp = new Date().toISOString().slice(0, 10);
     res.setHeader('Content-Disposition', `attachment; filename="k2-x-knowledge-${stamp}.json"`);
-    res.json(exportAll());
+    res.json(await exportAll());
   });
 
   app.post('/api/github/import', async (req, res) => {
@@ -193,7 +193,7 @@ export function createApp() {
 
       let imported = 0;
       for (const doc of result.docs) {
-        upsertBySource(doc);
+        await upsertBySource(doc);
         imported += 1;
       }
 
@@ -212,8 +212,8 @@ export function createApp() {
     }
   });
 
-  app.get('/api/github/repos', (req, res) => {
-    const rows = sources().filter((s) => s.source.startsWith('github:'));
+  app.get('/api/github/repos', async (req, res) => {
+    const rows = (await sources()).filter((s) => s.source.startsWith('github:'));
     const repos = new Map();
     for (const row of rows) {
       const parts = row.source.split('/');
@@ -226,8 +226,8 @@ export function createApp() {
     res.json({ items: [...repos.values()] });
   });
 
-  app.post('/api/messages/clear', (req, res) => {
-    clearMessages();
+  app.post('/api/messages/clear', async (req, res) => {
+    await clearMessages();
     res.json({ ok: true });
   });
 
