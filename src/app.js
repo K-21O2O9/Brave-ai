@@ -170,6 +170,22 @@ export async function createApp() {
     res.json(document);
   });
 
+  app.patch('/api/documents/:id', async (req, res) => {
+    try {
+      const current = await getDocument(req.params.id);
+      if (!current) return res.status(404).json({ error: 'Document not found.' });
+      const saved = await saveDocument({
+        id: req.params.id,
+        title: req.body?.title ?? current.title,
+        content: req.body?.content ?? current.content,
+        format: req.body?.format ?? current.format,
+        sourceName: current.source_name,
+        note: 'Manual document edit',
+      });
+      res.json(saved);
+    } catch (error) { res.status(400).json({ error: error.message }); }
+  });
+
   app.get('/api/documents/:id/revisions', async (req, res) => {
     const document = await getDocument(req.params.id);
     if (!document) return res.status(404).json({ error: 'Document not found.' });
