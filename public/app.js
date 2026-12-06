@@ -117,11 +117,22 @@ function addBotAnswer(data) {
     ${meta}
     ${sources ? `<div class="sources">${sources}</div>` : ''}
     <div class="actions">
+      ${data.document ? '<button class="icon-btn" data-download="1">Download draft</button>' : ''}
       <button class="icon-btn" data-fb="up">Helpful</button>
       <button class="icon-btn" data-fb="down">Wrong</button>
       <button class="icon-btn" data-teach="1">Teach K2-X</button>
     </div>`;
 
+  const download = el.querySelector('[data-download]');
+  if (download) download.addEventListener('click', () => {
+    const blob = new Blob([data.answer || ''], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = (data.documentTitle || 'k2-x-document').replace(/[^a-z0-9-_]+/gi, '-').toLowerCase() + '.md';
+    link.click();
+    URL.revokeObjectURL(url);
+  });
   el.querySelector('[data-fb="up"]').addEventListener('click', (e) => sendFeedback(e.currentTarget, data, 'up'));
   el.querySelector('[data-fb="down"]').addEventListener('click', (e) => sendFeedback(e.currentTarget, data, 'down'));
   el.querySelector('[data-teach="1"]').addEventListener('click', () => {
