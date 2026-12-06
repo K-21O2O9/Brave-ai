@@ -129,7 +129,47 @@ try {
   const exp = await get('/api/export');
   check('exports a backup', Array.isArray(exp.data.knowledge) && exp.data.knowledge.length > 0);
 
-  // 9. Static UI
+  // 9. Persistent document library, import, revision history and exports
+  const imported = await post('/api/documents/import', {
+    filename: 'smoke-document.txt',
+    mimeType: 'text/plain',
+    base64: Buffer.from('Original smoke-test document.').toString('base64'),
+  });
+  const documentId = imported.data.documentId;
+  check('imports a plain-text document', imported.status === 201 && documentId && imported.data.content === 'Original smoke-test document.');
+
+  const updatedDocument = await fetch(`${BASE}/api/documents/${documentId}`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ title: 'Smoke test document', content: 'Revised smoke-test document.', format: 'markdown' }),
+  });
+  check('saves an edit and creates a revision', updatedDocument.status === 200);
+
+  const revisions = await get(`/api/documents/${documentId}/revisions`);
+  check('lists earlier document revisions', revisions.status === 200 && revisions.data.items.length >= 1);
+
+  const originalRevision = revisions.data.items[0];
+  const restored = await post(`/api/documents/${documentId}/restore/${originalRevision.id}`, {});
+  check('restores an earlier document revision', restored.status === 200 && restored.data.content === 'Original smoke-test document.');
+
+  const pdfExport = await fetch(`${BASE}/api/document/export/pdf`, {
+    method: 'POST', headers,
+    body: JSON.stringify({ title: 'Smoke PDF', content: '# Smoke PDF\\n\\nPDF output test.' }),
+  });
+  const pdfBytes = Buffer.from(await pdfExport.arrayBuffer());
+  check('exports a PDF document', pdfExport.status === 200 && pdfBytes.subarray(0, 4).toString() === '%PDF');
+
+  const docxExport = await fetch(`${BASE}/api/document/export/docx`, {
+    method: 'POST', headers,
+    body: JSON.stringify({ title: 'Smoke DOCX', content: '# Smoke DOCX\\n\\nDOCX output test.' }),
+  });
+  const docxBytes = Buffer.from(await docxExport.arrayBuffer());
+  check('exports a DOCX document', docxExport.status === 200 && docxBytes.subarray(0, 2).toString() === 'PK');
+
+  const removedDocument = await fetch(`${BASE}/api/documents/${documentId}`, { method: 'DELETE', headers });
+  check('deletes a document and its revisions', removedDocument.status === 200);
+
+  // 10. Static UI
   const home = await fetch(`${BASE}/`);
   const html = await home.text();
   check('serves the web UI', home.status === 200 && html.includes('K2-X AI'));
