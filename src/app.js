@@ -43,6 +43,26 @@ export async function createApp() {
 
   if (process.env.K2X_AUTO_SEED !== 'false') await seed({ silent: true });
 
+  // First boot: feed K2-X from the user's real Docu-Blend Studio source.
+  // Import once; subsequent restarts keep the indexed knowledge in Neon.
+  if (process.env.K2X_AUTO_IMPORT_DOCU !== 'false') {
+    try {
+      const indexed = (await sources()).some((row) =>
+        row.source.startsWith('github:K-21O2O9/Docu-Blend-Studio/')
+      );
+      if (!indexed) {
+        const learned = await fetchRepoDocs({
+          repo: 'K-21O2O9/Docu-Blend-Studio',
+          maxFiles: 120,
+        });
+        for (const doc of learned.docs) await upsertBySource(doc);
+        console.log(`[K2-X] First knowledge feed: indexed ${learned.docs.length} Docu-Blend Studio files.`);
+      }
+    } catch (err) {
+      console.warn('[K2-X] Docu-Blend Studio feed skipped:', err.message);
+    }
+  }
+
   app.get('/api/health', (req, res) => {
     res.json({ ok: true, name: 'K2-X AI', version: '1.0.0', locked: Boolean(ACCESS_KEY), time: new Date().toISOString() });
   });
