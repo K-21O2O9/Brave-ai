@@ -136,9 +136,7 @@ try {
   const css = await fetch(`${BASE}/styles.css`);
   check('serves the stylesheet', css.status === 200);
 
-  console.log(failures === 0 ? '
-ALL CHECKS PASSED' : `
-${failures} CHECK(S) FAILED`);
+  console.log(failures === 0 ? '\nALL CHECKS PASSED' : `\n${failures} CHECK(S) FAILED`);
 } catch (err) {
   failures += 1;
   console.error('TEST ERROR:', err.message);
