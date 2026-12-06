@@ -13,7 +13,7 @@
     "test": "node test/smoke.mjs"
   },
   "dependencies": {
-    "better-sqlite3": "^12.2.0",
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "pg": "^8.16.3"
   }
 }
