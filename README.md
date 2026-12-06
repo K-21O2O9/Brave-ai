@@ -1,6 +1,6 @@
 # K2-X AI · Document Intelligence
 
-K2-X is a document-production and document-editing system by K210209 Studios. Its primary output is the finished document: the conversational knowledge-query tool is secondary.
+K2-X is a document-production and document-editing system by K210209♤ Studios. Its primary output is the finished document: the conversational knowledge-query tool is secondary.
 
 **Runtime:** Node.js 20+ · **Hosting:** Render · **Database:** Neon PostgreSQL · **AI:** Gemini with Groq fallback
 
@@ -105,4 +105,4 @@ The database smoke test is skipped unless `TEST_DATABASE_URL` points to a separa
 
 ## Accuracy and limitations
 
-K2-X can generate extensive drafts, organise and revise extracted text, and retrieve information stored in its connected knowledge base. It does not train or fine-tune Gemini/Groq weights; its persistent learning consists of approved knowledge, aliases and feedback stored in Neon. The built-in review checks editorial qualities and internal consistency, not independent factual truth. No live web search, OCR, scanned-page understanding or exact-layout PDF/DOCX round-tripping is currently included.
+K2-X can generate extensive drafts, organise and revise extracted text, and retrieve information stored in its connected knowledge base. Prompt construction now caps and deduplicates retrieved excerpts and recent history to reduce avoidable input-token use across ordinary answers and multi-stage document generation. It does not train or fine-tune Gemini/Groq weights; its persistent learning consists of approved knowledge, aliases and feedback stored in Neon. The built-in review checks editorial qualities and internal consistency, not independent factual truth. No live web search, OCR, scanned-page understanding or exact-layout PDF/DOCX round-tripping is currently included.
