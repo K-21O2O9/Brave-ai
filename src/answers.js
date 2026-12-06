@@ -72,9 +72,19 @@ export async function answerQuestion(db, question, { limit = 8, context = '', hi
   // Retrieval can return high-scoring but unrelated files because of trust/title boosts.
   // Require actual overlap with the user's subject before passing a source to the model.
   const relevant = found.filter((r) => r.coverage >= 0.18 && r.confidence >= 0.18);
-  const contextItems = relevant.slice(0, 6).map((r) => ({
-    title: r.title, source: r.source, text: String(r.text || '').slice(0, 5000),
-  }));
+  // Keep retrieval grounded without sending overlapping, oversized chunks to the model.
+  const contextItems = [];
+  const seenContext = new Set();
+  let contextBudget = 9000;
+  for (const item of relevant.slice(0, 8)) {
+    if (contextItems.length >= 4 || contextBudget <= 0) break;
+    const text = String(item.text || '').trim().slice(0, Math.min(2300, contextBudget));
+    const signature = text.slice(0, 180).toLowerCase();
+    if (!text || seenContext.has(signature)) continue;
+    seenContext.add(signature);
+    contextItems.push({ title: item.title, source: item.source, text });
+    contextBudget -= text.length;
+  }
 
   const generated = await generateWithAI({
     question,
