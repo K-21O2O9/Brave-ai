@@ -28,7 +28,7 @@ export function understandRequest(input) {
     .replace(/\b(research paper|business plan|lesson plan|study notes|report|essay|letter|proposal|summary|guide|article|minutes|email|resume|cv|worksheet|documentation|document)s?\b/gi, ' ')
     .replace(/\b(about|on|for|regarding|concerning|based on|format)\b/gi, ' ')
     .replace(/\s+/g, ' ')
-    .replace(/^[\s:,-]+|[\s:,-]+$/g, '')
+    .replace(/^[\s:,-]+|[\s:,.!?-]+$/g, '')
     .trim();
   const cleanTopic = topic || original;
   const title = cleanTopic.charAt(0).toUpperCase() + cleanTopic.slice(1);
