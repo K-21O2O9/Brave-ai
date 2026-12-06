@@ -4,7 +4,7 @@ import path from 'node:path';
 
 const PORT = 3999;
 const BASE = `http://127.0.0.1:${PORT}`;
-const tmpDb = path.join(process.cwd(), 'test', 'test-brave.db');
+const tmpDb = path.join(process.cwd(), 'test', 'test-k2-x.db');
 
 for (const suffix of ['', '-shm', '-wal']) {
   try {
@@ -15,7 +15,7 @@ for (const suffix of ['', '-shm', '-wal']) {
 }
 
 const server = spawn(process.execPath, ['src/server.js'], {
-  env: { ...process.env, PORT: String(PORT), DATABASE_PATH: tmpDb, BRAVE_ACCESS_KEY: 'test-key' },
+  env: { ...process.env, PORT: String(PORT), DATABASE_PATH: tmpDb, K2X_ACCESS_KEY: 'test-key' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 
@@ -38,7 +38,7 @@ async function waitForReady() {
   throw new Error(`Server did not start.\n${output}`);
 }
 
-const headers = { 'Content-Type': 'application/json', 'x-brave-key': 'test-key' };
+const headers = { 'Content-Type': 'application/json', 'x-k2-x-key': 'test-key' };
 let failures = 0;
 
 function check(name, condition, detail = '') {
@@ -73,7 +73,7 @@ try {
   const seedStats = await get('/api/stats');
   check('starter knowledge is seeded', seedStats.data.docs >= 5, JSON.stringify(seedStats.data));
 
-  const answer = await post('/api/ask', { question: 'How do I connect a GitHub repository to Brave?' });
+  const answer = await post('/api/ask', { question: 'How do I connect a GitHub repository to K2-X?' });
   check('answers from the seeded knowledge base', answer.data.grounded === true, answer.data.answer);
   check('answer cites sources', Array.isArray(answer.data.sources) && answer.data.sources.length > 0);
   check('confidence is reported', typeof answer.data.confidence === 'number' && answer.data.confidence > 0);
@@ -84,19 +84,19 @@ try {
 
   // 4. Add custom knowledge and retrieve it
   const added = await post('/api/knowledge', {
-    title: 'Brave launch code',
+    title: 'K2-X launch code',
     source: 'manual:secrets',
-    content: 'The Brave launch code is CRIMSON-FEATHER-42. The backup launch code is NIGHT-WING-7.',
+    content: 'The K2-X launch code is CRIMSON-FEATHER-42. The backup launch code is NIGHT-WING-7.',
   });
   check('adds a document', added.status === 201 && added.data.created === 1);
 
-  const found = await post('/api/ask', { question: 'What is the Brave launch code?' });
+  const found = await post('/api/ask', { question: 'What is the K2-X launch code?' });
   check('retrieves newly added knowledge', /CRIMSON-FEATHER-42/.test(found.data.answer), found.data.answer);
   check('new answer is grounded with a source', found.data.grounded === true);
 
   // 5. Feedback learning changes the stored boost
   const chunkId = found.data.sources[0].chunkId;
-  const fb = await post('/api/feedback', { question: 'What is the Brave launch code?', chunkId, verdict: 'up' });
+  const fb = await post('/api/feedback', { question: 'What is the K2-X launch code?', chunkId, verdict: 'up' });
   check('records helpful feedback', fb.data.ok === true && fb.data.stats.up >= 1);
 
   const boosted = await get('/api/knowledge?q=launch+code');
@@ -138,7 +138,7 @@ try {
   // 9. Static UI
   const home = await fetch(`${BASE}/`);
   const html = await home.text();
-  check('serves the web UI', home.status === 200 && html.includes('Brave AI'));
+  check('serves the web UI', home.status === 200 && html.includes('K2-X AI'));
   const css = await fetch(`${BASE}/styles.css`);
   check('serves the stylesheet', css.status === 200);
 
