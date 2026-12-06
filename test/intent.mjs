@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { understandRequest } from '../src/intent.js';
 import { sendPdf } from '../src/documents.js';
+import { sendDocx, extractDocument } from '../src/document-io.js';
 import { PassThrough } from 'node:stream';
 import { once } from 'node:events';
 
@@ -39,6 +40,24 @@ const markdown = understandRequest('Write study notes about photosynthesis in ma
 assert.equal(markdown.isDocument, true);
 assert.equal(markdown.format, 'markdown');
 assert.equal(markdown.topic, 'photosynthesis');
+
+
+const extractedText = await extractDocument({
+  filename: 'sample.txt',
+  mimeType: 'text/plain',
+  base64: Buffer.from('Original document text for K2-X.').toString('base64'),
+});
+assert.equal(extractedText.content, 'Original document text for K2-X.');
+assert.equal(extractedText.title, 'sample');
+
+const docxResponse = {
+  status(code) { this.statusCode = code; return this; },
+  setHeader(name, value) { this.headers ||= {}; this.headers[name] = value; },
+  send(buffer) { this.body = buffer; return this; },
+};
+await sendDocx(docxResponse, { title: 'K2-X DOCX test', content: '# Heading\n\nA professional paragraph.' });
+assert.equal(docxResponse.statusCode, 200);
+assert.equal(docxResponse.body.subarray(0, 2).toString(), 'PK');
 
 const response = new PassThrough();
 response.status = () => response;
