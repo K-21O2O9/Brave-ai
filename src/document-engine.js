@@ -121,9 +121,11 @@ function splitIntoSections(content, maxChars = 6500) {
   const blocks = [];
   let current = [];
   for (const line of lines) {
-    if (/^#{1,2}\s+/.test(line) && current.length &&
-      (current.join('\n').length > 300 ||
-        (/^#\s+/.test(current[0]) && !current.some((part) => /^##\s+/.test(part))))) {
+    const isTopHeading = /^#\s+/.test(line);
+    const isSectionHeading = /^##\s+/.test(line);
+    const alreadyHasTitle = current.some((part) => /^#\s+/.test(part));
+    const alreadyHasSection = current.some((part) => /^##\s+/.test(part));
+    if (current.length && (isTopHeading || (isSectionHeading && (alreadyHasTitle || alreadyHasSection)))) {
       blocks.push(current.join('\n').trim());
       current = [];
     }
@@ -186,7 +188,7 @@ export async function editDocument({ content, instructions, title = 'Edited docu
     const contextAfter = parts[index + 1] || '';
     const result = await runStage(
       `Edit the supplied document passage according to the user's instructions.\n\nDOCUMENT TITLE: ${cleanText(title, 140)}\nEDIT MODE: ${mode}\nUSER INSTRUCTIONS: ${request}\n\nPRECEDING CONTEXT (read-only):\n${contextBefore.slice(-900)}\n\nPASSAGE TO EDIT:\n${parts[index]}\n\nFOLLOWING CONTEXT (read-only):\n${contextAfter.slice(0, 900)}\n\nReturn the complete revised passage only. Preserve all unrelated facts, numbers, names, citations, equations and meaning. Do not add unsupported facts or fabricate references. Preserve Markdown structure where possible. If the requested change cannot be made safely without missing information, leave the affected claim intact and insert a clearly marked [AUTHOR REVIEW REQUIRED: ...] note. Do not add a preamble or explain the changes outside the passage.`,
-      { system: 'You are K2-X's meticulous document editor. Make controlled edits, not a new document. Fidelity to the source and scope of the requested change are more important than stylistic novelty.', maxOutputTokens: 5200, temperature: 0.15 }
+      { system: 'You are the meticulous document editor for K2-X. Make controlled edits, not a new document. Fidelity to the source and scope of the requested change are more important than stylistic novelty.', maxOutputTokens: 5200, temperature: 0.15 }
     );
     revised[index] = result.text.trim();
     changed.push(index);
