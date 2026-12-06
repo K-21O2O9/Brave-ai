@@ -1,77 +1,107 @@
-# K2-X AI
+# K2-X AI · Document Intelligence
 
-A private, single-user AI assistant by K210209 Studios. Gemini and Groq provide natural-language reasoning and original writing; Neon stores your knowledge, memory, lessons and indexed GitHub repositories.
+K2-X is a document-production and document-editing system by K210209 Studios. Its primary output is the finished document: the conversational knowledge-query tool is secondary.
 
-**Hosting: Render. Database: Neon PostgreSQL. No Cloudflare, no SQLite, and no Render disk required.**
+**Runtime:** Node.js 20+ · **Hosting:** Render · **Database:** Neon PostgreSQL · **AI:** Gemini with Groq fallback
 
-## Features
-- Hybrid BM25 retrieval with phrase matching, aliases, trust weights and learned feedback.
-- Generative reasoning through Gemini and Groq, with automatic provider fallback.
-- Retrieval-augmented answers that use relevant knowledge and ignore unrelated files.
-- Original reports, essays, letters, study notes and guides.
-- PDF, Markdown and plain-text document exports with K210209 Studios branding.
-- Add, edit, delete, teach and export knowledge.
+## Core capabilities
+
+### Document creation
+- Multi-stage production: plan the structure, draft sections in batches, then run an editorial review.
+- Concise, standard, detailed and comprehensive depth settings.
+- Audience- and document-type-aware writing for reports, research papers, technical documentation, essays, business plans, case studies, manuals, study notes, proposals and more.
+- Uses relevant excerpts from connected K2-X knowledge where the topic matches.
+- Stores each generated document in the persistent document library.
+
+### Document editing
+- Import text-based PDF, DOCX, TXT, Markdown, CSV, JSON, HTML, XML and other supported text files.
+- Edit, proofread, correct, simplify, expand or refine documents.
+- Target a named section or section number where it can be identified; otherwise apply the requested instruction across document sections.
+- Before/after comparison and section-level accept/reject controls.
+- Every AI edit and manual save creates a revision snapshot. Previous versions can be restored.
+
+**Import fidelity:** PDF and DOCX imports extract text for editing. They do not recreate the original page layout, embedded images, charts, tables or exact typography. Scanned/image-only PDFs need OCR; OCR is not currently included. The editor preserves extracted content and meaning as far as possible, not pixel-identical formatting.
+
+### Document output
+- Branded PDF with heading hierarchy, paragraph layout, lists, quotations, metadata, footer branding and page numbers.
+- DOCX export for Microsoft Word-compatible editing.
+- Markdown and plain-text export.
+- All document formats share the same editable Markdown/text source.
+
+### Knowledge and learning
+- Hybrid BM25 retrieval with phrase matching, aliases, trust weights and feedback lessons.
+- Persistent Neon knowledge library and user-approved learning.
 - Import public or private GitHub repositories.
-- Mobile-first Ask, Create, Knowledge, GitHub and Learn workspaces.
+- Source excerpts are included only when relevant; unrelated repository files are ignored.
+- The editorial review is not external fact-checking. Live web research is not performed by the server-side document engine. Claims requiring current or primary-source verification are explicitly flagged.
 
 ## Run locally
+
 Node.js 20 or newer is required.
+
 ```bash
 npm install
 cp .env.example .env
 npm start
 ```
-Set `DATABASE_URL` in `.env` to your **pooled** Neon connection string. K2-X creates its PostgreSQL tables on startup and seeds five starter documents when the knowledge table is empty.
+
+Set `DATABASE_URL` to your **pooled Neon PostgreSQL connection string**. K2-X creates its tables on startup. The database uses existing knowledge tables and adds `k2_documents` and `k2_document_revisions` for document storage and history.
 
 ## Deploy on Render
+
 1. Connect this GitHub repository to a Render Web Service or use the included Blueprint.
 2. Build command: `npm install`; start command: `npm start`.
-3. Set these environment variables in Render:
-   - `DATABASE_URL`: Neon pooled PostgreSQL connection string. Store as a secret; never commit it.
-   - `K2X_ACCESS_KEY`: long random value to protect the app.
-   - `K2X_AUTO_SEED`: `true` to seed an empty database.
-   - `GEMINI_API_KEY`: your Gemini API key (recommended primary model; default `gemini-3.8-flash`).
-   - `GROQ_API_KEY`: your Groq API key (automatic fallback; default `openai/gpt-oss-120b`).
-   - `AI_PROVIDER`: `auto`, `gemini` or `groq` (default `auto`).
-   - `GEMINI_MODEL` / `GROQ_MODEL`: optional model overrides.
-   - `NODE_ENV`: `production`.
+3. Configure these private environment variables:
 
-The included `render.yaml` declares `DATABASE_URL` as a secret input and generates an access key. No Render disk is configured: Neon stores data independently of Render deploys and restarts.
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | Neon pooled connection string |
+| `K2X_ACCESS_KEY` | Private instance lock |
+| `GEMINI_API_KEY` | Primary generative model |
+| `GROQ_API_KEY` | Automatic fallback model |
+| `AI_PROVIDER` | `auto`, `gemini` or `groq` |
+| `GEMINI_MODEL` | Optional Gemini model override |
+| `GROQ_MODEL` | Optional Groq model override |
+| `AI_REQUEST_TIMEOUT_MS` | Per-provider request timeout; defaults to 90 seconds |
+| `K2X_AUTO_SEED` | Seed initial reference data; default `true` |
+| `K2X_AUTO_IMPORT_DOCU` | Import Docu-Blend Studio knowledge on first boot; default enabled |
 
-## Generative AI
-K2-X keeps provider credentials on the server. Add `GEMINI_API_KEY` and/or `GROQ_API_KEY` in Render → your K2-X service → Environment. Never paste keys into the browser, GitHub source, or a public issue. In `auto` mode, K2-X tries Gemini first and falls back to Groq if the first provider is unavailable. The health endpoint reports which provider is configured, never the secret.
+API keys and database credentials stay on the server. Never commit them to GitHub or paste them into browser code.
 
-Without either key, K2-X can still retrieve and quote stored knowledge, but original generative writing is unavailable.
+In `auto` mode, K2-X tries the configured Gemini provider first and falls back to Groq if Gemini fails. Each document stage can fall back independently. The health endpoint reports provider names and model identifiers, not keys.
 
-## Database
-K2-X uses the existing Neon production branch and the PostgreSQL `pg` driver. Its schema is initialized automatically:
-- `knowledge` and `chunks`
-- `feedback` and `lessons`
-- `aliases`
-- `messages`
+## Document APIs
 
-Use the pooled connection string. Never place database credentials in source files, GitHub commits, or this README.
-
-## API
 | Method | Path | Purpose |
-| --- | --- | --- |
-| GET | `/api/health` | Liveness check |
-| GET | `/api/stats` | Knowledge and learning counts |
-| POST | `/api/ask` | Ask a question or generate a document |
-| POST | `/api/document/pdf` | Export a generated document as a branded PDF |
-| GET/POST | `/api/knowledge` | List/search or add documents |
-| GET/PATCH/DELETE | `/api/knowledge/:id` | Read, edit or delete a document |
-| POST | `/api/teach` | Teach K2-X a fact |
-| POST | `/api/feedback` | Record feedback |
-| GET/POST/DELETE | `/api/aliases` | Manage query aliases |
-| POST | `/api/github/import` | Import a GitHub repository |
-| GET | `/api/github/repos` | List indexed repositories |
-| GET | `/api/export` | Download a JSON backup |
+|---|---|---|
+| GET | `/api/health` | Service and AI status |
+| GET | `/api/documents` | List saved documents |
+| POST | `/api/documents/generate` | Multi-stage document generation |
+| POST | `/api/documents/import` | Import and extract a document |
+| POST | `/api/document/edit` | AI document editing |
+| GET | `/api/documents/:id` | Read a saved document |
+| PATCH | `/api/documents/:id` | Save edits and create a revision |
+| GET | `/api/documents/:id/revisions` | List prior revisions |
+| POST | `/api/documents/:id/restore/:revisionId` | Restore a prior version |
+| DELETE | `/api/documents/:id` | Delete document and history |
+| POST | `/api/document/export/:format` | Export as PDF, DOCX, Markdown or TXT |
+| POST | `/api/ask` | Focused knowledge query; legacy document creation is also supported |
+| GET/POST | `/api/knowledge` | Search or add reference documents |
+| POST | `/api/github/import` | Index a GitHub repository |
+| GET | `/api/export` | Download a JSON knowledge backup |
 
-When `K2X_ACCESS_KEY` is set, send it in the `x-k2-x-key` header.
+When `K2X_ACCESS_KEY` is set, authenticated requests must send it in the `x-k2-x-key` header.
 
-## Tests
-Set `TEST_DATABASE_URL` to a **separate disposable Neon test branch** before running `npm test`. The smoke test writes test data; never point it at production.
+## Testing
 
-## Accuracy
-K2-X uses a generative model for natural-language answers and original documents. Retrieved repository and user knowledge is supplied only when it is relevant. For project-specific questions, the model is instructed not to invent unsupported implementation details. General educational and writing requests can use the model's learned knowledge. Sources are shown separately from generated content.
+Run the deterministic intent and PDF tests with:
+
+```bash
+npm test
+```
+
+The database smoke test is skipped unless `TEST_DATABASE_URL` points to a separate disposable Neon test branch. Never use the production database for smoke tests.
+
+## Accuracy and limitations
+
+K2-X can generate extensive drafts, organise and revise extracted text, and retrieve information stored in its connected knowledge base. It does not train or fine-tune Gemini/Groq weights; its persistent learning consists of approved knowledge, aliases and feedback stored in Neon. The built-in review checks editorial qualities and internal consistency, not independent factual truth. No live web search, OCR, scanned-page understanding or exact-layout PDF/DOCX round-tripping is currently included.
