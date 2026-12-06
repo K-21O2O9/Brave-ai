@@ -110,7 +110,7 @@ export async function sendDocx(res, { title = 'K2-X Document', content = '' }) {
     } else if (bullet) {
       children.push(new Paragraph({ text: stripInline(bullet[1]), bullet: { indent: 360 }, spacing: { after: 60 } }));
     } else if (numbered) {
-      children.push(new Paragraph({ text: stripInline(numbered[1]), numbering: { reference: 'k2-numbering', level: 0 }, spacing: { after: 60 } }));
+      children.push(new Paragraph({ text: '1. ' + stripInline(numbered[1]), spacing: { after: 60 } }));
     } else {
       children.push(new Paragraph({ children: [new TextRun({ text: stripInline(value), size: 21 })], spacing: { after: 130, line: 300 } }));
     }
