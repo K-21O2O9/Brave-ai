@@ -1,165 +1,64 @@
 # K2-X AI
 
-A private AI that answers from **your own database**, shows its sources, learns from your feedback, and
-can index your GitHub repositories. **No API keys and no external AI service**: retrieval and answering
-run locally inside the app with plain code.
+A private, single-user knowledge assistant that answers from your documents, cites its sources, learns from feedback, and indexes GitHub repositories.
 
-Built to be hosted on **Render** as one Node web service.
+**Hosting: Render. Database: Neon PostgreSQL. No Cloudflare, no SQLite, and no Render disk required.**
 
----
+## Features
+- Hybrid BM25 retrieval with phrase matching, aliases, trust weights and learned feedback.
+- Grounded extractive answers with source citations and refusal when evidence is missing.
+- Add, edit, delete, teach and export knowledge.
+- Import public or private GitHub repositories.
+- Mobile-first chat, knowledge, GitHub and learning tabs.
 
-## What it does
-
-| Feature | How it works |
-| --- | --- |
-| Answers questions from your data | Hybrid retrieval: BM25 term scoring, exact-phrase matching, title/source matching, trust weights, and chunked documents stored in Neon PostgreSQL |
-| Stays accurate | Answers are extracted from retrieved sentences only, with a confidence score and sources. If the best passage does not cover enough of the question, K2-X says "not in my knowledge base" instead of guessing |
-| Learns | Thumbs up / down permanently boosts or demotes the exact source used, and records a lesson so a similar question prefers that source next time. Taught facts are stored at high trust. Query aliases teach your wording |
-| Connects to GitHub | Imports a repo's code, docs and config via the public GitHub API (no token for public repos) and answers questions with file citations |
-| Hosts on Render | `render.yaml` included: build `npm install`, start `npm start`, health check `/api/health`, persistent disk at `/var/data` |
-| Mobile-first UI | Dark chat interface sized for phone screens (tested layout at 360 px wide), 4 tabs |
-
-## Quick start (local)
-
+## Run locally
+Node.js 20 or newer is required.
 ```bash
 npm install
+cp .env.example .env
 npm start
-# open http://localhost:3000
 ```
-
-The PostgreSQL schema is created automatically in Neon and seeded with five starter documents that
-explain K2-X itself, so the chat works immediately.
-
-Optional `.env` (copy from `.env.example`):
-
-```
-PORT=3000
-DATABASE_URL=postgresql://...
-K2X_ACCESS_KEY=
-K2X_AUTO_SEED=true
-```
-
-`K2X_ACCESS_KEY` is an app lock, not an AI key. Set any long random string and the browser asks for it
-once; every API call then sends it in the `x-k2-x-key` header. Leave it empty for local use.
+Set `DATABASE_URL` in `.env` to your **pooled** Neon connection string. K2-X creates its PostgreSQL tables on startup and seeds five starter documents when the knowledge table is empty.
 
 ## Deploy on Render
+1. Connect this GitHub repository to a Render Web Service or use the included Blueprint.
+2. Build command: `npm install`; start command: `npm start`.
+3. Set these environment variables in Render:
+   - `DATABASE_URL`: Neon pooled PostgreSQL connection string. Store as a secret; never commit it.
+   - `K2X_ACCESS_KEY`: long random value to protect the app.
+   - `K2X_AUTO_SEED`: `true` to seed an empty database.
+   - `NODE_ENV`: `production`.
 
-### Option A - Blueprint (recommended)
+The included `render.yaml` declares `DATABASE_URL` as a secret input and generates an access key. No Render disk is configured: Neon stores data independently of Render deploys and restarts.
 
-1. Push this folder to a GitHub repository.
-2. In Render: **New +** -> **Blueprint**, pick the repo. Render reads `render.yaml`.
-3. Deploy. Render generates `K2X_ACCESS_KEY` for you; copy its value from the service's Environment tab.
-4. Open the Render URL on your phone, paste the access key when prompted.
+## Database
+K2-X uses the existing Neon production branch and the PostgreSQL `pg` driver. Its schema is initialized automatically:
+- `knowledge` and `chunks`
+- `feedback` and `lessons`
+- `aliases`
+- `messages`
 
-### Option B - Manual web service
+Use the pooled connection string. Never place database credentials in source files, GitHub commits, or this README.
 
-1. **New +** -> **Web Service**, pick the repo.
-2. Runtime: Node. Build command: `npm install`. Start command: `npm start`.
-3. Environment variables:
-   - `K2X_ACCESS_KEY` = a long random string (locks the app)
-   - `DATABASE_URL` = your Neon pooled connection string
-   - `NODE_ENV` = `production`
-4. Add a **Disk**: mount path `/var/data`, 1 GB. (Render disks need a paid instance type.)
-
-### About persistence
-
-Free Render web services have an **ephemeral filesystem**: the Neon PostgreSQL database resets on every deploy or
-restart. For permanent knowledge, use the paid instance + disk above. Either way you can download a full
-JSON backup from `/api/export` at any time. Re-import your knowledge after a reset, or keep the disk.
-
-No secrets are needed in the project. Do not commit `.env` (already in `.gitignore`).
-
-## Use it
-
-### Ask
-Type a question. K2-X replies with the answer, a match percentage, and the documents it used. Buttons
-under each answer: **Helpful**, **Wrong** (both train the ranking), and **Teach K2-X**.
-
-### Knowledge
-Add a title, a source label, and the text. Files `.txt .md .csv .json .yml .yaml` can be loaded and
-reviewed before saving. Documents are chunked automatically; each chunk is searchable immediately.
-
-Tip: short factual documents retrieve better than one huge file.
-
-### GitHub
-Enter `owner/repo` (or paste the repo URL), press **Import repository**. Public repos need no token.
-Default limit is 40 files per import (raise to 150). README and docs are prioritized.
-
-Private repos: expand "Private repository", paste a read-only personal access token for that request.
-The token is never written to the database. Unauthenticated GitHub API use is limited to 60 requests per
-hour; if you hit the limit, wait a few minutes.
-
-Re-importing a repo replaces its previously indexed files (matched by source path).
-
-### Learn
-- **Teach K2-X** stores a question + answer at high trust. Tick the alias box to also learn the wording.
-- **Query aliases**: if you say "deploy" and your docs say "release pipeline", add that mapping and K2-X
-  searches both.
-- **Learning stats**: documents, chunks, sources, helpful votes, lessons, aliases.
-- **Download backup**: full JSON export of knowledge, aliases and feedback.
-
-## API (all JSON)
-
+## API
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/health` | Liveness (no key needed) |
-| GET | `/api/stats` | Counts and database path |
-| POST | `/api/ask` | `{ question }` -> answer, sources, confidence |
-| GET | `/api/knowledge?q=&limit=&offset=` | List / search documents |
-| POST | `/api/knowledge` | `{ title, source, content }` (or `{ documents: [...] }`) |
-| PATCH | `/api/knowledge/:id` | `{ title?, content?, trust? }` |
-| DELETE | `/api/knowledge/:id` | Remove a document |
-| POST | `/api/teach` | `{ question, answer, alias? }` |
-| POST | `/api/feedback` | `{ question, chunkId, verdict: "up"\|"down" }` |
-| GET/POST/DELETE | `/api/aliases` | Learned query expansions |
-| POST | `/api/github/import` | `{ repo, branch?, maxFiles?, token? }` |
-| GET | `/api/github/repos` | Imported repos |
-| GET | `/api/export` | JSON backup |
+| GET | `/api/health` | Liveness check |
+| GET | `/api/stats` | Knowledge and learning counts |
+| POST | `/api/ask` | Ask a question |
+| GET/POST | `/api/knowledge` | List/search or add documents |
+| GET/PATCH/DELETE | `/api/knowledge/:id` | Read, edit or delete a document |
+| POST | `/api/teach` | Teach K2-X a fact |
+| POST | `/api/feedback` | Record feedback |
+| GET/POST/DELETE | `/api/aliases` | Manage query aliases |
+| POST | `/api/github/import` | Import a GitHub repository |
+| GET | `/api/github/repos` | List indexed repositories |
+| GET | `/api/export` | Download a JSON backup |
 
-Add `x-k2-x-key: <K2X_ACCESS_KEY>` to every request when the lock is enabled.
-
-## How accuracy works (no hallucination)
-
-1. Your question is tokenized and stemmed; aliases expand it.
-2. Every chunk is scored with BM25 + phrase bonus + title bonus + trust + learned boost + past lessons.
-3. The best passable chunk must contain enough of the question's words (about a third) to count as
-   coverage. Otherwise K2-X refuses to answer and offers to learn.
-4. The reply is built from the highest-scoring sentences of the top passages. No sentence is generated
-   that was not in your data.
-5. Sources are listed with a relevance percentage and a chunk id, so feedback targets exactly the
-   passage used.
-
-## Project structure
-
-```
-k2-x/
-  src/
-    server.js      entry point, .env loader, graceful shutdown
-    app.js         Express app and API routes
-    db.js          Neon PostgreSQL schema and data access
-    retrieval.js   hybrid BM25 / phrase / learned retrieval
-    answer.js      extractive answering + refusal logic
-    github.js      GitHub repo import
-    text.js        tokenizer, stemmer, chunker
-  public/          mobile-first UI (no build step)
-  test/smoke.mjs   end-to-end API test
-  render.yaml      Render blueprint
-```
+When `K2X_ACCESS_KEY` is set, send it in the `x-k2-x-key` header.
 
 ## Tests
+Set `TEST_DATABASE_URL` to a **separate disposable Neon test branch** before running `npm test`. The smoke test writes test data; never point it at production.
 
-```bash
-npm test
-```
-
-Runs a real server on port 3999 against a temporary database and checks: access-key lock, grounded
-answers with citations, refusal on unknown questions, adding and retrieving knowledge, learning boosts,
-teaching, aliases, deletion, export, and static UI serving.
-
-## Limits (by design)
-
-- No external LLM, so answers are extractive: K2-X quotes and stitches your documents rather than
-  paraphrasing freely. That is what keeps it accurate and key-free.
-- Same-language matching; English stemming is built in.
-- Large repos: raise `maxFiles` or import the subset you care about.
-- One shared knowledge base (single-user app). The access key keeps it private.
+## Accuracy
+K2-X does not call an external language model. It retrieves relevant passages, scores their coverage, and composes answers from source sentences. If evidence is insufficient, it refuses rather than inventing an answer.
