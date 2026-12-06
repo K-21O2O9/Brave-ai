@@ -1,25 +1,93 @@
 # K2-X AI
 
-A private AI that answers from **your own database**, shows its sources, learns from your feedback, and
-can index your GitHub repositories. **No API keys and no external AI service**: retrieval and answering
-run locally inside the app with plain code.
+A private knowledge assistant that answers from your own documents, cites its sources, learns from feedback, accepts taught facts, and can index GitHub repositories.
 
-Built to be hosted on **Render** as one Node web service.
+## Free online deployment: Cloudflare Workers + D1
 
----
+The Cloudflare deployment uses:
+- **Workers** for the API and application routing.
+- **D1** for persistent SQLite-compatible knowledge storage.
+- **Workers Static Assets** for the existing mobile-first HTML, CSS and JavaScript interface.
 
-## What it does
+The Worker runtime does not run the legacy Express server or native `better-sqlite3` package. The Cloudflare adapter in `worker.js` implements the same browser API using D1. The original Node/Express server remains available for local development.
 
-| Feature | How it works |
-| --- | --- |
-| Answers questions from your data | Hybrid retrieval: BM25 term scoring, exact-phrase matching, title/source matching, trust weights, and chunked documents stored in SQLite |
-| Stays accurate | Answers are extracted from retrieved sentences only, with a confidence score and sources. If the best passage does not cover enough of the question, K2-X says "not in my knowledge base" instead of guessing |
-| Learns | Thumbs up / down permanently boosts or demotes the exact source used, and records a lesson so a similar question prefers that source next time. Taught facts are stored at high trust. Query aliases teach your wording |
-| Connects to GitHub | Imports a repo's code, docs and config via the public GitHub API (no token for public repos) and answers questions with file citations |
-| Hosts on Render | `render.yaml` included: build `npm install`, start `npm start`, health check `/api/health`, persistent disk at `/var/data` |
-| Mobile-first UI | Dark chat interface sized for phone screens (tested layout at 360 px wide), 4 tabs |
+### 1. Create a Cloudflare account
 
-## Quick start (local)
+Create an account at https://dash.cloudflare.com/sign-up. Choose the Free plan. This project does not require a credit card or a paid Worker plan.
+
+### 2. Install Wrangler
+
+Install Node.js 20 or newer on your computer, then in the repository folder run:
+
+```bash
+npm install
+npx wrangler login
+```
+
+Wrangler opens a browser for Cloudflare authorization. No payment method is required for the Free plan.
+
+### 3. Create the D1 database
+
+```bash
+npx wrangler d1 create k2-x
+```
+
+Cloudflare prints a database ID. Copy that ID into `wrangler.toml`, replacing `REPLACE_WITH_YOUR_D1_DATABASE_ID`.
+
+### 4. Apply the database schema
+
+```bash
+npx wrangler d1 migrations apply k2-x --remote
+```
+
+This creates the knowledge, chunks, feedback, lessons, aliases and messages tables in your remote D1 database.
+
+### 5. Set your private access key
+
+Generate a long random password that you will keep safe, then run:
+
+```bash
+npx wrangler secret put K2X_ACCESS_KEY
+```
+
+Paste the key when Wrangler prompts you. The key is stored as an encrypted Worker secret, not in GitHub. The health endpoint remains public; other API endpoints require the key.
+
+### 6. Deploy
+
+```bash
+npx wrangler deploy
+```
+
+Wrangler uploads the Worker and the contents of `public/` as static assets. It prints your live `workers.dev` URL.
+
+Open that URL. The app will seed its starter knowledge automatically the first time an API endpoint is called. The existing browser UI stores your access key locally after you enter it.
+
+### Updating the app
+
+After pulling new repository changes:
+
+```bash
+npx wrangler deploy
+```
+
+If a future release adds a database migration, apply it first with:
+
+```bash
+npx wrangler d1 migrations apply k2-x --remote
+```
+
+### Free plan notes
+
+- Workers Free has request, CPU and other usage limits. It is not an unlimited compute service.
+- D1 stores data persistently; it is not an ephemeral local filesystem.
+- D1 has per-database and daily read/write limits on the Free plan. Keep imports sensible and back up important knowledge regularly.
+- The app's `/api/export` endpoint downloads a JSON backup containing knowledge, aliases and feedback. Store a copy somewhere safe.
+- Do not commit access keys or GitHub tokens. Public GitHub imports do not need a token; private imports need a read-only token supplied for that request.
+- Cloudflare can change plan allowances. Check the current limits at https://developers.cloudflare.com/workers/platform/pricing/ and https://developers.cloudflare.com/d1/platform/limits/.
+
+## Local Node.js development
+
+The original Express + `better-sqlite3` server is retained for local development:
 
 ```bash
 npm install
@@ -27,139 +95,35 @@ npm start
 # open http://localhost:3000
 ```
 
-The database is created automatically at `data/k2-x.db` and seeded with five starter documents that
-explain K2-X itself, so the chat works immediately.
+The local database is created at `data/k2-x.db`. Run `npm test` for the existing Node API smoke tests.
 
-Optional `.env` (copy from `.env.example`):
+## Features
 
-```
-PORT=3000
-DATABASE_PATH=./data/k2-x.db
-K2X_ACCESS_KEY=
-K2X_AUTO_SEED=true
-```
+- Extractive answers from your own knowledge base; no external LLM or AI API key.
+- Source citations and confidence indicators.
+- Hybrid term retrieval with stemming, phrase matching, trust weighting and learned boosts.
+- Add, edit, search and delete knowledge documents.
+- Teach exact question-and-answer pairs.
+- Helpful/Wrong feedback and query aliases.
+- GitHub repository import for public repositories and optional private-token imports.
+- JSON knowledge export and restore-ready backup.
+- Mobile-first web interface.
 
-`K2X_ACCESS_KEY` is an app lock, not an AI key. Set any long random string and the browser asks for it
-once; every API call then sends it in the `x-k2-x-key` header. Leave it empty for local use.
-
-## Deploy on Render
-
-### Option A - Blueprint (recommended)
-
-1. Push this folder to a GitHub repository.
-2. In Render: **New +** -> **Blueprint**, pick the repo. Render reads `render.yaml`.
-3. Deploy. Render generates `K2X_ACCESS_KEY` for you; copy its value from the service's Environment tab.
-4. Open the Render URL on your phone, paste the access key when prompted.
-
-### Option B - Manual web service
-
-1. **New +** -> **Web Service**, pick the repo.
-2. Runtime: Node. Build command: `npm install`. Start command: `npm start`.
-3. Environment variables:
-   - `K2X_ACCESS_KEY` = a long random string (locks the app)
-   - `DATABASE_PATH` = `/var/data/k2-x.db`
-   - `NODE_ENV` = `production`
-4. Add a **Disk**: mount path `/var/data`, 1 GB. (Render disks need a paid instance type.)
-
-### About persistence
-
-Free Render web services have an **ephemeral filesystem**: the SQLite database resets on every deploy or
-restart. For permanent knowledge, use the paid instance + disk above. Either way you can download a full
-JSON backup from `/api/export` at any time. Re-import your knowledge after a reset, or keep the disk.
-
-No secrets are needed in the project. Do not commit `.env` (already in `.gitignore`).
-
-## Use it
-
-### Ask
-Type a question. K2-X replies with the answer, a match percentage, and the documents it used. Buttons
-under each answer: **Helpful**, **Wrong** (both train the ranking), and **Teach K2-X**.
-
-### Knowledge
-Add a title, a source label, and the text. Files `.txt .md .csv .json .yml .yaml` can be loaded and
-reviewed before saving. Documents are chunked automatically; each chunk is searchable immediately.
-
-Tip: short factual documents retrieve better than one huge file.
-
-### GitHub
-Enter `owner/repo` (or paste the repo URL), press **Import repository**. Public repos need no token.
-Default limit is 40 files per import (raise to 150). README and docs are prioritized.
-
-Private repos: expand "Private repository", paste a read-only personal access token for that request.
-The token is never written to the database. Unauthenticated GitHub API use is limited to 60 requests per
-hour; if you hit the limit, wait a few minutes.
-
-Re-importing a repo replaces its previously indexed files (matched by source path).
-
-### Learn
-- **Teach K2-X** stores a question + answer at high trust. Tick the alias box to also learn the wording.
-- **Query aliases**: if you say "deploy" and your docs say "release pipeline", add that mapping and K2-X
-  searches both.
-- **Learning stats**: documents, chunks, sources, helpful votes, lessons, aliases.
-- **Download backup**: full JSON export of knowledge, aliases and feedback.
-
-## API (all JSON)
-
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET | `/api/health` | Liveness (no key needed) |
-| GET | `/api/stats` | Counts and database path |
-| POST | `/api/ask` | `{ question }` -> answer, sources, confidence |
-| GET | `/api/knowledge?q=&limit=&offset=` | List / search documents |
-| POST | `/api/knowledge` | `{ title, source, content }` (or `{ documents: [...] }`) |
-| PATCH | `/api/knowledge/:id` | `{ title?, content?, trust? }` |
-| DELETE | `/api/knowledge/:id` | Remove a document |
-| POST | `/api/teach` | `{ question, answer, alias? }` |
-| POST | `/api/feedback` | `{ question, chunkId, verdict: "up"\|"down" }` |
-| GET/POST/DELETE | `/api/aliases` | Learned query expansions |
-| POST | `/api/github/import` | `{ repo, branch?, maxFiles?, token? }` |
-| GET | `/api/github/repos` | Imported repos |
-| GET | `/api/export` | JSON backup |
-
-Add `x-k2-x-key: <K2X_ACCESS_KEY>` to every request when the lock is enabled.
-
-## How accuracy works (no hallucination)
-
-1. Your question is tokenized and stemmed; aliases expand it.
-2. Every chunk is scored with BM25 + phrase bonus + title bonus + trust + learned boost + past lessons.
-3. The best passable chunk must contain enough of the question's words (about a third) to count as
-   coverage. Otherwise K2-X refuses to answer and offers to learn.
-4. The reply is built from the highest-scoring sentences of the top passages. No sentence is generated
-   that was not in your data.
-5. Sources are listed with a relevance percentage and a chunk id, so feedback targets exactly the
-   passage used.
-
-## Project structure
+## Cloudflare project structure
 
 ```
-k2-x/
-  src/
-    server.js      entry point, .env loader, graceful shutdown
-    app.js         Express app and API routes
-    db.js          SQLite schema and data access
-    retrieval.js   hybrid BM25 / phrase / learned retrieval
-    answer.js      extractive answering + refusal logic
-    github.js      GitHub repo import
-    text.js        tokenizer, stemmer, chunker
-  public/          mobile-first UI (no build step)
-  test/smoke.mjs   end-to-end API test
-  render.yaml      Render blueprint
+worker.js                 Cloudflare Worker API and D1 adapter
+wrangler.toml             Worker, static assets and D1 binding
+migrations/0001_init.sql  D1 schema
+public/                   Existing K2-X frontend
+src/                      Original local Express/SQLite implementation
+test/                     Original Node smoke tests
 ```
 
-## Tests
+## API
 
-```bash
-npm test
-```
+The Cloudflare Worker preserves the frontend's API routes: `/api/health`, `/api/stats`, `/api/ask`, `/api/knowledge`, `/api/teach`, `/api/feedback`, `/api/aliases`, `/api/github/import`, `/api/github/repos`, `/api/messages/clear` and `/api/export`.
 
-Runs a real server on port 3999 against a temporary database and checks: access-key lock, grounded
-answers with citations, refusal on unknown questions, adding and retrieving knowledge, learning boosts,
-teaching, aliases, deletion, export, and static UI serving.
+## Important design limitation
 
-## Limits (by design)
-
-- No external LLM, so answers are extractive: K2-X quotes and stitches your documents rather than
-  paraphrasing freely. That is what keeps it accurate and key-free.
-- Same-language matching; English stemming is built in.
-- Large repos: raise `maxFiles` or import the subset you care about.
-- One shared knowledge base (single-user app). The access key keeps it private.
+This version is a deterministic retrieval assistant, not a generative large language model. It does not independently reason like a hosted LLM. It retrieves and combines relevant text from the knowledge you provide, and refuses when it cannot find sufficient evidence.
