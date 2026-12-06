@@ -1,6 +1,21 @@
 import { jaccard, normalizeForMatch, tokenize } from './text.js';
 
 let stamp=0, cache=null;
+
+// Lightweight intent vocabulary: connect common wording without requiring an external model.
+const SYNONYMS = {
+  creat: ['make', 'draft', 'generat', 'writ'],
+  document: ['doc', 'file', 'report', 'text'],
+  learn: ['teach', 'train', 'remember'],
+  teach: ['learn', 'train'],
+  fix: ['repair', 'debug', 'solve'],
+  bug: ['error', 'issue', 'defect'],
+  website: ['web', 'site', 'app'],
+  code: ['source', 'program', 'script'],
+  explain: ['describe', 'clarify', 'detail'],
+  fast: ['quick', 'speed', 'performance'],
+  mobile: ['phone', 'android', 'responsive'],
+};
 export function invalidateIndex(){stamp+=1;}
 
 async function buildIndex(database){
@@ -31,6 +46,9 @@ export async function search(database,question,{limit=8,context=''}={}){
     database.query('SELECT tokens,chunk_id,weight FROM lessons ORDER BY id DESC LIMIT 400')
   ]);
   const expanded=new Set(qPrimary);
+  for(const term of qPrimary){
+    for(const synonym of SYNONYMS[term] || []) expanded.add(synonym);
+  }
   for(const alias of aliasesResult.rows){
     const termTokens=tokenize(alias.term);
     if(termTokens.length&&termTokens.every(t=>qPrimary.includes(t)))for(const t of tokenize(alias.expansion))expanded.add(t);
