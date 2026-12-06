@@ -10,7 +10,7 @@ const TEXT_EXTENSIONS = new Set([
   'env.example', 'dockerfile', 'makefile', 'gitignore', 'lock', 'proto', 'swift', 'dart', 'lua', 'r',
 ]);
 
-const SKIP_PATH = /(^|\/)(node_modules|\.git|dist|build|out|vendor|\.next|coverage|__pycache__|\.venv|venv|target|licenses|package-lock\.json|yarn\.lock|pnpm-lock\.yaml)(\/|$)/i;
+const SKIP_PATH = /(^|\/)(node_modules|\.git|dist|build|out|vendor|third-party-licenses|\.next|coverage|__pycache__|\.venv|venv|target|licenses|package-lock\.json|yarn\.lock|pnpm-lock\.yaml)(\/|$)/i;
 
 const MAX_FILE_BYTES = 200_000;
 
