@@ -25,10 +25,10 @@ function emptyAnswer(question) {
  * Build an extractive answer that only uses retrieved text (no invented facts).
  */
 export async function answerQuestion(db, question, { limit = 6, maxSentences = 5, context = '' } = {}) {
-  const documentIntent = /\b(create|write|draft|prepare|generate|make)\b.{0,45}\b(document|report|letter|essay|proposal|summary|guide|article|minutes)\b|\b(document|report|letter|essay|proposal|summary|guide|article|minutes)\b.{0,35}\b(about|on|for)\b/i.test(question);
+  const documentIntent = /\b(create|write|draft|prepare|generate|make)\b.{0,45}\b(documents?|reports?|letters?|essays?|proposals?|summaries|guides?|articles?|minutes)\b|\b(documents?|reports?|letters?|essays?|proposals?|summaries|guides?|articles?|minutes)\b.{0,35}\b(about|on|for)\b/i.test(question);
   const topic = documentIntent
     ? question
-        .replace(/\b(create|write|draft|prepare|generate|make|me|a|an|the|document|report|letter|essay|proposal|summary|guide|article|minutes|about|on|for|based on)\b/gi, ' ')
+        .replace(/\b(create|write|draft|prepare|generate|make|me|a|an|the|documents?|reports?|letters?|essays?|proposals?|summaries|guides?|articles?|minutes|about|on|for|based on)\b/gi, ' ')
         .replace(/\s+/g, ' ')
         .trim() || question
     : question;
