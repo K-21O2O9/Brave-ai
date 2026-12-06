@@ -80,7 +80,7 @@ export async function createApp() {
   }
 
   app.get('/api/health', (req, res) => {
-    res.json({ ok: true, name: 'K2-X AI', version: '2.0.0', locked: Boolean(ACCESS_KEY), ai: aiStatus(), time: new Date().toISOString() });
+    res.json({ ok: true, name: 'K2-X AI', version: '3.0.0', locked: Boolean(ACCESS_KEY), ai: aiStatus(), time: new Date().toISOString() });
   });
 
   app.get('/api/stats', async (req, res) => {
