@@ -1,4 +1,14 @@
-import { addKnowledge, initializeDatabase, isEmpty } from './db.js';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const envFile=path.join(process.cwd(),'.env');
+if(fs.existsSync(envFile)){
+  for(const line of fs.readFileSync(envFile,'utf8').split(/\r?\n/)){
+    const match=line.match(/^\s*([A-Za-z0-9_]+)\s*=\s*(.*?)\s*$/);
+    if(match&&process.env[match[1]]===undefined)process.env[match[1]]=match[2].replace(/^['\"]|['\"]$/g,'');
+  }
+}
+const { addKnowledge, initializeDatabase, isEmpty } = await import('./db.js');
 
 const DOCS = [
   {
