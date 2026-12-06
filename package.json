@@ -1,8 +1,8 @@
 {
   "name": "k2-x",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "K2-X AI - a no-API-key AI that answers from your own database, learns from feedback, and can index your GitHub repositories.",
+  "description": "K2-X AI - a self-hosted knowledge assistant with a Cloudflare Workers and D1 deployment.",
   "type": "module",
   "engines": {
     "node": ">=20"
@@ -10,7 +10,11 @@
   "scripts": {
     "start": "node src/server.js",
     "seed": "node src/seed.js",
-    "test": "node test/smoke.mjs"
+    "test": "node test/smoke.mjs",
+    "cf:dev": "npx wrangler dev",
+    "cf:deploy": "npx wrangler deploy",
+    "cf:d1:create": "npx wrangler d1 create k2-x",
+    "cf:d1:migrate": "npx wrangler d1 migrations apply k2-x --remote"
   },
   "dependencies": {
     "better-sqlite3": "^12.2.0",
