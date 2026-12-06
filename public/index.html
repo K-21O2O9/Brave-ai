@@ -27,6 +27,7 @@
 
     <nav class="tabs" id="tabs">
       <button class="tab active" data-tab="ask">Ask</button>
+      <button class="tab" data-tab="create">Create</button>
       <button class="tab" data-tab="knowledge">Knowledge</button>
       <button class="tab" data-tab="github">GitHub</button>
       <button class="tab" data-tab="learn">Learn</button>
@@ -39,8 +40,7 @@
           <div class="welcome">
             <h2>Ask K2-X</h2>
             <p>
-              K2-X answers only from the documents in your database and shows the sources it used. If
-              something is missing, it says so instead of guessing.
+              K2-X understands your request, reasons with its AI engine, searches your knowledge when relevant, and creates original documents.
             </p>
             <div class="chips">
               <button class="chip" data-q="What is K2-X AI?">What is K2-X AI?</button>
@@ -51,13 +51,44 @@
           </div>
         </div>
         <form class="composer" id="askForm">
-          <textarea id="question" rows="1" placeholder="Ask a question, or say “create a report about…”" enterkeyhint="send"></textarea>
+          <textarea id="question" rows="1" placeholder="Ask anything, or create a report, essay, letter or PDF..." enterkeyhint="send"></textarea>
           <button type="submit" id="sendBtn" aria-label="Send">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20l18-8L3 4l4 8-4 8z" fill="currentColor" /></svg>
           </button>
         </form>
       </section>
 
+      <!-- CREATE -->
+      <section class="panel" id="panel-create">
+        <div class="card create-card">
+          <p class="eyebrow">K210209 STUDIOS · DOCUMENT INTELLIGENCE</p>
+          <h2>Create with K2-X</h2>
+          <p class="muted">Describe what you need. K2-X will write an original document and prepare the file.</p>
+          <form id="createForm">
+            <label>What should K2-X create?
+              <textarea id="docTopic" rows="3" required placeholder="A detailed report explaining carrots, their nutrition, health benefits and cultivation..."></textarea>
+            </label>
+            <div class="row">
+              <label class="grow">Document type
+                <select id="docType"><option value="report">Report</option><option value="essay">Essay</option><option value="research paper">Research paper</option><option value="study notes">Study notes</option><option value="guide">Guide</option><option value="proposal">Proposal</option><option value="letter">Letter</option><option value="business plan">Business plan</option><option value="lesson plan">Lesson plan</option></select>
+              </label>
+              <label class="grow">Output format
+                <select id="docFormat"><option value="pdf">PDF document</option><option value="markdown">Markdown</option><option value="txt">Plain text</option></select>
+              </label>
+            </div>
+            <div class="row">
+              <label class="grow">Audience
+                <select id="docAudience"><option value="general reader">General reader</option><option value="student">Student</option><option value="academic audience">Academic audience</option><option value="professional audience">Professional audience</option><option value="beginner">Beginner</option></select>
+              </label>
+              <label class="grow">Depth
+                <select id="docLength"><option value="concise">Concise</option><option value="standard" selected>Standard</option><option value="detailed">Detailed</option><option value="comprehensive">Comprehensive</option></select>
+              </label>
+            </div>
+            <button class="primary" id="createBtn" type="submit">Generate document</button>
+            <p class="muted small">Your AI provider runs on the K2-X server. API keys are never sent to the browser.</p>
+          </form>
+        </div>
+      </section>
       <!-- KNOWLEDGE -->
       <section class="panel" id="panel-knowledge">
         <div class="card">
