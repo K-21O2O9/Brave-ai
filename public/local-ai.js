@@ -120,11 +120,13 @@ async function loadSelectedModel() {
     }
 
     const ram = currentDeviceMemoryGB();
-    if (tier === "pro" && ram && ram < 8) {
-      const proceed = window.confirm("Your browser reports about " + ram + " GB of device memory. The Pro model has a 5 GB GPU-memory estimate and may crash or run out of memory. Try anyway?");
+    if (tier === "pro" && (!ram || ram < 12)) {
+      const memoryText = ram ? "Your browser reports about " + ram + " GB of device memory." : "This browser does not report device memory.";
+      const proceed = window.confirm(memoryText + " Pro has a 5 GB GPU-memory estimate, and total system RAM use will be higher. It may crash or run out of memory. Try anyway?");
       if (!proceed) return;
-    } else if (tier === "standard" && ram && ram < 4) {
-      const proceed = window.confirm("Your browser reports about " + ram + " GB of device memory. Standard may be too large for this device. Try anyway?");
+    } else if (tier === "standard" && (!ram || ram < 6)) {
+      const memoryText = ram ? "Your browser reports about " + ram + " GB of device memory." : "This browser does not report device memory.";
+      const proceed = window.confirm(memoryText + " Standard has a 1.77 GB GPU-memory estimate, and total system RAM use will be higher. It may be too large. Try anyway?");
       if (!proceed) return;
     }
 
