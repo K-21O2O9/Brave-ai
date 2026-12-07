@@ -99,7 +99,12 @@ export async function createApp() {
       const query = String(req.body?.query || '').trim();
       if (!query) return res.status(400).json({ error: 'A research subject is required.' });
       if (query.length > 400) return res.status(400).json({ error: 'Research subject is too long (400 characters maximum).' });
-      const result = await researchWeb(query, { limit: req.body?.limit || 8 });
+      const controller = new AbortController();
+      req.on('aborted', () => controller.abort(new DOMException('Research request cancelled.', 'AbortError')));
+      res.on('close', () => {
+        if (!res.writableEnded) controller.abort(new DOMException('Research request cancelled.', 'AbortError'));
+      });
+      const result = await researchWeb(query, { limit: req.body?.limit || 8, signal: controller.signal });
       res.setHeader('Cache-Control', 'private, max-age=60');
       res.json(result);
     } catch (error) {
@@ -126,7 +131,8 @@ export async function createApp() {
         depth: req.body?.depth || 'standard',
         format: req.body?.format || 'pdf',
         instructions: req.body?.instructions || '',
-        targetWords: Number.isInteger(Number(req.body?.targetWords)) ? Number(req.body.targetWords) : null,
+        targetWords: req.body?.targetWords != null && Number.isInteger(Number(req.body.targetWords)) ? Number(req.body.targetWords) : null,
+        useInternet: req.body?.useInternet === true,
       };
       const controller = new AbortController();
       jobControllers.set(String(job.id), controller);
@@ -135,12 +141,20 @@ export async function createApp() {
         try {
           await updateDocumentJob(job.id, { status: 'running', progress: 3, step: 'Searching connected knowledge' });
           const matches = await search(db, body.topic, { limit: 14 });
-          const relevant = matches.filter((item) => item.coverage >= 0.14 && item.confidence >= 0.14).slice(0, 8);
+          const relevant = matches.filter((item) => item.coverage >= 0.14 && item.confidence >= 0.14).slice(0, 5);
+          const webResearch = body.useInternet
+            ? await researchWeb(body.topic, { limit: 8, signal: controller.signal })
+            : { sources: [], sourceCount: 0 };
+          const onlineSources = (webResearch.sources || []).slice(0, 5).map((source) => ({
+            title: source.title, source: source.source, authors: source.authors || '',
+            year: source.year || '', url: source.url, text: source.snippet || '',
+          }));
+          const knowledgeSources = relevant.map((item) => ({
+            title: item.title, source: item.source, text: String(item.text || '').slice(0, 6500),
+          }));
           const result = await generateDocument({
             ...body,
-            sources: relevant.map((item) => ({
-              title: item.title, source: item.source, text: String(item.text || '').slice(0, 6500),
-            })),
+            sources: [...onlineSources, ...knowledgeSources],
             targetWords: body.targetWords,
             signal: controller.signal,
             onProgress: ({ progress, step }) => updateDocumentJob(job.id, { status: 'running', progress, step }),
