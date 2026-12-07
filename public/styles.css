@@ -987,3 +987,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 
 .local-ai-research-toggle{margin:.8rem 0;color:#e8d9df;display:flex;align-items:center;gap:.5rem}
 .local-ai-research-toggle input{width:18px;height:18px;margin:0;accent-color:#DC143C}
+
+/* Live document-generation progress */
+.generation-progress{margin-top:.8rem;padding:.7rem .75rem;border:1px solid #451323;border-radius:12px;background:#0B0B0F}
+.generation-progress .local-ai-progress-head{margin-top:0}
+#docGenerationLabel{overflow-wrap:anywhere;line-height:1.35}
+#docGenerationProgress{height:11px}
