@@ -229,6 +229,7 @@ async function generateFromBrief(event) {
   event.preventDefault();
   const topic = $('#docTopic').value.trim();
   if (!topic) return toast('Describe the document you need.', true);
+  if (createAttachmentsBusy) return toast('Wait for the reference documents to finish extracting, then create your document.', true);
   const operationId = ++generationOperationId;
   const isCurrent = () => operationId === generationOperationId;
   activePdfExportController = new AbortController();
@@ -521,7 +522,9 @@ async function extractDocumentLocally(file, report) {
 const MAX_IMPORT_BYTES = 25 * 1024 * 1024;
 const MAX_EXTRACTED_CHARS = 150000;
 let createAttachments = [];
+let createAttachmentsBusy = false;
 let editReferenceAttachment = null;
+let editReferenceBusy = false;
 
 function attachmentText(items) {
   return (items || []).map((item, index) =>
@@ -561,8 +564,10 @@ $('#docCreateAttachments').addEventListener('change', async (event) => {
   const status = $('#docCreateAttachmentStatus');
   const clear = $('#docCreateClearAttachments');
   createAttachments = [];
+  createAttachmentsBusy = true;
+  clear.disabled = true;
+  status.textContent = 'Extracting attached reference documents on this device…';
   try {
-    status.textContent = 'Extracting attached reference documents on this device…';
     createAttachments = await extractAttachmentFiles(event.target.files, (message) => { status.textContent = message; }, 3);
     status.textContent = createAttachments.length + ' reference document(s) ready: ' + describeAttachments(createAttachments) + '. Their extracted text will be supplied to the selected AI model.';
     clear.disabled = false;
@@ -571,6 +576,9 @@ $('#docCreateAttachments').addEventListener('change', async (event) => {
     status.textContent = error.message;
     clear.disabled = true;
     toast(error.message, true);
+  } finally {
+    createAttachmentsBusy = false;
+    clear.disabled = createAttachments.length === 0;
   }
 });
 $('#docCreateClearAttachments').addEventListener('click', () => {
@@ -614,6 +622,8 @@ $('#editReferenceUpload').addEventListener('change', async (event) => {
   const file = event.target.files?.[0];
   if (!file) return;
   editReferenceAttachment = null;
+  editReferenceBusy = true;
+  clear.disabled = true;
   try {
     status.textContent = 'Extracting ' + file.name + '…';
     const [item] = await extractAttachmentFiles([file], (message) => { status.textContent = message; }, 1);
@@ -623,6 +633,9 @@ $('#editReferenceUpload').addEventListener('change', async (event) => {
   } catch (error) {
     status.textContent = error.message;
     toast(error.message, true);
+  } finally {
+    editReferenceBusy = false;
+    clear.disabled = !editReferenceAttachment;
   }
 });
 $('#editReferenceClear').addEventListener('click', () => {
@@ -673,6 +686,7 @@ $('#editForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   const original = $('#docContent').value;
   const instructions = $('#editInstructions').value.trim();
+  if (editReferenceBusy) return toast('Wait for the editing reference to finish extracting.', true);
   if (!original.trim()) return toast('Open or create a document before editing.', true);
   if (!instructions) return toast('Describe the changes you want K2-X to make.', true);
   const button = $('#editBtn');
