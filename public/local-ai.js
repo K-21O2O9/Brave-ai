@@ -48,6 +48,83 @@ let progressPort = null;
 let webllm = null;
 let persistentStorage = false;
 const activeTransfers = new Map();
+let activeOperation = null;
+let cancelModelLoad = null;
+
+function cancellationError() {
+  const error = new Error("Stopped by user.");
+  error.name = "AbortError";
+  return error;
+}
+
+function syncKillButton() {
+  const button = $("localAiKill");
+  if (button) button.disabled = !(loading || generating || activeOperation || engine || worker);
+}
+
+function runCancellableOperation(task) {
+  if (activeOperation) return Promise.reject(new Error("Another K2-X operation is already running."));
+  const controller = new AbortController();
+  const operation = { controller };
+  activeOperation = operation;
+  generating = true;
+  syncKillButton();
+  return (async () => {
+    try {
+      return await task();
+    } finally {
+      if (activeOperation === operation) {
+        activeOperation = null;
+        generating = false;
+        syncKillButton();
+      }
+    }
+  })();
+}
+
+function cancellable(promise) {
+  const signal = activeOperation?.controller?.signal;
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(cancellationError());
+  let abortHandler;
+  const aborted = new Promise((_, reject) => {
+    abortHandler = () => reject(cancellationError());
+    signal.addEventListener("abort", abortHandler, { once: true });
+  });
+  return Promise.race([promise, aborted]).finally(() => signal.removeEventListener("abort", abortHandler));
+}
+
+function killAI() {
+  const wasActive = Boolean(loading || generating || activeOperation || engine || worker);
+  if (!wasActive) return;
+  const operation = activeOperation;
+  activeOperation = null;
+  try { operation?.controller.abort(); } catch (_) {}
+  if (typeof cancelModelLoad === "function") {
+    try { cancelModelLoad(); } catch (_) {}
+    cancelModelLoad = null;
+  }
+  // Hard-stop the WebGPU worker. This terminates inference and releases GPU allocations.
+  try { worker?.terminate(); } catch (_) {}
+  worker = null;
+  engine = null;
+  activeTier = null;
+  loading = false;
+  generating = false;
+  activeTransfers.clear();
+  if (progressPort) {
+    try { progressPort.close(); } catch (_) {}
+  }
+  progressPort = null;
+  $("localAiUnload").disabled = true;
+  $("localAiRun").disabled = true;
+  $("localAiLoad").disabled = false;
+  $("localAiBadge").textContent = "Local AI · stopped";
+  $("localAiBadge").classList.remove("is-error");
+  setProgress(0, "Stopped safely. Model deactivated and GPU worker terminated.");
+  setStatus("Stopped safely. Activate a model again when you are ready.");
+  syncKillButton();
+}
 
 const SYSTEM_PROMPT = [
   "You are K2-X, a specialised document-production and document-intelligence engine by K210209 Studios.",
@@ -235,6 +312,7 @@ async function loadSelectedModel() {
   }
 
   loading = true;
+  syncKillButton();
   $("localAiLoad").disabled = true;
   $("localAiUnload").disabled = true;
   $("localAiRun").disabled = true;
@@ -288,6 +366,7 @@ async function loadSelectedModel() {
     const workerFailure = new Promise((_, reject) => {
       workerErrorHandler = (event) => reject(new Error(event.message || "The local AI worker crashed. Reload K2-X and retry."));
       workerMessageErrorHandler = () => reject(new Error("The local AI worker sent an invalid message."));
+      cancelModelLoad = () => reject(cancellationError());
     });
     worker.addEventListener("error", workerErrorHandler, { once: true });
     worker.addEventListener("messageerror", workerMessageErrorHandler, { once: true });
@@ -308,6 +387,7 @@ async function loadSelectedModel() {
     } finally {
       worker.removeEventListener("error", workerErrorHandler);
       worker.removeEventListener("messageerror", workerMessageErrorHandler);
+      cancelModelLoad = null;
     }
 
     activeTier = tier;
@@ -329,6 +409,9 @@ async function loadSelectedModel() {
     $("localAiLoad").disabled = false;
     $("localAiUnload").disabled = !engine;
     $("localAiRun").disabled = !engine || generating;
+    // Update the badge after clearing loading; otherwise it stays stuck on "Finalising model…".
+    setStatus(activeTier ? MODEL_TIERS[activeTier].label + " active · ready" : "Local AI is not loaded.");
+    syncKillButton();
   }
 }
 
@@ -339,10 +422,13 @@ function isReady() {
 // Explicitly terminate the WebGPU worker when this page is left. This prevents
 // an abandoned tab from retaining the model's GPU allocations in mobile browsers.
 window.addEventListener("pagehide", () => {
+  try { activeOperation?.controller.abort(); } catch (_) {}
+  activeOperation = null;
   try { worker?.terminate(); } catch (_) {}
   worker = null;
   engine = null;
   activeTier = null;
+  loading = false;
   generating = false;
 });
 
@@ -361,24 +447,26 @@ function requireEngine() {
 
 async function complete(system, user, maxTokens, temperature = 0.25, onDelta = null) {
   requireEngine();
-  const stream = await engine.chat.completions.create({
-    messages: [
-      { role: "system", content: SYSTEM_PROMPT + "\n\nTASK-SPECIFIC INSTRUCTIONS:\n" + system },
-      { role: "user", content: user }
-    ],
-    temperature,
-    max_tokens: maxTokens,
-    stream: true
-  });
-  let output = "";
-  for await (const chunk of stream) {
-    const piece = chunk.choices?.[0]?.delta?.content || "";
-    if (piece) {
-      output += piece;
-      if (typeof onDelta === "function") onDelta(output, piece);
+  return cancellable((async () => {
+    const stream = await engine.chat.completions.create({
+      messages: [
+        { role: "system", content: SYSTEM_PROMPT + "\n\nTASK-SPECIFIC INSTRUCTIONS:\n" + system },
+        { role: "user", content: user }
+      ],
+      temperature,
+      max_tokens: maxTokens,
+      stream: true
+    });
+    let output = "";
+    for await (const chunk of stream) {
+      const piece = chunk.choices?.[0]?.delta?.content || "";
+      if (piece) {
+        output += piece;
+        if (typeof onDelta === "function") onDelta(output, piece);
+      }
     }
-  }
-  return output.trim();
+    return output.trim();
+  })());
 }
 
 function setOperationStatus(message, onProgress) {
@@ -393,6 +481,7 @@ async function fetchResearch(query, enabled = true, onProgress = null) {
   try {
     const result = await window.K2XApp.api("/api/research", {
       method: "POST",
+      signal: activeOperation?.controller?.signal,
       body: JSON.stringify({ query: String(query || "").replace(/\s+/g, " ").trim().slice(0, 400), limit: 8 })
     });
     if (typeof onProgress === "function") {
@@ -402,6 +491,7 @@ async function fetchResearch(query, enabled = true, onProgress = null) {
     }
     return result;
   } catch (error) {
+    if (activeOperation?.controller?.signal?.aborted) throw cancellationError();
     if (typeof onProgress === "function") onProgress("Online research unavailable: " + error.message + " Continuing with the local model only.");
     return { sources: [], notice: error.message, partial: true };
   }
@@ -448,7 +538,7 @@ function parseSections(outline, requestedCount) {
   ].slice(0, requestedCount);
 }
 
-export async function createDocument({
+async function createDocumentInternal({
   topic, documentType = "professional report", audience = "general reader",
   depth = "standard", format = "pdf", instructions = "",
   useInternet = true, onProgress = null
@@ -568,7 +658,7 @@ function splitDocument(content, maxChars) {
   return chunks.filter(Boolean);
 }
 
-export async function editDocument({
+async function editDocumentInternal({
   content, instructions, mode = "preserve", useInternet = true, onProgress = null
 }) {
   const config = requireEngine();
@@ -623,7 +713,7 @@ export async function editDocument({
   };
 }
 
-export async function analyzeDocument({ content, question, useInternet = true, onProgress = null }) {
+async function analyzeDocumentInternal({ content, question, useInternet = true, onProgress = null }) {
   const config = requireEngine();
   const document = String(content || "").trim();
   const request = String(question || "").trim();
@@ -641,7 +731,7 @@ export async function analyzeDocument({ content, question, useInternet = true, o
   );
 }
 
-export async function compareDocuments({ documentA, documentB, focus = "Compare the two documents.", useInternet = true, onProgress = null }) {
+async function compareDocumentsInternal({ documentA, documentB, focus = "Compare the two documents.", useInternet = true, onProgress = null }) {
   const config = requireEngine();
   const a = String(documentA || "").trim();
   const b = String(documentB || "").trim();
@@ -658,6 +748,11 @@ export async function compareDocuments({ documentA, documentB, focus = "Compare 
     0.2
   );
 }
+
+export function createDocument(options) { return runCancellableOperation(() => createDocumentInternal(options)); }
+export function editDocument(options) { return runCancellableOperation(() => editDocumentInternal(options)); }
+export function analyzeDocument(options) { return runCancellableOperation(() => analyzeDocumentInternal(options)); }
+export function compareDocuments(options) { return runCancellableOperation(() => compareDocumentsInternal(options)); }
 
 function buildTask() {
   const mode = $("localAiMode").value;
@@ -785,9 +880,10 @@ function downloadOutput() {
 }
 
 async function unloadSelectedModel() {
-  if (loading || generating) return;
+  if (loading || generating || activeOperation) return;
   await releaseEngine();
   setProgress(0, "Model unloaded from RAM. Cached model files remain in browser storage.");
+  syncKillButton();
   $("localAiUnload").disabled = true;
   $("localAiRun").disabled = true;
   showMessage("Model unloaded from memory. Its cached files can be reused in this browser.");
@@ -808,12 +904,14 @@ async function initialiseLocalAI() {
   });
   $("localAiLoad").addEventListener("click", loadSelectedModel);
   $("localAiUnload").addEventListener("click", unloadSelectedModel);
+  $("localAiKill").addEventListener("click", killAI);
   $("localAiRun").addEventListener("click", runLocalTask);
   $("localAiUse").addEventListener("click", useOutputInEditor);
   $("localAiSave").addEventListener("click", saveOutputToLibrary);
   $("localAiDownload").addEventListener("click", downloadOutput);
   $("localAiTierDescription").textContent = MODEL_TIERS[$("localAiTier").value].description + " GPU-memory estimate, not total phone RAM.";
   setProgress(0, "Checking persistent model storage…");
+  syncKillButton();
   await requestPersistentStorage();
   await refreshCacheStatus($("localAiTier").value);
   inspectDevice();
@@ -823,6 +921,7 @@ window.K2XLocalAI = Object.freeze({
   tiers: MODEL_TIERS,
   load: loadSelectedModel,
   unload: unloadSelectedModel,
+  kill: killAI,
   isReady,
   createDocument,
   editDocument,
