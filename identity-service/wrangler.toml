@@ -4,7 +4,7 @@ compatibility_date = "2026-12-07"
 workers_dev = true
 
 [vars]
-APP_ORIGINS = "https://k2-x.onrender.com,https://page-craft-pro.onrender.com,http://localhost:3000,http://127.0.0.1:3000"
+APP_ORIGINS = "https://k2-x.onrender.com,https://docu-blend-studio.onrender.com,http://localhost:3000,http://127.0.0.1:3000"
 
 [[d1_databases]]
 binding = "DB"
