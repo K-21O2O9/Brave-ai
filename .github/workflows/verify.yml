@@ -15,6 +15,12 @@ jobs:
       - run: npm install
       - name: Syntax check src/server.js
         run: node --check src/server.js
+      - name: Syntax check shared account client
+        run: node --check public/account-client.js
+      - name: Set up Deno for Supabase Edge Functions
+        uses: denoland/setup-deno@v2
+      - name: Check Supabase Edge Functions
+        run: deno check supabase/functions/studio-admin/index.ts supabase/functions/studio-expire-files/index.ts
       - name: Syntax check src/db.js
         run: node --check src/db.js
       - name: Syntax check src/retrieval.js
