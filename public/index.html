@@ -46,65 +46,72 @@
         <div class="local-ai-header">
           <div class="section-title">
             <span class="section-icon">✦</span>
-            <div><h3 id="localAiHeading">K2-X Local AI</h3><p class="muted small">Run document AI on this device with WebGPU. No AI API key required.</p></div>
+            <div><h3 id="localAiHeading">AI engine</h3></div>
           </div>
-          <span class="local-ai-badge" id="localAiBadge">Local AI · not loaded</span>
+          <span class="local-ai-badge" id="localAiBadge">Choose a connection</span>
         </div>
         <div class="local-ai-controls">
-          <label class="local-ai-tier-label">AI engine
+          <label class="connection-select-label">Connection
+            <select id="aiConnection">
+              <option value="local">This device · WebLLM</option>
+              <option value="cloudflare">Cloudflare · GLM-4.7-Flash</option>
+            </select>
+          </label>
+          <label class="local-ai-tier-label local-model-only">Local model
             <select id="localAiTier">
-              <option value="lite">Lite · SmolLM2 360M · ~580 MB GPU memory</option>
-              <option value="standard">Standard · SmolLM2 1.7B · ~1.77 GB GPU memory</option>
-              <option value="pro">Pro · Llama 3.1 8B · ~5.0 GB GPU memory</option>
+              <option value="lite">Lite · SmolLM2 360M · 580 MB</option>
+              <option value="standard">Standard · SmolLM2 1.7B · 1.77 GB</option>
+              <option value="pro">Pro · Llama 3.1 8B · 5 GB</option>
             </select>
           </label>
           <div class="local-ai-buttons">
-            <button class="primary" id="localAiLoad" type="button">Download &amp; activate</button>
-            <button class="secondary" id="localAiUnload" type="button" disabled>Unload</button>
-            <button class="danger" id="localAiKill" type="button" disabled title="Stop all AI work and deactivate the local model">Kill AI</button>
+            <button class="primary local-model-only" id="localAiLoad" type="button">Download &amp; activate</button>
+            <button class="secondary local-model-only" id="localAiUnload" type="button" disabled>Unload</button>
+            <button class="danger" id="localAiKill" type="button" disabled title="Stop the current AI operation and deactivate the local model">Kill AI</button>
           </div>
         </div>
-        <p class="muted tiny" id="localAiTierDescription"></p>
-        <p class="muted tiny" id="localAiStorageStatus">Checking persistent browser storage…</p>
-        <p class="muted tiny" id="localAiCacheStatus">Checking whether this model is already cached…</p>
-        <label class="check local-ai-research-toggle"><input id="localAiUseInternet" type="checkbox" checked /> Use relevant online research for document tasks</label>
+        <p class="muted tiny" id="localAiTierDescription" hidden></p>
+        <p class="muted tiny" id="localAiStorageStatus" hidden>Checking browser storage…</p>
+        <p class="muted tiny" id="localAiCacheStatus" hidden>Checking model cache…</p>
+        <label class="check local-ai-research-toggle"><input id="localAiUseInternet" type="checkbox" checked /> Use online research</label>
         <div class="local-ai-progress-head">
-          <span id="localAiProgressLabel">Waiting for model activation</span>
+          <span id="localAiProgressLabel">Checking AI engine</span>
           <strong id="localAiProgressPercent">0%</strong>
         </div>
-        <progress id="localAiProgress" class="local-ai-progress" max="100" value="0" aria-label="Model download and initialization progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></progress>
-        <p class="muted tiny local-ai-progress-help">The percentage is reported by WebLLM while it downloads or loads model files and prepares the GPU. If this model is already cached, loading may finish quickly.</p>
-        <p class="muted small local-ai-status" id="localAiStatus" aria-live="polite">Checking this browser for WebGPU…</p>
-        <div class="local-ai-task">
-          <div class="local-ai-task-grid">
-            <label>Task
-              <select id="localAiMode">
-                <option value="create">Create a document</option>
-                <option value="analyze">Analyze current document</option>
-                <option value="edit">Edit current document</option>
-                <option value="compare">Compare two documents</option>
-                <option value="ask">Ask about current document</option>
-              </select>
+        <progress id="localAiProgress" class="local-ai-progress" max="100" value="0" aria-label="AI model download and initialization progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></progress>
+        <p class="muted local-ai-status" id="localAiStatus" aria-live="polite">Checking this browser…</p>
+        <details class="advanced local-ai-advanced">
+          <summary>Quick AI tools</summary>
+          <div class="local-ai-task">
+            <div class="local-ai-task-grid">
+              <label>Task
+                <select id="localAiMode">
+                  <option value="create">Create a document</option>
+                  <option value="analyze">Analyze current document</option>
+                  <option value="edit">Edit current document</option>
+                  <option value="compare">Compare two documents</option>
+                  <option value="ask">Ask about current document</option>
+                </select>
+              </label>
+              <label>Instruction
+                <textarea id="localAiPrompt" rows="2" placeholder="What should K2-X do?"></textarea>
+              </label>
+            </div>
+            <label>Second document / reference text
+              <textarea id="localAiReference" rows="3" placeholder="Paste the second document or reference text…"></textarea>
             </label>
-            <label>Instruction
-              <textarea id="localAiPrompt" rows="2" placeholder="Describe what K2-X should create, analyse, compare or change…"></textarea>
-            </label>
+            <button class="primary" id="localAiRun" type="button" disabled>Run selected AI</button>
           </div>
-          <label>Second document / reference text <span class="optional">Optional · required for comparison</span>
-            <textarea id="localAiReference" rows="3" placeholder="Paste a second document or supporting text here…"></textarea>
-          </label>
-          <button class="primary" id="localAiRun" type="button" disabled>Run local AI</button>
-        </div>
-        <div class="local-ai-result" id="localAiResult" hidden>
-          <div class="row between"><strong>K2-X result</strong><span class="muted tiny" id="localAiOutputStatus" aria-live="polite"></span></div>
-          <textarea id="localAiOutput" rows="10" spellcheck="true" placeholder="The completed document or analysis will appear here…"></textarea>
-          <div class="local-ai-buttons result-buttons">
-            <button class="secondary" id="localAiUse" type="button" disabled>Use in editor</button>
-            <button class="secondary" id="localAiDownload" type="button">Download .md</button>
-            <button class="primary" id="localAiSave" type="button" disabled>Save to library</button>
+          <div class="local-ai-result" id="localAiResult" hidden>
+            <div class="row between"><strong>K2-X result</strong><span class="muted" id="localAiOutputStatus" aria-live="polite"></span></div>
+            <textarea id="localAiOutput" rows="10" spellcheck="true" placeholder="The result will appear here…"></textarea>
+            <div class="local-ai-buttons result-buttons">
+              <button class="secondary" id="localAiUse" type="button" disabled>Use in editor</button>
+              <button class="secondary" id="localAiDownload" type="button">Download .md</button>
+              <button class="primary" id="localAiSave" type="button" disabled>Save to library</button>
+            </div>
           </div>
-          <p class="muted tiny">When a local model is active, generation runs on this device. Otherwise K2-X uses a configured server provider. Saving to the library uploads the document text to your K2-X server.</p>
-        </div>
+        </details>
       </section>
 
       <div class="workspace-grid">
