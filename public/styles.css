@@ -969,3 +969,18 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .local-ai-progress::-webkit-progress-value{background:linear-gradient(90deg,#A30F2D,#FF3158);border-radius:999px;transition:width .2s ease}
 .local-ai-progress::-moz-progress-bar{background:linear-gradient(90deg,#A30F2D,#FF3158);border-radius:999px}
 .local-ai-progress-help{margin:.25rem 0 .5rem;line-height:1.45}
+
+.local-ai-progress.is-indeterminate::-webkit-progress-bar{
+  background:linear-gradient(90deg,#281018 0%,#3b1421 35%,#A30F2D 50%,#3b1421 65%,#281018 100%);
+  background-size:220% 100%;
+  animation:k2x-local-ai-download 1.35s linear infinite;
+}
+.local-ai-progress.is-indeterminate::-moz-progress-bar{
+  background:linear-gradient(90deg,#281018 0%,#A30F2D 50%,#281018 100%);
+  background-size:220% 100%;
+  animation:k2x-local-ai-download 1.35s linear infinite;
+}
+@keyframes k2x-local-ai-download{
+  from{background-position:100% 0}
+  to{background-position:-120% 0}
+}
