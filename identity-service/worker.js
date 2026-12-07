@@ -869,27 +869,8 @@ async function runCleanup(env) {
     }
   }
 
-  const warningDue = await env.DB.prepare(
-    "SELECT f.id,f.expires_at,u.email FROM storage_files f JOIN users u ON u.id=f.user_id " +
-    "WHERE f.status='active' AND f.warning_sent_at IS NULL AND f.expires_at>? AND f.expires_at<=? LIMIT 10"
-  ).bind(started, started + 86400).all();
-  if (env.EMAIL && env.MAIL_FROM) {
-    for (const file of warningDue.results || []) {
-      try {
-        await sendEmail(
-          env,
-          file.email,
-          "A file in your K210209♤ Studios storage expires soon",
-          "A stored file expires within 24 hours. Download it from your account panel before it is removed.",
-          "<p>A stored file in your shared K210209♤ Studios storage expires within 24 hours.</p><p>Open your account panel in Docu Blend Studio or K2-X to download it before it is removed.</p>"
-        );
-        await env.DB.prepare("UPDATE storage_files SET warning_sent_at=? WHERE id=? AND warning_sent_at IS NULL")
-          .bind(nowSeconds(), file.id).run();
-      } catch {
-        // Leave warning_sent_at null so a later scheduled run can retry.
-      }
-    }
-  }
+  // Email delivery is intentionally disabled in this release; expiry is shown in the account panel.
+  const warningDue = { results: [] };
 
   const finished = nowSeconds();
   await env.DB.batch([
