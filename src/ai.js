@@ -118,7 +118,9 @@ export async function generateWithAI({
 
   const strictProject = /\b(my|our)\s+(repo|repository|project|code|website|app)|\b(in|inside)\s+(K2-X|Docu-Blend|Bloodbound|TITAN)|\b(this|the)\s+(repository|codebase|code|project)\b/i.test(question);
   const compactHistory = String(history || '').slice(-2200);
-  const compactQuestion = String(question || '').slice(0, 18000);
+  // Document operations can contain two source documents. Keep a larger but
+  // still bounded input budget for the dedicated document engine.
+  const compactQuestion = String(question || '').slice(0, mode === 'custom' ? 50000 : 18000);
   const compactContext = [];
   let contextBudget = 6200;
   for (const item of (Array.isArray(context) ? context : []).slice(0, 4)) {
