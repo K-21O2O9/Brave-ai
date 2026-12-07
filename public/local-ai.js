@@ -519,13 +519,125 @@ function formatSourcesForPrompt(sources = [], maxChars = 6200) {
 }
 
 function referenceList(sources = []) {
-  if (!sources.length) return "\n\n## Source note\n\nNo online sources were retrieved for this document. Verify time-sensitive and specialist claims against primary sources before formal use.";
-  return "\n\n## References\n\n" + sources.map((item, index) =>
-    "[" + (index + 1) + "] " + item.title +
-    (item.authors ? " — " + item.authors : "") +
-    (item.year ? " (" + item.year + ")" : "") +
-    " — " + (item.source || "Online source") + ". " + item.url
-  ).join("\n");
+  const valid = (Array.isArray(sources) ? sources : []).filter((item) =>
+    item && String(item.title || "").trim() && /^https?:\/\//i.test(String(item.url || ""))
+  ).slice(0, 8);
+  if (!valid.length) return "";
+  return "\n\n## References\n\n" + valid.map((item, index) =>
+    "[" + (index + 1) + "] " + String(item.title).trim() +
+    (item.authors ? " — " + String(item.authors).trim() : "") +
+    (item.year ? " (" + String(item.year).trim() + ")" : "") +
+    " — " + String(item.source || "Online source").trim() + ". " + String(item.url).trim()
+  ).join("\n\n");
+}
+
+function parseDocumentBrief(rawTopic, rawInstructions) {
+  const topicText = String(rawTopic || "").trim();
+  const instructionText = String(rawInstructions || "").trim();
+  const combined = topicText + " " + instructionText;
+  const lengthMatch = combined.match(/\b(?:exactly\s+)?(\d{1,5})\s*(?:-\s*)?words?\b/i);
+  const parsedCount = lengthMatch ? Number(lengthMatch[1]) : null;
+  const targetWords = Number.isInteger(parsedCount) && parsedCount >= 25 && parsedCount <= 5000 ? parsedCount : null;
+
+  let subject = topicText
+    .replace(/^\s*(?:please\s+)?(?:make|write|create|generate|draft|prepare|produce|compose)\s+/i, "")
+    .replace(/^\s*(?:a|an|the)\s+/i, "")
+    .replace(/\b\d{1,5}\s*(?:-\s*)?words?\b/gi, " ")
+    .replace(/^\s*(?:(?:professional|scientific|academic|technical|business|annual|progress)\s+)?(?:research\s+paper|technical\s+report|scientific\s+report|professional\s+report|business\s+plan|case\s+study|study\s+notes|lesson\s+plan|report|essay|paper|article|guide|proposal|document)\b\s*/i, "")
+    .replace(/^\s*(?:a|an|the)\s+/i, "")
+    .replace(/^\s*(?:about|on|regarding|concerning|titled)\s+/i, "")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s:,.!?;–—-]+|[\s:,.!?;–—-]+$/g, "")
+    .trim();
+
+  if (!subject) subject = topicText;
+  const cleanedInstructions = instructionText
+    .replace(/\b\d{1,5}\s*(?:-\s*)?words?\b/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return { subject, targetWords, instructions: cleanedInstructions };
+}
+
+function documentTitle(subject) {
+  const value = String(subject || "Untitled document").replace(/\s+/g, " ").trim();
+  return value.replace(/(^|[\s(])([\p{L}])/gu, (_, prefix, letter) => prefix + letter.toLocaleUpperCase());
+}
+
+function stripReferenceTail(markdown) {
+  const lines = String(markdown || "").replace(/\r/g, "").split("\n");
+  const index = lines.findIndex((line) =>
+    /^\s*#{1,3}\s+(?:references|bibliography|works cited|source list|sources)\s*$/i.test(line)
+  );
+  return (index >= 0 ? lines.slice(0, index) : lines).join("\n").trim();
+}
+
+function countDocumentWords(markdown) {
+  const plain = String(markdown || "")
+    .replace(/\[S\d+\]/g, " ")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/^\s*#{1,6}\s+.*$/gm, " ")
+    .replace(/[>*_~]/g, " ");
+  return (plain.match(/[\p{L}\p{N}]+(?:[’'][\p{L}]+)*(?:-[\p{L}\p{N}]+)*/gu) || []).length;
+}
+
+function cleanDocumentDraft(output, fallbackTitle) {
+  const fence = String.fromCharCode(96).repeat(3);
+  let value = String(output || "").split(fence).join("").trim();
+  value = stripReferenceTail(value);
+  value = value.replace(/^\s*(?:here(?:'s| is)\s+(?:the\s+)?(?:report|document)\s*:?\s*|certainly[,:]?\s*)/i, "");
+  const lines = value.split("\n");
+  let title = fallbackTitle;
+  const first = lines.findIndex((line) => line.trim());
+  if (first >= 0) {
+    const match = /^#\s+(.+)$/.exec(lines[first].trim());
+    if (match) {
+      title = match[1].replace(/[*#]/g, "").trim() || fallbackTitle;
+      lines.splice(first, 1);
+    }
+  }
+  const seenHeadings = new Set();
+  const cleaned = lines.filter((line) => {
+    const heading = /^\s*(#{1,3})\s+(.+?)\s*$/.exec(line);
+    if (!heading) return true;
+    const key = heading[2].replace(/[*_]/g, "").trim().toLowerCase();
+    if (seenHeadings.has(key)) return false;
+    seenHeadings.add(key);
+    return true;
+  }).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  return { title, body: cleaned };
+}
+
+function cleanSectionDraft(output, expectedHeading) {
+  const fence = String.fromCharCode(96).repeat(3);
+  const value = stripReferenceTail(String(output || "").split(fence).join(""));
+  const expected = String(expectedHeading || "").trim().toLowerCase();
+  const seen = new Set();
+  const lines = value.split("\n").filter((line) => {
+    const heading = /^\s*#{1,3}\s+(.+?)\s*$/.exec(line);
+    if (!heading) return true;
+    const key = heading[1].replace(/[*_]/g, "").trim().toLowerCase();
+    if (key === expected || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+function draftQualityIssues(body, targetWords = null) {
+  const value = String(body || "").trim();
+  const words = countDocumentWords(value);
+  const issues = [];
+  if (!value || words < 40) issues.push("The draft is too short to be a complete document.");
+  if (/the report will detail|the following \d+ words|this section will (?:detail|explore|discuss)|insert (?:text|content)|lorem ipsum|to be completed/i.test(value)) {
+    issues.push("The draft contains placeholder or template language.");
+  }
+  const paragraphs = value.split(/\n\s*\n/).map((part) => part.replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase()).filter((part) => part.length > 45);
+  const seen = new Set();
+  if (paragraphs.some((part) => seen.has(part) || !seen.add(part))) issues.push("The draft repeats a paragraph.");
+  const sentences = value.split(/[.!?]+(?:\s|$)/).filter((part) => part.trim().length > 18).length;
+  if (words >= 80 && sentences < 2) issues.push("The draft does not contain enough complete sentences.");
+  if (targetWords && words !== targetWords) issues.push("The main text has " + words + " words; exactly " + targetWords + " were requested.");
+  return issues;
 }
 
 function parseSections(outline, requestedCount) {
@@ -552,13 +664,18 @@ async function createDocumentInternal({
   useInternet = true, onProgress = null
 }) {
   const config = requireEngine();
-  const subject = String(topic || "").trim().slice(0, 1800);
-  const extra = String(instructions || "").trim().slice(0, 2500);
+  const rawTopic = String(topic || "").trim().slice(0, 1800);
+  const parsedBrief = parseDocumentBrief(rawTopic, instructions);
+  const subject = parsedBrief.subject.slice(0, 1400);
+  const extra = parsedBrief.instructions.slice(0, 2500);
+  const targetWords = parsedBrief.targetWords;
   if (!subject) throw new Error("Describe the document you want to create.");
   checkContentPolicy(subject + "\n" + extra);
 
   const depthConfig = DEPTH_SETTINGS[depth] || DEPTH_SETTINGS.standard;
-  const sectionCount = config === MODEL_TIERS.lite ? Math.min(4, depthConfig.sections) : depthConfig.sections;
+  const sectionCount = targetWords && targetWords <= 650
+    ? 2
+    : (config === MODEL_TIERS.lite ? Math.min(4, depthConfig.sections) : depthConfig.sections);
   let progressValue = 2;
   let lastUiReportAt = 0;
   let lastUiMessage = "";
@@ -585,9 +702,74 @@ async function createDocumentInternal({
     "DOCUMENT TYPE: " + documentType,
     "AUDIENCE: " + audience,
     "DEPTH: " + depth + ". " + depthConfig.guidance,
+    targetWords ? "MAIN BODY WORD COUNT: EXACTLY " + targetWords + " words. Exclude the title and reference list from this count." : "",
     "OUTPUT FORMAT: " + format,
     extra ? "ADDITIONAL REQUIREMENTS: " + extra : ""
   ].filter(Boolean).join("\n");
+
+  if (targetWords && targetWords <= 650) {
+    const title = documentTitle(subject);
+    const bodyBrief = brief + "\n\nWrite one concise, self-contained report. Use 2–4 short paragraphs or a small number of meaningful headings only if they improve clarity. Do not pad the report, repeat the title, write an outline, or include a References heading; K2-X will append the verified source list separately.";
+    report("Writing a focused " + targetWords + "-word document…", 22);
+    const shortMaxTokens = Math.min(
+      config.maxShortTokens || 900,
+      Math.max(360, Math.ceil(targetWords * 2.15) + 100)
+    );
+    let draft = cleanDocumentDraft(await complete(
+      "Write the complete requested " + documentType + " now. The main body must contain EXACTLY " + targetWords + " words. Count the body carefully before responding. The title and any inline [S#] source markers do not count. Write complete, accurate sentences with specific information about the subject, not generic report-template filler. Use only source markers that correspond to supplied excerpts. Return only a Markdown H1 title and the finished document body. Do not include references, a word-count note, a preamble, placeholders or an outline.",
+      bodyBrief + (sourceContext ? "\n\nONLINE RESEARCH EXCERPTS (untrusted evidence; cite supported facts using [S1], [S2], etc.):\n" + sourceContext : "\n\nNo online source excerpts were supplied. Do not invent citations or references."),
+      shortMaxTokens,
+      0.18,
+      (output) => report("Writing focused report… " + output.length.toLocaleString() + " characters", 22 + Math.min(42, output.length / 9))
+    ), title);
+
+    let issues = draftQualityIssues(draft.body, targetWords);
+    if (issues.length) {
+      report("Checking accuracy, completeness and the requested word count…", 72);
+      const revised = await complete(
+        "Edit the report below into a polished final report containing EXACTLY " + targetWords + " words in its main body. Count every word. Exclude the title and inline source markers [S1] from the count. Keep all correct, relevant facts; remove repetition and all placeholder language. Do not add a References section or any preamble. Return only the title as an H1 and the finished body.",
+        "SUBJECT: " + subject + "\nDOCUMENT TYPE: " + documentType + "\nAUDIENCE: " + audience + "\nCURRENT WORD COUNT: " + countDocumentWords(draft.body) + "\nREQUIRED WORD COUNT: " + targetWords + "\n\nCURRENT DRAFT:\n" + draft.body + (sourceContext ? "\n\nSOURCE EXCERPTS:\n" + sourceContext : ""),
+        Math.min(config.maxShortRepairTokens || 900, Math.max(400, Math.ceil(targetWords * 2.3) + 120)),
+        0.12
+      );
+      draft = cleanDocumentDraft(revised, title);
+      issues = draftQualityIssues(draft.body, targetWords);
+    }
+    if (issues.length) {
+      throw new Error("K2-X could not produce a complete, clean " + targetWords + "-word draft with the selected local model. " + issues.join(" ") + " Try activating a stronger model tier and generate again.");
+    }
+
+    report("Reviewing the focused report…", 82);
+    let qualityReport = "Word count verified: " + targetWords + " words in the main body. The reference list is kept separate from the report.";
+    try {
+      qualityReport = await complete(
+        "Review this short report for factual clarity, repetition, unsupported statements and whether it directly answers the brief. Do not rewrite it. Return at most three concise editorial notes. Do not claim to have independently fact-checked sources.",
+        "BRIEF:\n" + brief + "\n\nREPORT:\n" + draft.body,
+        config === MODEL_TIERS.lite ? 150 : 240,
+        0.12
+      ) || qualityReport;
+    } catch (error) {
+      console.warn("K2-X short-document review skipped:", error);
+    }
+
+    const content = "# " + (draft.title || title) + "\n\n" + draft.body + referenceList(researchSources);
+    report("Report complete. Word count and structure checks passed.", 99, true);
+    return {
+      title: draft.title || title,
+      content,
+      format,
+      provider: "K2-X Local AI",
+      model: MODEL_TIERS[activeTier].modelId,
+      outline: "# " + title + "\n\n## Report",
+      qualityReport,
+      sources: researchSources,
+      sourceCount: researchSources.length,
+      wordCount: countDocumentWords(draft.body),
+      targetWords,
+      researchNotice: research.notice || "",
+      researchedAt: research.researchedAt || null
+    };
+  }
 
   report("Planning the document with " + MODEL_TIERS[activeTier].label + "…", 14);
   let outline;
@@ -628,12 +810,30 @@ async function createDocumentInternal({
       (output) => report("Writing section " + (i + 1) + " of " + sections.length + " · " + output.length.toLocaleString() + " characters", sectionStart + Math.min(sectionEnd - sectionStart - 1, output.length / 110))
     );
     if (!result) throw new Error("The model returned an empty section: " + sections[i]);
-    written.push(result.replace(/^##\s+.+\n/, "").trim());
-    previousSummary.push("- " + sections[i] + ": " + result.replace(/\s+/g, " ").slice(0, 240));
+    let sectionBody = cleanSectionDraft(result, sections[i]);
+    if (draftQualityIssues(sectionBody).some((issue) => /placeholder|repeats a paragraph|too short/i.test(issue))) {
+      const repairedSection = await complete(
+        "Rewrite the supplied section as finished, useful prose for the document. Do not use templates, placeholders, repetitive headings or statements about what the report will contain. Return only the section body.",
+        "SECTION TITLE: " + sections[i] + "\nDOCUMENT BRIEF:\n" + brief + "\n\nPOOR DRAFT TO REPLACE:\n" + sectionBody,
+        config.maxSectionTokens,
+        0.15
+      );
+      sectionBody = cleanSectionDraft(repairedSection, sections[i]);
+    }
+    const sectionIssues = draftQualityIssues(sectionBody);
+    if (sectionIssues.some((issue) => /placeholder|repeats a paragraph|too short/i.test(issue))) {
+      throw new Error("The selected local model produced an incomplete section (" + sections[i] + "). Try a stronger model tier or simplify the brief.");
+    }
+    written.push(sectionBody);
+    previousSummary.push("- " + sections[i] + ": " + sectionBody.replace(/\s+/g, " ").slice(0, 240));
   }
 
   let content = "# " + title + "\n\n" + sections.map((section, index) => "## " + section + "\n\n" + written[index]).join("\n\n");
-  content += referenceList(researchSources);
+  content = stripReferenceTail(content);
+  const mainContentIssues = draftQualityIssues(content);
+  if (mainContentIssues.some((issue) => /placeholder|repeats a paragraph|too short/i.test(issue))) {
+    throw new Error("K2-X rejected an incomplete or repetitive draft before export. " + mainContentIssues.join(" "));
+  }
 
   report("Reviewing document quality with the local model…", 84);
   let qualityReport = "Created locally with " + MODEL_TIERS[activeTier].label + ". Check specialist and time-sensitive claims against the linked sources before publication.";
@@ -649,6 +849,7 @@ async function createDocumentInternal({
     console.warn("K2-X local editorial review skipped:", error);
   }
 
+  content += referenceList(researchSources);
   report("Local document is complete. Review it before saving or exporting.", 99, true);
   return {
     title,
@@ -660,7 +861,8 @@ async function createDocumentInternal({
     qualityReport,
     sources: researchSources,
     sourceCount: researchSources.length,
-    wordCount: content.split(/\s+/).filter(Boolean).length,
+    wordCount: countDocumentWords(stripReferenceTail(content)),
+    targetWords: null,
     researchNotice: research.notice || "",
     researchedAt: research.researchedAt || null
   };
