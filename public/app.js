@@ -1,5 +1,9 @@
 /* K2-X v3 · Document Intelligence Workspace */
 const state = { accessKey: localStorage.getItem('k2-x.key') || '', busy: false, currentDocument: null, pendingChanges: [], lastAnswer: null };
+let activePdfExportController = null;
+window.addEventListener('k2x:kill', () => {
+  try { activePdfExportController?.abort(); } catch (_) {}
+});
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 
@@ -144,6 +148,7 @@ async function generateFromBrief(event) {
   if (!topic) return toast('Describe the document you need.', true);
   if (!window.K2XLocalAI?.isReady?.()) return toast('Activate a Lite, Standard or Pro local model before creating documents.', true);
 
+  activePdfExportController = new AbortController();
   const button = $('#createBtn');
   button.disabled = true;
   button.textContent = 'Creating with local AI…';
@@ -196,6 +201,7 @@ async function generateFromBrief(event) {
         const response = await fetch('/api/document/export/pdf', {
           method: 'POST',
           headers,
+          signal: activePdfExportController?.signal,
           body: JSON.stringify({ title: result.title, content: result.content })
         });
         if (!response.ok) {
@@ -216,6 +222,7 @@ async function generateFromBrief(event) {
         $('#docStatus').textContent = 'PDF created successfully · ' + blob.size.toLocaleString() + ' bytes. Your editable draft is also open below.';
         toast('Your professional PDF has been generated.');
       } catch (pdfError) {
+        if (pdfError?.name === 'AbortError') throw pdfError;
         $('#docStatus').textContent = 'Document text was generated and is open in the editor, but PDF export failed: ' + pdfError.message;
         toast('Document created, but PDF export failed: ' + pdfError.message, true);
       }
@@ -229,6 +236,7 @@ async function generateFromBrief(event) {
     if (progressLabel) progressLabel.textContent = stopped ? 'Stopped · model deactivated' : 'Generation stopped: ' + message;
     toast(message, !stopped);
   } finally {
+    activePdfExportController = null;
     button.disabled = false;
     button.innerHTML = 'Create with local AI <span aria-hidden="true">→</span>';
   }
