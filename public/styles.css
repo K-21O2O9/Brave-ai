@@ -1111,3 +1111,6 @@ button,select,input,textarea{font-size:inherit}
   .local-ai-buttons{grid-column:auto;display:grid;grid-template-columns:1fr 1fr}
   .local-ai-card #localAiKill{margin-left:0;grid-column:1/-1}
 }
+
+/* Remove secondary helper labels from the compact interface. */
+.optional{display:none!important}
