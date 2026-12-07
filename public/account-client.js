@@ -124,10 +124,41 @@
   async function upload(file){
     if(!file||busy)return;
     if(file.size>52428800){say("This file exceeds the 50 MiB account allowance.","error");return;}
-    busySet(true);say("Uploading "+file.name+"…");
-    try{await api("/api/storage/upload",{method:"POST",headers:{"X-File-Name":encodeURIComponent(file.name),"Content-Type":file.type||"application/octet-stream"},body:file});say("Upload complete. The file is shared by both apps and expires in seven days.","success");await refresh();}
-    catch(e){say(e.message,"error");}
-    finally{busySet(false);overlay.querySelector("[data-upload]").value="";}
+    busySet(true);
+    say("Preparing "+file.name+"…");
+    let uploadId="";
+    try{
+      const begun=(await api("/api/storage/upload/begin",{method:"POST",json:{fileName:file.name,sizeBytes:file.size}})).data.upload;
+      uploadId=begun.id;
+      const chunkSize=Number(begun.chunkSizeBytes),chunkCount=Number(begun.chunkCount);
+      if(!uploadId||!Number.isSafeInteger(chunkSize)||chunkSize<1||!Number.isSafeInteger(chunkCount)||chunkCount<1)throw new Error("The storage service returned an invalid upload plan.");
+      for(let index=0;index<chunkCount;index++){
+        const chunk=file.slice(index*chunkSize,Math.min(file.size,(index+1)*chunkSize));
+        await api("/api/storage/upload/"+encodeURIComponent(uploadId)+"/chunks/"+index,{method:"PUT",headers:{"Content-Type":"application/octet-stream"},body:chunk});
+        const progress=Math.round(((index+1)/chunkCount)*100);
+        say("Uploading "+file.name+" · "+progress+"% ("+(index+1)+"/"+chunkCount+")");
+      }
+      await api("/api/storage/upload/"+encodeURIComponent(uploadId)+"/complete",{method:"POST",json:{}});
+      uploadId="";
+      say("Upload complete. The file is shared by both apps and expires in seven days.","success");
+      await refresh();
+    }catch(e){
+      if(uploadId){
+        const listed=await api("/api/storage/files").catch(()=>null);
+        const saved=listed?.data?.files?.some(item=>item.id===uploadId);
+        if(saved){
+          uploadId="";
+          say("The file was saved successfully. Your file list has been refreshed.","success");
+          await refresh();
+          return;
+        }
+        await api("/api/storage/upload/"+encodeURIComponent(uploadId),{method:"DELETE"}).catch(()=>{});
+      }
+      say(e.message,"error");
+    }finally{
+      busySet(false);
+      overlay.querySelector("[data-upload]").value="";
+    }
   }
   function open(){
     overlay.hidden=false;document.body.classList.add("k2id-lock-scroll");launcher.setAttribute("aria-expanded","true");
