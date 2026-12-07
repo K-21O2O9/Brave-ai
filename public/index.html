@@ -96,14 +96,14 @@
           <button class="primary" id="localAiRun" type="button" disabled>Run local AI</button>
         </div>
         <div class="local-ai-result" id="localAiResult" hidden>
-          <div class="row between"><strong>Local AI result</strong><span class="muted tiny" id="localAiOutputStatus" aria-live="polite"></span></div>
-          <textarea id="localAiOutput" rows="10" spellcheck="true" placeholder="The local model's response will appear here…"></textarea>
+          <div class="row between"><strong>K2-X result</strong><span class="muted tiny" id="localAiOutputStatus" aria-live="polite"></span></div>
+          <textarea id="localAiOutput" rows="10" spellcheck="true" placeholder="The completed document or analysis will appear here…"></textarea>
           <div class="local-ai-buttons result-buttons">
             <button class="secondary" id="localAiUse" type="button" disabled>Use in editor</button>
             <button class="secondary" id="localAiDownload" type="button">Download .md</button>
             <button class="primary" id="localAiSave" type="button" disabled>Save to library</button>
           </div>
-          <p class="muted tiny">Generation stays on this device. Saving to the K2-X library uploads the document text to your K2-X server.</p>
+          <p class="muted tiny">When a local model is active, generation runs on this device. Otherwise K2-X uses a configured server provider. Saving to the library uploads the document text to your K2-X server.</p>
         </div>
       </section>
 
