@@ -380,7 +380,7 @@ async function fetchResearch(query, enabled = true, onProgress = null) {
   try {
     const result = await window.K2XApp.api("/api/research", {
       method: "POST",
-      body: JSON.stringify({ query, limit: 8 })
+      body: JSON.stringify({ query: String(query || "").replace(/\s+/g, " ").trim().slice(0, 400), limit: 8 })
     });
     if (typeof onProgress === "function") {
       onProgress(result.sourceCount
