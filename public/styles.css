@@ -984,3 +984,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   from{background-position:100% 0}
   to{background-position:-120% 0}
 }
+
+.local-ai-research-toggle{margin:.8rem 0;color:#e8d9df;display:flex;align-items:center;gap:.5rem}
+.local-ai-research-toggle input{width:18px;height:18px;margin:0;accent-color:#DC143C}
