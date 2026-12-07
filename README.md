@@ -51,6 +51,23 @@ npm start
 
 Set `DATABASE_URL` to your **pooled Neon PostgreSQL connection string**. K2-X creates its tables on startup. The database uses existing knowledge tables and adds `k2_documents`, `k2_document_revisions` and `k2_document_jobs` for document storage, history and persistent operation progress.
 
+## Optional server-side Cloudflare Workers AI provider
+
+K2-X can use Cloudflare Workers AI through its OpenAI-compatible Chat Completions REST endpoint. This provider is used by the server-side AI/document engine (src/ai.js and src/document-engine.js); the browser Workspace's WebLLM path remains unchanged. Cloudflare credentials stay on the Render server and are never sent to the browser.
+
+Configure these private Render environment variables:
+
+| Variable | Purpose |
+|---|---|
+| CLOUDFLARE_ACCOUNT_ID | Cloudflare account ID |
+| CLOUDFLARE_API_TOKEN | API token with Workers AI Read and Edit permissions |
+| CLOUDFLARE_AI_MODEL | Optional model ID; default @cf/zai-org/glm-4.7-flash |
+| AI_PROVIDER | cloudflare, gemini, groq, or auto; default auto tries Cloudflare first when configured |
+| AI_REQUEST_TIMEOUT_MS | Per-request timeout; default 90,000 ms |
+
+Cloudflare is attempted first in automatic mode when both Cloudflare credentials are present. If a request fails, the existing Gemini/Groq fallback providers are tried when configured. If Cloudflare is the only configured provider, its error is returned to the document job. Model availability and account quotas are controlled by Cloudflare; this integration does not guarantee 50 documents/day or a 5–20 minute completion time. Check current model availability and pricing before changing the model.
+
+The browser-local WebLLM model selection, worker, cache, Kill AI control, research flow and existing document validation/export pipeline are not replaced by this optional provider.
 ## Deploy on Render
 
 1. Connect this GitHub repository to a Render Web Service or use the included Blueprint.
