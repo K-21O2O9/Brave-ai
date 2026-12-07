@@ -1,12 +1,15 @@
 import clientBundle from "./client.bundle.js";
 import dashboardHtml from "./dashboard.bundle.js";
 import resetHtml from "./reset.bundle.js";
+import adminHtml from "./admin.bundle.js";
 
 const SESSION_TTL = 30 * 24 * 60 * 60;
 const VERIFY_TTL = 30 * 60;
 const RESET_TTL = 30 * 60;
 const FILE_TTL = 7 * 24 * 60 * 60;
 const USER_QUOTA = 50 * 1024 * 1024;
+const ADMIN_EMAIL = "k210209.studios@gmail.com";
+const DEFAULT_PLATFORM_CAPACITY = 400 * 1024 * 1024;
 // D1 limits each BLOB/row to 2,000,000 bytes. Keep each stored chunk safely below it.
 const D1_CHUNK_SIZE = 1_500_000;
 const MAX_UPLOAD = USER_QUOTA;
@@ -188,12 +191,11 @@ function html(content, status = 200) {
 function serviceState(env) {
   const database = Boolean(env.DB);
   const files = database;
-  const email = Boolean(env.EMAIL && env.MAIL_FROM);
   return {
     identity: database ? "operational" : "unavailable",
     fileStorage: files ? "operational" : "setup-required",
-    emailDelivery: email ? "operational" : "setup-required",
-    overall: database && files && email ? "operational" : "setup-required"
+    emailDelivery: "disabled",
+    overall: database && files ? "operational" : "setup-required"
   };
 }
 async function rateLimit(request, env, action, maximum, windowSeconds) {
@@ -218,11 +220,13 @@ async function getSession(request, env) {
   const now = nowSeconds();
   const row = await env.DB.prepare(
     "SELECT s.id AS session_id,s.user_id,s.expires_at,u.email,u.email_verified,u.status," +
-    "a.quota_bytes,a.used_bytes FROM user_sessions s " +
+    "a.quota_bytes,a.used_bytes,p.setting_value AS admin_user_id FROM user_sessions s " +
     "JOIN users u ON u.id=s.user_id LEFT JOIN storage_accounts a ON a.user_id=u.id " +
+    "LEFT JOIN platform_settings p ON p.setting_key='admin_user_id' " +
     "WHERE s.token_hash=? AND s.expires_at>? LIMIT 1"
   ).bind(tokenHash, now).first();
-  if (!row || row.status !== "active" || !row.email_verified) return null;
+  if (!row || row.status !== "active") return null;
+  row.is_admin = normalizeEmail(row.email) === ADMIN_EMAIL && row.admin_user_id === row.user_id;
   return row;
 }
 async function sendEmail(env, to, subject, textBody, htmlBody) {
@@ -242,7 +246,7 @@ function appId(request) {
 async function publicStats(env) {
   const [users, verified, fileStats, capacity, lastCleanup, cleanupStatus] = await Promise.all([
     env.DB.prepare("SELECT COUNT(*) AS count FROM users").first(),
-    env.DB.prepare("SELECT COUNT(*) AS count FROM users WHERE email_verified=1 AND status='active'").first(),
+    env.DB.prepare("SELECT COUNT(*) AS count FROM users WHERE status='active'").first(),
     env.DB.prepare(
       "SELECT COUNT(CASE WHEN status='active' THEN 1 END) AS count,COALESCE(SUM(size_bytes),0) AS bytes " +
       "FROM storage_files WHERE status IN ('active','uploading')"
@@ -255,7 +259,7 @@ async function publicStats(env) {
   const totalBytes = Number(fileStats?.bytes || 0);
   return {
     updatedAt: new Date().toISOString(),
-    users: { registered: Number(users?.count || 0), verified: Number(verified?.count || 0) },
+    users: { registered: Number(users?.count || 0), active: Number(verified?.count || 0), verified: Number(verified?.count || 0) },
     files: { active: Number(fileStats?.count || 0), storedBytes: totalBytes },
     pools: {
       perAccount: { quotaBytes: USER_QUOTA, label: "50 MiB shared across Docu Blend Studio and K2-X" },
@@ -266,7 +270,7 @@ async function publicStats(env) {
       }
     },
     storageProvider: env.DB ? "Cloudflare D1 chunked storage connected" : "Cloudflare D1 unavailable",
-    emailProvider: env.EMAIL && env.MAIL_FROM ? "Email delivery connected" : "Email sender setup required",
+    emailProvider: "Disabled — account access does not depend on email delivery",
     service: serviceState(env),
     cleanup: {
       lastRunAt: Number(lastCleanup?.setting_value || 0) || null,
@@ -303,28 +307,36 @@ async function issueEmailToken(env, user, purpose, baseUrl) {
 }
 async function handleAuth(path, request, env, url) {
   if (path === "/api/auth/register" && request.method === "POST") {
-    if (!env.EMAIL || !env.MAIL_FROM) return json(request, env, { error: "Email verification is not configured yet.", code: "EMAIL_NOT_CONFIGURED" }, 503);
     if (!(await rateLimit(request, env, "register", 5, 900))) return json(request, env, { error: "Too many registration attempts. Try again later." }, 429);
     const body = await request.json().catch(() => ({}));
     const email = normalizeEmail(body.email);
     const password = String(body.password || "");
     if (!validEmail(email)) return json(request, env, { error: "Enter a valid email address." }, 400);
     if (password.length < 12 || password.length > 128) return json(request, env, { error: "Use a password between 12 and 128 characters." }, 400);
+    const isAdminRegistration = email === ADMIN_EMAIL;
+    if (isAdminRegistration) {
+      if (!env.ADMIN_BOOTSTRAP_SECRET) return json(request, env, { error: "Administrator setup is not ready. Set the ADMIN_BOOTSTRAP_SECRET Worker secret first.", code: "ADMIN_SETUP_REQUIRED" }, 503);
+      const claimed = await env.DB.prepare("SELECT setting_value FROM platform_settings WHERE setting_key='admin_user_id'").first();
+      if (claimed?.setting_value) return json(request, env, { error: "The administrator account has already been claimed. Sign in to the existing administrator account.", code: "ADMIN_ALREADY_CLAIMED" }, 409);
+      if (!safeEqual(String(body.adminBootstrapKey || ""), env.ADMIN_BOOTSTRAP_SECRET)) return json(request, env, { error: "The administrator setup key is incorrect." }, 403);
+    }
     const exists = await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE LIMIT 1").bind(email).first();
-    if (exists) return json(request, env, { error: "An account with this email may already exist. Try signing in or requesting a new verification email." }, 409);
+    if (exists) return json(request, env, { error: "An account with this email already exists. Sign in instead." }, 409);
     const user = { id: crypto.randomUUID(), email };
     const now = nowSeconds();
     const passwordHash = await hashPassword(password);
-    try {
-      await env.DB.prepare("INSERT INTO users(id,email,password_hash,email_verified,status,created_at) VALUES(?,?,?,0,'active',?)")
-        .bind(user.id, user.email, passwordHash, now).run();
-      await env.DB.prepare("INSERT OR IGNORE INTO storage_accounts(user_id,quota_bytes,used_bytes,created_at,updated_at) VALUES(?,?,0,?,?)")
-        .bind(user.id, USER_QUOTA, now, now).run();
-      await issueEmailToken(env, user, "verify", url.origin);
-      return json(request, env, { ok: true, message: "Check your inbox for a verification link. It expires in 30 minutes." }, 201);
-    } catch (error) {
-      return json(request, env, { error: "Your account request was saved, but the verification email could not be sent. Please use Resend verification after email delivery is configured." }, 503);
-    }
+    const statements = [
+      env.DB.prepare("INSERT INTO users(id,email,password_hash,email_verified,status,created_at,verified_at) VALUES(?,?,?,1,'active',?,?)").bind(user.id, user.email, passwordHash, now, now),
+      env.DB.prepare("INSERT OR IGNORE INTO storage_accounts(user_id,quota_bytes,used_bytes,created_at,updated_at) VALUES(?,?,0,?,?)").bind(user.id, USER_QUOTA, now, now)
+    ];
+    if (isAdminRegistration) statements.push(env.DB.prepare("INSERT OR IGNORE INTO platform_settings(setting_key,setting_value,updated_at) VALUES('admin_user_id',?,?)").bind(user.id, now));
+    try { await env.DB.batch(statements); }
+    catch { return json(request, env, { error: "The account could not be created. Check the details and try again." }, 409); }
+    return json(request, env, {
+      ok: true,
+      isAdmin: isAdminRegistration,
+      message: isAdminRegistration ? "Administrator account created. Sign in to open the Admin Console." : "Account created. Sign in to access your shared storage."
+    }, 201);
   }
 
   if (path === "/api/auth/login" && request.method === "POST") {
@@ -336,7 +348,6 @@ async function handleAuth(path, request, env, url) {
     if (!user || user.status !== "active" || !(await verifyPassword(password, user.password_hash))) {
       return json(request, env, { error: "Email or password is incorrect." }, 401);
     }
-    if (!user.email_verified) return json(request, env, { error: "Verify your email address before signing in.", code: "EMAIL_NOT_VERIFIED" }, 403);
     const token = randomToken(32);
     const now = nowSeconds();
     const expiry = now + SESSION_TTL;
@@ -347,7 +358,7 @@ async function handleAuth(path, request, env, url) {
       ok: true,
       token,
       expiresAt: expiry,
-      user: { id: user.id, email: user.email }
+      user: { id: user.id, email: user.email, isAdmin: normalizeEmail(user.email) === ADMIN_EMAIL && Boolean((await env.DB.prepare("SELECT setting_value FROM platform_settings WHERE setting_key='admin_user_id'").first())?.setting_value === user.id) }
     });
   }
 
