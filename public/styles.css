@@ -933,3 +933,30 @@ a{color:#FF718A}
 .toast.bad{background:#171116!important;border-color:#5A1428!important}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #DC143C!important;outline-offset:2px}
 @media(max-width:760px){.tabs{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}}
+
+
+/* K2-X local browser AI */
+.local-ai-card{border-color:#6b1730!important;background:linear-gradient(145deg,#181015,#111116)!important}
+.local-ai-header{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.local-ai-badge{display:inline-flex;align-items:center;border:1px solid #5A1428;border-radius:999px;padding:.35rem .65rem;font-size:.72rem;color:#FF718A;white-space:nowrap}
+.local-ai-badge.is-error{border-color:#DC143C;color:#FF718A}
+.local-ai-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:.8rem;margin-top:1rem}
+.local-ai-tier-label{min-width:0}
+.local-ai-buttons{display:flex;gap:.5rem;flex-wrap:wrap}
+.local-ai-progress{display:block;width:100%;height:9px;margin:.85rem 0 .45rem;accent-color:#DC143C;border:0;border-radius:99px;overflow:hidden}
+.local-ai-progress::-webkit-progress-bar{background:#2a1119;border-radius:99px}
+.local-ai-progress::-webkit-progress-value{background:#DC143C;border-radius:99px}
+.local-ai-progress::-moz-progress-bar{background:#DC143C;border-radius:99px}
+.local-ai-status{min-height:1.25rem}
+.local-ai-task{border-top:1px solid #451323;margin-top:1rem;padding-top:1rem;display:grid;gap:.75rem}
+.local-ai-task-grid{display:grid;grid-template-columns:minmax(180px,.7fr) minmax(0,1.5fr);gap:.8rem;align-items:start}
+.local-ai-result{margin-top:1rem;padding-top:1rem;border-top:1px solid #451323;display:grid;gap:.65rem}
+.local-ai-result[hidden]{display:none}
+#localAiOutput{min-height:180px;white-space:pre-wrap}
+.result-buttons{justify-content:flex-start}
+@media(max-width:680px){
+ .local-ai-controls,.local-ai-task-grid{grid-template-columns:minmax(0,1fr)}
+ .local-ai-header{align-items:flex-start}
+ .local-ai-buttons button{flex:1 1 130px;min-height:44px}
+ .local-ai-status{overflow-wrap:anywhere}
+}
