@@ -20,6 +20,7 @@ const decoder = new TextDecoder();
 const ALLOWED_ORIGINS = new Set([
   "https://k2-x.onrender.com",
   "https://docu-blend-studio.onrender.com",
+  "https://k2x-identity.k210209identity.workers.dev",
   "http://localhost:3000",
   "http://127.0.0.1:3000"
 ]);
