@@ -904,3 +904,32 @@ button.danger{border-color:#475569!important;color:#cbd5e1!important}
 .markdown-preview code,.markdown-preview pre{background:#0B0B0F!important;color:#F5F5F5!important}
 .markdown-preview th,.markdown-preview td{border-color:#451323!important}
 .toast.bad{background:#171116!important;border-color:#5A1428!important}
+
+
+/* K2-X — crimson red + obsidian black only */
+:root{--bg:#0B0B0F;--bg-2:#101014;--card:#15151B;--card-2:#1B1116;--line:#451323;--text:#F5F5F5;--muted:#A1A1AA;--accent:#DC143C;--accent-2:#A30F2D;--good:#DC143C;--bad:#DC143C;color-scheme:dark}
+html,body{background:#0B0B0F!important;color:#F5F5F5!important}
+body{background:#0B0B0F!important}
+.topbar{display:none!important}
+.tabs{background:#0B0B0F!important;border-color:#451323!important;top:0!important}
+.tab{background:#111116!important;border-color:#451323!important;color:#D4D4D8!important}
+.tab.active,button.primary,.composer button{background:#DC143C!important;border-color:#DC143C!important;color:#fff!important}
+.welcome,.create-card,.card,.panel,.engine-pill,.upload-zone,.quality-panel,.studio-mark,.toast{background:#111116!important;border-color:#451323!important}
+.section-icon,.k2-x-mark,.upload-symbol{background:#241018!important;color:#FF718A!important;border-color:#5A1428!important}
+.eyebrow,.studio-mark strong,.muted-accent{color:#FF718A!important}
+input,textarea,select,button{accent-color:#DC143C}
+input,textarea,select{background:#0B0B0F!important;border-color:#451323!important;color:#F5F5F5!important}
+button{border-color:#451323}
+button:hover,.tab:hover{border-color:#DC143C!important}
+a{color:#FF718A}
+.status .dot,.engine-light{background:#DC143C!important;box-shadow:0 0 0 3px rgba(220,20,60,.15)!important}
+.confidence.high,.confidence.low,.icon-btn.on{color:#FF718A!important;border-color:#5A1428!important}
+.source .path{color:#FF718A!important}
+.markdown-preview{background:#111116!important;color:#F5F5F5!important;border-color:#451323!important}
+.markdown-preview h1,.markdown-preview h2,.markdown-preview h3{color:#FF718A!important}
+.markdown-preview blockquote{border-left-color:#DC143C!important;color:#D4D4D8!important}
+.markdown-preview code,.markdown-preview pre{background:#0B0B0F!important;color:#F5F5F5!important}
+.markdown-preview th,.markdown-preview td{border-color:#451323!important}
+.toast.bad{background:#171116!important;border-color:#5A1428!important}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #DC143C!important;outline-offset:2px}
+@media(max-width:760px){.tabs{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}}
