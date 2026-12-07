@@ -597,7 +597,16 @@ $('#localAiReferenceUpload').addEventListener('change', async (event) => {
     event.target.value = '';
   }
 });
-$('#localAiAttachCurrent').addEventListener('click', () => $('#docUpload').click());
+$('#localAiAttachCurrent').addEventListener('click', () => {
+  const current = $('#docContent').value.trim();
+  if (!current) {
+    toast('Import or open a document in the editor first.', true);
+    return;
+  }
+  $('#localAiReference').value = current.slice(0, 150000);
+  $('#localAiReferenceStatus').textContent = 'Current editor document attached as the second reference.';
+  $('#localAiReference').dispatchEvent(new Event('input', { bubbles: true }));
+});
 
 $('#editReferenceUpload').addEventListener('change', async (event) => {
   const status = $('#editReferenceStatus');
