@@ -126,11 +126,14 @@ function cancellationError() {
 }
 
 function syncKillButton() {
-  const disabled = !(loading || generating || activeOperation || engine || worker);
+  const busy = Boolean(loading || generating || activeOperation);
+  const disabled = !(busy || engine || worker);
   for (const id of ["localAiKill", "docKillBtn"]) {
     const button = $(id);
     if (button) button.disabled = disabled;
   }
+  const connection = $("aiConnection");
+  if (connection) connection.disabled = busy;
 }
 
 function runCancellableOperation(task) {
