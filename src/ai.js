@@ -59,7 +59,13 @@ async function callCloudflare(provider, system, prompt, options = {}) {
 
   const url = 'https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(accountId) + '/ai/v1/chat/completions';
   const request = createRequestSignal(options.signal);
-  try {
+  const isGlm47Flash = /@cf\\/zai-org\\/glm-4\\.7-flash/i.test(provider.model);
+  const requestedBudget = Math.max(512, Math.min(Number(options.maxOutputTokens) || 5000, 8192));
+  // GLM-4.7-Flash enables reasoning by default. Small document jobs can spend
+  // their entire output budget reasoning and return no user-facing text.
+  const initialBudget = isGlm47Flash ? Math.max(1024, requestedBudget) : requestedBudget;
+
+  const send = async (maxCompletionTokens) => {
     const response = await fetch(url, {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
@@ -67,9 +73,13 @@ async function callCloudflare(provider, system, prompt, options = {}) {
       body: JSON.stringify({
         model: provider.model,
         messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }],
-        max_tokens: Math.max(512, Math.min(Number(options.maxOutputTokens) || 5000, 8192)),
+        max_completion_tokens: maxCompletionTokens,
         temperature: options.temperature ?? 0.3,
         stream: false,
+        ...(isGlm47Flash ? {
+          reasoning_effort: null,
+          chat_template_kwargs: { enable_thinking: false },
+        } : {}),
       }),
     });
     const data = await response.json().catch(() => ({}));
@@ -77,13 +87,33 @@ async function callCloudflare(provider, system, prompt, options = {}) {
       const detail = data.error?.message || (Array.isArray(data.errors) ? data.errors.map((item) => item.message).filter(Boolean).join('; ') : '') || 'Cloudflare Workers AI request failed (' + response.status + ')';
       throw new Error(detail);
     }
-    const messageContent = data.choices?.[0]?.message?.content;
-    const text = (Array.isArray(messageContent) ? messageContent.map((part) => typeof part === 'string' ? part : (part?.text || '')).join('') : String(messageContent || '')).trim();
-    if (!text) {
-      const reason = data.choices?.[0]?.finish_reason ? ' (finish reason: ' + data.choices[0].finish_reason + ')' : '';
+
+    const choice = data.choices?.[0];
+    const messageContent = choice?.message?.content;
+    const text = (Array.isArray(messageContent)
+      ? messageContent.map((part) => typeof part === 'string' ? part : (part?.text || '')).join('')
+      : String(messageContent || '')).trim();
+    return { choice, text };
+  };
+
+  try {
+    let output = await send(initialBudget);
+
+    // Recover once from a length stop instead of failing the complete document job.
+    if (isGlm47Flash && output.choice?.finish_reason === 'length' && initialBudget < 8192) {
+      try {
+        const retry = await send(8192);
+        if (retry.text || !output.text) output = retry;
+      } catch (retryError) {
+        if (!output.text) throw retryError;
+      }
+    }
+
+    if (!output.text) {
+      const reason = output.choice?.finish_reason ? ' (finish reason: ' + output.choice.finish_reason + ')' : '';
       throw new Error('Cloudflare Workers AI returned an empty response' + reason);
     }
-    return text;
+    return output.text;
   } finally {
     request.cleanup();
   }
