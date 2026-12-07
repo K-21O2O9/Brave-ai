@@ -117,13 +117,20 @@ export function sendPdf(res, { title = 'K2-X Document', content = '' }) {
   for (let i = range.start; i < range.start + range.count; i++) {
     doc.switchToPage(i);
     const page = doc.page;
-    // Keep footer text inside PDFKit's content boundary. The former y=height-38
-    // placed it below the 62pt bottom margin and could create a new page per footer.
-    const y = page.height - page.margins.bottom - 16;
-    doc.moveTo(62, y - 9).lineTo(533, y - 9).lineWidth(0.5).strokeColor('#E6DCE0').stroke();
-    doc.font('Helvetica').fontSize(8).fillColor('#887C82');
-    doc.text('Made by K210209 Studios', 62, y, { lineBreak: false });
-    doc.text('Page ' + (i + 1) + ' of ' + range.count, 450, y, { width: 83, align: 'right', lineBreak: false });
+    const originalBottomMargin = page.margins.bottom;
+    // PDFKit calculates its text boundary from the page margins. Temporarily open
+    // the bottom margin so the footer can be drawn in the physical footer area
+    // without causing an automatic page break.
+    page.margins.bottom = 0;
+    try {
+      const y = page.height - 38;
+      doc.moveTo(62, y - 9).lineTo(533, y - 9).lineWidth(0.5).strokeColor('#E6DCE0').stroke();
+      doc.font('Helvetica').fontSize(8).fillColor('#887C82');
+      doc.text('Made by K210209 Studios', 62, y, { lineBreak: false });
+      doc.text('Page ' + (i + 1) + ' of ' + range.count, 450, y, { width: 83, align: 'right', lineBreak: false });
+    } finally {
+      page.margins.bottom = originalBottomMargin;
+    }
   }
   doc.end();
 }
