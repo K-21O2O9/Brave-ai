@@ -60,9 +60,13 @@ function compactSources(sources = []) {
     if (!raw || seen.has(signature)) continue;
     seen.add(signature);
     const excerpt = raw.slice(0, Math.min(2300, budget));
+    const rawUrl = String(source?.url || '').trim();
     selected.push({
       title: cleanText(source?.title || 'Untitled source', 140),
       source: cleanText(source?.source || 'connected knowledge', 180),
+      authors: cleanText(source?.authors || '', 240),
+      year: cleanText(source?.year || '', 12),
+      url: /^https?:\\/\\//i.test(rawUrl) ? rawUrl.slice(0, 1000) : '',
       text: excerpt,
     });
     budget -= excerpt.length;
@@ -70,10 +74,18 @@ function compactSources(sources = []) {
   return selected;
 }
 
+function formatReference(source, index) {
+  const authors = source.authors ? source.authors + '. ' : '';
+  const year = source.year ? ' (' + source.year + ')' : '';
+  const publisher = source.source ? ' — ' + source.source : '';
+  const url = source.url ? '. ' + source.url : '';
+  return `[S${index + 1}] ${authors}${source.title}${year}${publisher}${url}`;
+}
+
 function sourceBlock(sources = []) {
   if (!sources.length) return 'No connected source excerpts were supplied. Use established model knowledge cautiously. Do not invent citations, authors, publications, URLs, statistics or quotations. Identify claims that need independent verification in the quality report.';
   return sources.map((source, index) =>
-    `[S${index + 1}] ${source.title} — ${source.source}\n${source.text}`
+    `${formatReference(source, index)}\n${source.text}`
   ).join('\n\n');
 }
 
@@ -94,7 +106,7 @@ export async function generateDocument({
   const level = DEPTH[String(depth).toLowerCase()] || DEPTH.standard;
   const selectedSources = compactSources(sources);
   const context = sourceBlock(selectedSources);
-  const sourceIndex = selectedSources.map((source, index) => `[S${index + 1}] ${source.title} — ${source.source}`).join('\n') || 'No connected source excerpts were supplied.';
+  const sourceIndex = selectedSources.map((source, index) => formatReference(source, index)).join('\n') || 'No connected source excerpts were supplied.';
   const requestedWords = Number(targetWords);
   if (Number.isInteger(requestedWords) && requestedWords >= 25 && requestedWords <= 650) {
     let provider = null;
@@ -134,7 +146,7 @@ export async function generateDocument({
     });
     if (signal?.aborted) throw signal.reason || new DOMException('Operation cancelled.', 'AbortError');
     const references = selectedSources.length
-      ? `\n\n## References\n\n${selectedSources.map((source, index) => `[${index + 1}] ${source.title} — ${source.source}`).join('\n')}`
+      ? `\n\n## References\n\n${selectedSources.map((source, index) => formatReference(source, index)).join('\n')}`
       : '';
     const content = `# ${result.title || subject}\n\n${result.body}${references}`;
     const exact = result.status === 'complete' && countDocumentWords(content) === requestedWords;
@@ -196,7 +208,7 @@ export async function generateDocument({
   }
 
   const referenceBlock = selectedSources.length
-    ? `\n\n## References and source notes\n\n${selectedSources.map((s, i) => `[${i + 1}] ${s.title || 'Untitled'} — ${s.source || 'Connected K2-X knowledge source'}`).join('\n')}`
+    ? `\n\n## References and source notes\n\n${selectedSources.map((source, index) => formatReference(source, index)).join('\n')}`
     : '';
   const content = `# ${title}\n\n${written.join('\n\n')}${referenceBlock}`;
 
