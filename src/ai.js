@@ -26,9 +26,12 @@ function createRequestSignal(parentSignal) {
 function providers() {
   const preferred = String(process.env.AI_PROVIDER || 'auto').toLowerCase();
   const available = [];
+  if (process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN) {
+    available.push({ name: 'Cloudflare Workers AI', model: process.env.CLOUDFLARE_AI_MODEL || '@cf/zai-org/glm-4.7-flash', preferred: preferred === 'cloudflare' });
+  }
   if (process.env.GEMINI_API_KEY) available.push({ name: 'Gemini', model: process.env.GEMINI_MODEL || 'gemini-3.8-flash', preferred: preferred === 'gemini' });
   if (process.env.GROQ_API_KEY) available.push({ name: 'Groq', model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b', preferred: preferred === 'groq' });
-  if (preferred === 'gemini' || preferred === 'groq') {
+  if (['cloudflare', 'gemini', 'groq'].includes(preferred)) {
     return [...available.filter((p) => p.preferred), ...available.filter((p) => !p.preferred)];
   }
   return available;
@@ -46,6 +49,42 @@ export function aiStatus() {
   };
 }
 
+async function callCloudflare(provider, system, prompt, options = {}) {
+  const accountId = String(process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
+  const token = String(process.env.CLOUDFLARE_API_TOKEN || '').trim();
+  if (!accountId || !token) throw new Error('Cloudflare Workers AI is not fully configured.');
+
+  const url = 'https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(accountId) + '/ai/v1/chat/completions';
+  const request = createRequestSignal(options.signal);
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      signal: request.signal,
+      body: JSON.stringify({
+        model: provider.model,
+        messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }],
+        max_tokens: Math.max(512, Math.min(Number(options.maxOutputTokens) || 5000, 8192)),
+        temperature: options.temperature ?? 0.3,
+        stream: false,
+      }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const detail = data.error?.message || (Array.isArray(data.errors) ? data.errors.map((item) => item.message).filter(Boolean).join('; ') : '') || 'Cloudflare Workers AI request failed (' + response.status + ')';
+      throw new Error(detail);
+    }
+    const messageContent = data.choices?.[0]?.message?.content;
+    const text = (Array.isArray(messageContent) ? messageContent.map((part) => typeof part === 'string' ? part : (part?.text || '')).join('') : String(messageContent || '')).trim();
+    if (!text) {
+      const reason = data.choices?.[0]?.finish_reason ? ' (finish reason: ' + data.choices[0].finish_reason + ')' : '';
+      throw new Error('Cloudflare Workers AI returned an empty response' + reason);
+    }
+    return text;
+  } finally {
+    request.cleanup();
+  }
+}
 async function callGemini(provider, system, prompt, options = {}) {
   const url = GEMINI_BASE + encodeURIComponent(provider.model) + ':generateContent';
   const request = createRequestSignal(options.signal);
@@ -161,9 +200,12 @@ export async function generateWithAI({
   const errors = [];
   for (const provider of available) {
     try {
-      const text = provider.name === 'Gemini'
-        ? await callGemini(provider, system, prompt, { maxOutputTokens, temperature, signal })
-        : await callGroq(provider, system, prompt, { maxOutputTokens, temperature, signal });
+      const requestOptions = { maxOutputTokens, temperature, signal };
+      const text = provider.name === 'Cloudflare Workers AI'
+        ? await callCloudflare(provider, system, prompt, requestOptions)
+        : provider.name === 'Gemini'
+          ? await callGemini(provider, system, prompt, requestOptions)
+          : await callGroq(provider, system, prompt, requestOptions);
       return { text, provider: provider.name, model: provider.model, error: null };
     } catch (error) {
       if (signal?.aborted || error?.name === 'AbortError') throw error;
