@@ -54,11 +54,26 @@ Deno.serve(async (request: Request) => {
       const page = Math.max(1, Math.min(1000, Number(url.searchParams.get("page") || 1)));
       const perPage = Math.max(1, Math.min(100, Number(url.searchParams.get("per_page") || 50)));
       const search = (url.searchParams.get("search") || "").trim().toLowerCase();
-      const [{ data: usersResult, error: usersError }, { data: limits, error: limitsError }] = await Promise.all([
-        admin.auth.admin.listUsers({ page, perPage }),
-        admin.from("studio_storage_limits").select("user_id,quota_bytes")
-      ]);
-      if (usersError || limitsError) throw new Error(usersError?.message || limitsError?.message);
+      let pageUsers: any[] = [];
+      let matchingTotal: number | null = null;
+      if (search) {
+        for (let scanPage = 1; scanPage <= 100; scanPage += 1) {
+          const { data, error } = await admin.auth.admin.listUsers({ page: scanPage, perPage: 100 });
+          if (error) throw error;
+          const batch = data.users || [];
+          pageUsers.push(...batch.filter(user => (user.email || "").toLowerCase().includes(search)));
+          if (batch.length < 100) break;
+        }
+        matchingTotal = pageUsers.length;
+        pageUsers = pageUsers.slice((page - 1) * perPage, page * perPage);
+      } else {
+        const { data, error } = await admin.auth.admin.listUsers({ page, perPage });
+        if (error) throw error;
+        pageUsers = data.users || [];
+        matchingTotal = data.total ?? null;
+      }
+      const { data: limits, error: limitsError } = await admin.from("studio_storage_limits").select("user_id,quota_bytes");
+      if (limitsError) throw limitsError;
       const files: { user_id: string; size_bytes: number }[] = [];
       for (let offset = 0; offset < 50000; offset += 1000) {
         const { data, error } = await admin.from("studio_files").select("user_id,size_bytes").range(offset, offset + 999);
@@ -69,16 +84,15 @@ Deno.serve(async (request: Request) => {
       const usage = new Map<string, number>();
       for (const file of files) usage.set(file.user_id, (usage.get(file.user_id) || 0) + Number(file.size_bytes || 0));
       const quotas = new Map((limits || []).map((limit: { user_id: string; quota_bytes: number }) => [limit.user_id, Number(limit.quota_bytes)]));
-      const filtered = (usersResult.users || []).filter(user => !search || (user.email || "").toLowerCase().includes(search));
       return respond({
-        users: filtered.map(user => ({
+        users: pageUsers.map(user => ({
           id: user.id, email: user.email, created_at: user.created_at,
           last_sign_in_at: user.last_sign_in_at, email_confirmed_at: user.email_confirmed_at,
           banned_until: user.banned_until || null,
           storage_used_bytes: usage.get(user.id) || 0,
           quota_bytes: quotas.get(user.id) || 52428800
         })),
-        page, per_page: perPage, total: usersResult.total ?? null
+        page, per_page: perPage, total: matchingTotal
       }, 200, cors);
     }
     if (request.method === "POST" && resource === "users" && targetId && uuidPattern.test(targetId) && ["ban", "unban"].includes(segments[2] || "")) {
