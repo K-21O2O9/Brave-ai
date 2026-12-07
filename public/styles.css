@@ -1114,3 +1114,13 @@ button,select,input,textarea{font-size:inherit}
 
 /* Remove secondary helper labels from the compact interface. */
 .optional{display:none!important}
+
+
+/* Consistent document attachments across creation, editing and quick tools */
+.attachment-row{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;margin:.45rem 0 .2rem}
+.attachment-picker{display:inline-flex;align-items:center;gap:.45rem;min-height:40px;padding:.5rem .75rem;border:1px solid #653047;border-radius:9px;background:#171016;color:#f1dbe2;font-size:.78rem;font-weight:700;cursor:pointer;max-width:100%}
+.attachment-picker:hover{border-color:#DC143C;background:#211019}
+.attachment-picker input{max-width:100%;width:min(100%,260px);font-size:.7rem;color:#cdbdc4}
+.attachment-status{margin:.25rem 0 .5rem;line-height:1.45;overflow-wrap:anywhere}
+.attachment-create{margin-top:.75rem}
+@media(max-width:560px){.attachment-row{align-items:stretch}.attachment-picker{width:100%;justify-content:space-between}.attachment-picker input{width:min(62%,230px)}.attachment-row button{min-height:40px}}
