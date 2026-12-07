@@ -142,36 +142,57 @@ export async function sendDocx(res, { title = 'K2-X Document', content = '' }) {
     new Paragraph({ children: [new TextRun({ text: 'K2-X AI  /  K210209 STUDIOS', bold: true, color: 'A3123D', size: 18 })], spacing: { after: 260 } }),
   ];
   const { mainLines, referenceLines } = splitReferenceBlock(content);
-  const lines = [...mainLines, ...referenceLines];
   let skippedDuplicateTitle = false;
-  for (const line of lines) {
-    const value = line.trim();
-    if (!value) { children.push(new Paragraph({ text: '' })); continue; }
-    const heading = /^(#{1,3})\s+(.+)$/.exec(value);
-    const bullet = /^[-*+]\s+(.+)$/.exec(value);
-    const numbered = /^\d+[.)]\s+(.+)$/.exec(value);
-    if (heading) {
-      const level = heading[1].length;
-      const isReferenceHeading = /^(?:references|bibliography|works cited|source list|sources)$/i.test(stripInline(heading[2]).trim());
-      if (!skippedDuplicateTitle && level === 1 && normaliseHeading(heading[2]) === normaliseHeading(name)) {
-        skippedDuplicateTitle = true;
+  const appendLines = (sourceLines, isReferenceBlock = false) => {
+    let firstReferenceParagraph = isReferenceBlock;
+    for (const line of sourceLines) {
+      const value = line.trim();
+      if (!value) {
+        children.push(new Paragraph({ text: '' }));
         continue;
       }
-      children.push(new Paragraph({
-        text: stripInline(heading[2]),
-        heading: level === 1 ? HeadingLevel.HEADING_1 : level === 2 ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_3,
-        spacing: { before: 240, after: 100 },
-        keepNext: true,
-        pageBreakBefore: Boolean(isReferenceHeading && referenceLines.length),
-      }));
-    } else if (bullet) {
-      children.push(new Paragraph({ text: stripInline(bullet[1]), bullet: { indent: 360 }, spacing: { after: 60 } }));
-    } else if (numbered) {
-      children.push(new Paragraph({ text: '1. ' + stripInline(numbered[1]), spacing: { after: 60 } }));
-    } else {
-      children.push(new Paragraph({ children: [new TextRun({ text: stripInline(value), size: 21 })], spacing: { after: 130, line: 300 } }));
+      const heading = /^(#{1,3})\\s+(.+)$/.exec(value);
+      const bullet = /^[-*+]\\s+(.+)$/.exec(value);
+      const numbered = /^\\d+[.)]\\s+(.+)$/.exec(value);
+      const pageBreakBefore = firstReferenceParagraph;
+      firstReferenceParagraph = false;
+      if (heading) {
+        const level = heading[1].length;
+        if (!skippedDuplicateTitle && level === 1 && normaliseHeading(heading[2]) === normaliseHeading(name)) {
+          skippedDuplicateTitle = true;
+          continue;
+        }
+        children.push(new Paragraph({
+          text: stripInline(heading[2]),
+          heading: level === 1 ? HeadingLevel.HEADING_1 : level === 2 ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_3,
+          spacing: { before: 240, after: 100 },
+          keepNext: true,
+          pageBreakBefore,
+        }));
+      } else if (bullet) {
+        children.push(new Paragraph({
+          text: stripInline(bullet[1]),
+          bullet: { indent: 360 },
+          spacing: { after: 60 },
+          pageBreakBefore,
+        }));
+      } else if (numbered) {
+        children.push(new Paragraph({
+          text: '1. ' + stripInline(numbered[1]),
+          spacing: { after: 60 },
+          pageBreakBefore,
+        }));
+      } else {
+        children.push(new Paragraph({
+          children: [new TextRun({ text: stripInline(value), size: 21 })],
+          spacing: { after: 130, line: 300 },
+          pageBreakBefore,
+        }));
+      }
     }
-  }
+  };
+  appendLines(mainLines, false);
+  if (referenceLines.length) appendLines(referenceLines, true);
 
   const document = new Document({
     creator: 'K210209 Studios',
