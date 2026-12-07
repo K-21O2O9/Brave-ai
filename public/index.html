@@ -161,6 +161,11 @@
             <label for="docRequirements">Additional requirements <span class="optional">Optional</span></label>
             <textarea id="docRequirements" rows="2" placeholder="Specific sections, tone, terminology, equations, formatting, reference requirements..."></textarea>
             <label class="check"><input id="docUseInternet" type="checkbox" checked /> Research relevant online sources before drafting</label>
+            <div class="generation-progress" id="docGenerationPanel" aria-live="polite">
+              <div class="local-ai-progress-head"><span id="docGenerationLabel">Ready to create your document</span><strong id="docGenerationPercent">0%</strong></div>
+              <progress id="docGenerationProgress" class="local-ai-progress" max="100" value="0" aria-label="Live document generation progress"></progress>
+              <p class="muted tiny">Progress updates as research, planning, writing and editorial review complete. PDF export is checked before download.</p>
+            </div>
             <button class="primary full" id="createBtn" type="submit">Create with local AI <span aria-hidden="true">→</span></button>
             <p class="muted tiny">The selected browser model writes the document. Online sources are retrieved separately and supplied as evidence with links.</p>
           </form>
