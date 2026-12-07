@@ -112,7 +112,7 @@ const referenceDocxResponse = {
 };
 await sendDocx(referenceDocxResponse, {
   title: 'Pikachu',
-  content: '# Pikachu\\n\\n' + BODY + '\\n\\n## References and source notes\\n\\n[1] Pokémon official website — https://www.pokemon.com/',
+  content: '# Pikachu\n\n' + BODY + '\n\n## References and source notes\n\n[1] Pokémon official website — https://www.pokemon.com/',
 });
 const documentXml = readZipEntry(referenceDocxResponse.body, 'word/document.xml');
 const pageBreakPosition = documentXml.indexOf('pageBreakBefore');
