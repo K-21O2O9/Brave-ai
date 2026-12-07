@@ -16,6 +16,23 @@ function markdownLines(markdown) {
   return String(markdown || '').replace(/\r/g, '').slice(0, MAX_CONTENT).split('\n');
 }
 
+function splitReferenceBlock(content) {
+  const lines = markdownLines(content);
+  const index = lines.findIndex((line) =>
+    /^\s*#{1,3}\s+(?:references|bibliography|works cited|source list|sources)\s*$/i.test(line)
+  );
+  if (index < 0) return { mainLines: lines, referenceLines: [] };
+  const mainLines = lines.slice(0, index);
+  while (mainLines.length && !mainLines[mainLines.length - 1].trim()) mainLines.pop();
+  const referenceLines = lines.slice(index);
+  while (referenceLines.length && !referenceLines[0].trim()) referenceLines.shift();
+  return { mainLines, referenceLines };
+}
+
+function normaliseHeading(value) {
+  return stripInline(String(value || '')).replace(/[\s:.,!?-]+/g, ' ').trim().toLowerCase();
+}
+
 function stripInline(text) {
   return String(text).replace(/\*\*(.*?)\*\*/g, '$1').replace(/__(.*?)__/g, '$1')
     .replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '$1').replace(/_([^_]+)_/g, '$1')
@@ -44,8 +61,12 @@ export function sendPdf(res, { title = 'K2-X Document', content = '' }) {
   doc.moveTo(62, doc.y).lineTo(533, doc.y).lineWidth(1.5).strokeColor('#A3123D').stroke();
   doc.moveDown(1.3);
 
-  for (const raw of markdownLines(content)) {
-    const line = raw.trimEnd();
+  const { mainLines, referenceLines } = splitReferenceBlock(content);
+  let mainHasContent = false;
+  let skippedDuplicateTitle = false;
+  const renderLines = (lines, isReferences = false) => {
+    for (const raw of lines) {
+      const line = raw.trimEnd();
     if (!line.trim()) { doc.moveDown(0.48); continue; }
     const heading = /^(#{1,3})\s+(.+)$/.exec(line);
     const bullet = /^\s*[-*+]\s+(.+)$/.exec(line);
@@ -54,35 +75,62 @@ export function sendPdf(res, { title = 'K2-X Document', content = '' }) {
     const code = /^\s{4}(.*)$/.exec(line);
     if (heading) {
       const level = heading[1].length;
+      if (!isReferences && !skippedDuplicateTitle && level === 1 && normaliseHeading(heading[2]) === normaliseHeading(name)) {
+        skippedDuplicateTitle = true;
+        continue;
+      }
+      if (!isReferences) mainHasContent = true;
       doc.moveDown(level === 1 ? 0.8 : 0.5);
       doc.font('Helvetica-Bold').fontSize(level === 1 ? 19 : level === 2 ? 14 : 11.5)
         .fillColor(level === 1 ? '#8F1232' : '#5E172D')
         .text(stripInline(heading[2]), { lineGap: 2, paragraphGap: 4, keepWithNext: true });
       doc.moveDown(0.2);
     } else if (bullet || numbered) {
+      if (!isReferences) mainHasContent = true;
       const text = stripInline((bullet || numbered)[1]);
       doc.font('Helvetica').fontSize(10.2).fillColor('#292329')
         .text(`•  ${text}`, { indent: 10, hanging: 4, lineGap: 2, paragraphGap: 3 });
     } else if (quote) {
+      if (!isReferences) mainHasContent = true;
       doc.font('Helvetica-Oblique').fontSize(10).fillColor('#5F5660')
         .text(stripInline(quote[1]), { indent: 18, width: 450, lineGap: 3 });
     } else if (code) {
+      if (!isReferences) mainHasContent = true;
       doc.font('Courier').fontSize(8.5).fillColor('#3E2630')
         .text(code[1], { indent: 12, lineGap: 2 });
     } else {
+      if (!isReferences && line.trim()) mainHasContent = true;
       doc.font('Helvetica').fontSize(10.2).fillColor('#292329')
         .text(stripInline(line), { lineGap: 3.2, paragraphGap: 5, align: 'left' });
     }
+    }
+  };
+
+  renderLines(mainLines, false);
+  if (referenceLines.length) {
+    const contentTop = doc.page.margins.top || 66;
+    if (mainHasContent && doc.y > contentTop + 12) doc.addPage();
+    renderLines(referenceLines, true);
   }
 
   const range = doc.bufferedPageRange();
   for (let i = range.start; i < range.start + range.count; i++) {
     doc.switchToPage(i);
-    const y = doc.page.height - 38;
-    doc.moveTo(62, y - 9).lineTo(533, y - 9).lineWidth(0.5).strokeColor('#E6DCE0').stroke();
-    doc.font('Helvetica').fontSize(8).fillColor('#887C82');
-    doc.text('Made by K210209 Studios', 62, y, { lineBreak: false });
-    doc.text(`Page ${i + 1} of ${range.count}`, 450, y, { width: 83, align: 'right', lineBreak: false });
+    const page = doc.page;
+    const originalBottomMargin = page.margins.bottom;
+    // PDFKit calculates its text boundary from the page margins. Temporarily open
+    // the bottom margin so the footer can be drawn in the physical footer area
+    // without causing an automatic page break.
+    page.margins.bottom = 0;
+    try {
+      const y = page.height - 38;
+      doc.moveTo(62, y - 9).lineTo(533, y - 9).lineWidth(0.5).strokeColor('#E6DCE0').stroke();
+      doc.font('Helvetica').fontSize(8).fillColor('#887C82');
+      doc.text('Made by K210209 Studios', 62, y, { lineBreak: false });
+      doc.text('Page ' + (i + 1) + ' of ' + range.count, 450, y, { width: 83, align: 'right', lineBreak: false });
+    } finally {
+      page.margins.bottom = originalBottomMargin;
+    }
   }
   doc.end();
 }
@@ -93,7 +141,10 @@ export async function sendDocx(res, { title = 'K2-X Document', content = '' }) {
     new Paragraph({ text: name, heading: HeadingLevel.TITLE, spacing: { after: 320 } }),
     new Paragraph({ children: [new TextRun({ text: 'K2-X AI  /  K210209 STUDIOS', bold: true, color: 'A3123D', size: 18 })], spacing: { after: 260 } }),
   ];
-  for (const line of markdownLines(content)) {
+  const { mainLines, referenceLines } = splitReferenceBlock(content);
+  const lines = [...mainLines, ...referenceLines];
+  let skippedDuplicateTitle = false;
+  for (const line of lines) {
     const value = line.trim();
     if (!value) { children.push(new Paragraph({ text: '' })); continue; }
     const heading = /^(#{1,3})\s+(.+)$/.exec(value);
@@ -101,11 +152,17 @@ export async function sendDocx(res, { title = 'K2-X Document', content = '' }) {
     const numbered = /^\d+[.)]\s+(.+)$/.exec(value);
     if (heading) {
       const level = heading[1].length;
+      const isReferenceHeading = /^(?:references|bibliography|works cited|source list|sources)$/i.test(stripInline(heading[2]).trim());
+      if (!skippedDuplicateTitle && level === 1 && normaliseHeading(heading[2]) === normaliseHeading(name)) {
+        skippedDuplicateTitle = true;
+        continue;
+      }
       children.push(new Paragraph({
         text: stripInline(heading[2]),
         heading: level === 1 ? HeadingLevel.HEADING_1 : level === 2 ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_3,
         spacing: { before: 240, after: 100 },
         keepNext: true,
+        pageBreakBefore: Boolean(isReferenceHeading && referenceLines.length),
       }));
     } else if (bullet) {
       children.push(new Paragraph({ text: stripInline(bullet[1]), bullet: { indent: 360 }, spacing: { after: 60 } }));

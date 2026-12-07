@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { understandRequest } from '../src/intent.js';
 import { sendPdf } from '../src/documents.js';
 import { sendDocx, extractDocument } from '../src/document-io.js';
+import { sendPdf as sendProfessionalPdf } from '../src/document-io.js';
 import { PassThrough } from 'node:stream';
 import { once } from 'node:events';
 
@@ -70,4 +71,40 @@ await finished;
 const pdfBytes = Buffer.concat(chunks);
 assert.equal(pdfBytes.subarray(0, 4).toString(), '%PDF');
 
-console.log('All intent and PDF export tests passed.');
+// Regression: professional PDF export must not add a footer-only page, and references
+// must begin on their own final page.
+const professionalResponse = new PassThrough();
+professionalResponse.status = () => professionalResponse;
+professionalResponse.setHeader = () => professionalResponse;
+const professionalChunks = [];
+professionalResponse.on('data', (chunk) => professionalChunks.push(chunk));
+const professionalFinished = once(professionalResponse, 'end');
+sendProfessionalPdf(professionalResponse, {
+  title: 'Pikachu',
+  content: '# Pikachu\n\n## Report\n\nPikachu is an Electric-type Pokémon recognised by its yellow fur, pointed ears and lightning-shaped tail. It stores electricity in cheek pouches and releases powerful electric attacks when threatened. Pikachu is best known as the companion of Ash in the Pokémon animated series and as one of the franchise’s most recognisable characters.\n\n## References\n\n[1] Pokémon official website. https://www.pokemon.com/',
+});
+await professionalFinished;
+const professionalPdf = Buffer.concat(professionalChunks);
+const pdfModule = await import('pdf-parse');
+const parsePdf = pdfModule.default || pdfModule;
+const professionalInfo = await parsePdf(professionalPdf);
+assert.equal(professionalInfo.numpages, 2, 'References must use one separate final page without footer-only pages.');
+assert.match(professionalInfo.text, /Pikachu is an Electric-type Pokémon/);
+assert.match(professionalInfo.text, /References/);
+assert.match(professionalInfo.text, /pokemon\\.com/);
+
+const noReferenceResponse = new PassThrough();
+noReferenceResponse.status = () => noReferenceResponse;
+noReferenceResponse.setHeader = () => noReferenceResponse;
+const noReferenceChunks = [];
+noReferenceResponse.on('data', (chunk) => noReferenceChunks.push(chunk));
+const noReferenceFinished = once(noReferenceResponse, 'end');
+sendProfessionalPdf(noReferenceResponse, {
+  title: 'Single-page report',
+  content: '# Single-page report\n\nThis report has enough content to verify that PDF footer pagination does not create an additional blank or footer-only page.',
+});
+await noReferenceFinished;
+const noReferenceInfo = await parsePdf(Buffer.concat(noReferenceChunks));
+assert.equal(noReferenceInfo.numpages, 1, 'A short report without references should remain one page.');
+
+console.log('All intent, document integrity and PDF pagination tests passed.');
