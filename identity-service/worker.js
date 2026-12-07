@@ -692,10 +692,17 @@ async function handleStorage(path, request, env) {
       throw error;
     }
     if (data.byteLength !== expectedSize) return json(request, env, { error: "The upload chunk length is invalid. Retry this chunk." }, 400);
-    await env.DB.prepare(
-      "INSERT INTO storage_upload_chunks(file_id,chunk_index,chunk_data,size_bytes,created_at) VALUES(?,?,?,?,?) " +
+    // Make the status/ownership test part of the write itself. This closes a race
+    // where a reset or cancellation could finish after the earlier SELECT.
+    const written = await env.DB.prepare(
+      "INSERT INTO storage_upload_chunks(file_id,chunk_index,chunk_data,size_bytes,created_at) " +
+      "SELECT ?,?,?,?,? WHERE EXISTS(" +
+      "SELECT 1 FROM storage_files WHERE id=? AND user_id=? AND status='uploading' AND created_at>=?) " +
       "ON CONFLICT(file_id,chunk_index) DO UPDATE SET chunk_data=excluded.chunk_data,size_bytes=excluded.size_bytes,created_at=excluded.created_at"
-    ).bind(uploadId, chunkIndex, data, data.byteLength, nowSeconds()).run();
+    ).bind(uploadId, chunkIndex, data, data.byteLength, nowSeconds(), uploadId, session.user_id, nowSeconds() - 1800).run();
+    if (!written.meta || written.meta.changes !== 1) {
+      return json(request, env, { error: "This upload was canceled or expired before the chunk could be stored." }, 409);
+    }
     return json(request, env, { ok: true, chunkIndex, receivedBytes: data.byteLength });
   }
 
