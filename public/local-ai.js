@@ -5,6 +5,11 @@ import {
 } from "https://esm.run/@mlc-ai/web-llm@0.2.89";
 import { countDocumentWords } from "./engine/word-count.js";
 import {
+  inspectDeviceCapabilities,
+  recommendModelTier,
+  modelTierWarning
+} from "./engine/device-capabilities.js";
+import {
   SHORT_DOCUMENT_MIN_WORDS,
   SHORT_DOCUMENT_MAX_WORDS,
   MAX_CORRECTION_ATTEMPTS,
@@ -66,6 +71,10 @@ let persistentStorage = false;
 const activeTransfers = new Map();
 let activeOperation = null;
 let cancelModelLoad = null;
+let modelLoadGeneration = 0;
+let modelLoadHeartbeatTimer = null;
+let modelLoadLastProgressAt = 0;
+let activeServerJobId = null;
 
 function cancellationError() {
   const error = new Error("Stopped by user.");
@@ -116,7 +125,16 @@ function cancellable(promise) {
 function killAI() {
   const wasActive = Boolean(loading || generating || activeOperation || engine || worker);
   if (!wasActive) return;
+  modelLoadGeneration += 1;
   window.dispatchEvent(new Event("k2x:kill"));
+  if (activeServerJobId) {
+    const jobId = activeServerJobId;
+    activeServerJobId = null;
+    window.K2XApp?.api?.("/api/jobs/" + encodeURIComponent(jobId) + "/cancel", {
+      method: "POST",
+      body: JSON.stringify({})
+    }).catch((error) => console.warn("K2-X server job cancellation request failed:", error));
+  }
   const operation = activeOperation;
   activeOperation = null;
   try { operation?.controller.abort(); } catch (_) {}
@@ -176,6 +194,7 @@ function setStatus(message, bad = false) {
 }
 
 function setProgress(value, message) {
+  if (loading) modelLoadLastProgressAt = Date.now();
   const raw = Number(value);
   let percent = Number.isFinite(raw) ? Math.max(0, Math.min(100, raw <= 1 ? raw * 100 : raw)) : 0;
   percent = percent > 0 && percent < 1 ? 1 : Math.round(percent);
@@ -293,13 +312,28 @@ async function refreshCacheStatus(tier = $("localAiTier")?.value || "lite") {
 }
 
 function inspectDevice() {
-  if (!navigator.gpu) {
-    setStatus("This browser does not expose WebGPU. Local models cannot run here.", true);
+  const capabilities = inspectDeviceCapabilities();
+  const recommendation = recommendModelTier(capabilities);
+  const tierSelect = $("localAiTier");
+  const rememberedTier = localStorage.getItem("k2x.local-ai.tier");
+  if (!rememberedTier && recommendation.tier && tierSelect) {
+    tierSelect.value = recommendation.tier;
+  }
+  if (!capabilities.webgpu) {
     $("localAiLoad").disabled = true;
+    setStatus(
+      "WebGPU is not available in this browser, so local models cannot run here. K2-X will check whether server-side document creation or editing is configured.",
+      false
+    );
     return;
   }
-  const ram = currentDeviceMemoryGB();
-  setStatus("WebGPU is available." + (ram ? " Browser-reported device memory: approximately " + ram + " GB." : "") + " Choose a model and activate it.");
+  $("localAiLoad").disabled = false;
+  const ram = capabilities.deviceMemoryGB;
+  setStatus(
+    "WebGPU is available." +
+    (ram ? " Browser-reported device memory: approximately " + ram + " GB." : " Device memory is not exposed by this browser.") +
+    " Recommended starting tier: " + (recommendation.tier || "unavailable") + ". " + recommendation.reason
+  );
 }
 
 async function releaseEngine() {
@@ -327,16 +361,27 @@ async function loadSelectedModel() {
   const config = MODEL_TIERS[tier];
   if (!config) return setStatus("Choose a valid model tier.", true);
   if (!navigator.gpu) {
-    setStatus("WebGPU is unavailable. Use a compatible browser and GPU.", true);
+    setStatus("WebGPU is unavailable. Local model activation is not supported in this browser.", true);
     return;
   }
 
+  const attempt = ++modelLoadGeneration;
+  let modelWorker = null;
   loading = true;
+  modelLoadLastProgressAt = Date.now();
   syncKillButton();
   $("localAiLoad").disabled = true;
   $("localAiUnload").disabled = true;
   $("localAiRun").disabled = true;
   setProgress(0, "Starting " + config.label + "…");
+  modelLoadHeartbeatTimer = setInterval(() => {
+    if (!loading || attempt !== modelLoadGeneration) return;
+    if (Date.now() - modelLoadLastProgressAt >= 12000) {
+      setIndeterminateProgress(
+        "Preparing the model on this device. GPU shader compilation or memory allocation is taking place; no reliable percentage is available yet."
+      );
+    }
+  }, 5000);
 
   try {
     if (activeTier === tier && engine) {
@@ -344,8 +389,13 @@ async function loadSelectedModel() {
       return;
     }
 
-    const lowMemoryDevice = (currentDeviceMemoryGB() || 8) <= 4;
-    const adapter = await navigator.gpu.requestAdapter({ powerPreference: lowMemoryDevice ? "low-power" : "high-performance" });
+    const capabilities = inspectDeviceCapabilities();
+    const ram = capabilities.deviceMemoryGB;
+    const lowMemoryDevice = !ram || ram <= 4;
+    const adapter = await navigator.gpu.requestAdapter({
+      powerPreference: lowMemoryDevice ? "low-power" : "high-performance"
+    });
+    if (attempt !== modelLoadGeneration) throw cancellationError();
     if (!adapter) throw new Error("No compatible WebGPU adapter was found.");
 
     const modelRecord = prebuiltAppConfig.model_list.find((item) => item.model_id === config.modelId);
@@ -356,31 +406,35 @@ async function loadSelectedModel() {
       throw new Error("This device lacks required GPU feature(s): " + missingFeatures.join(", ") + ". Choose a compatible model.");
     }
 
-    const ram = currentDeviceMemoryGB();
     if (ram && ram <= 4 && tier !== "lite") {
-      throw new Error("This device reports " + ram + " GB of RAM. To prevent severe lag or browser crashes, only K2-X Lite is enabled on low-memory devices.");
+      throw new Error("This device reports " + ram + " GB of device memory. To reduce lag or browser termination, use K2-X Lite.");
     }
     if (tier === "pro" && (!ram || ram < 12)) {
-      const message = ram ? "Browser-reported device memory is about " + ram + " GB." : "This browser does not report device memory.";
-      if (!window.confirm(message + " Pro requires an estimated 5 GB of GPU memory; total system RAM use will be higher. It may crash. Try anyway?")) return;
+      const warning = modelTierWarning(tier, capabilities);
+      if (!window.confirm(warning + " Pro requires an estimated 5 GB of GPU memory, in addition to other runtime memory. It may crash. Try anyway?")) return;
     } else if (tier === "standard" && (!ram || ram < 6)) {
-      const message = ram ? "Browser-reported device memory is about " + ram + " GB." : "This browser does not report device memory.";
-      if (!window.confirm(message + " Standard requires an estimated 1.77 GB of GPU memory; total system RAM use will be higher. Try anyway?")) return;
+      const warning = modelTierWarning(tier, capabilities);
+      if (!window.confirm(warning + " Standard may be unstable on this device. Try anyway?")) return;
     }
 
     await requestPersistentStorage();
+    if (attempt !== modelLoadGeneration) throw cancellationError();
     const cached = await refreshCacheStatus(tier);
+    if (attempt !== modelLoadGeneration) throw cancellationError();
     await releaseEngine();
+    if (attempt !== modelLoadGeneration) throw cancellationError();
     setProgress(0, cached ? "Found cached model files. Loading without a full re-download…" : "No complete cached model found. Downloading model files…");
-    const modelWorker = new Worker("/local-ai.worker.js", { type: "module", name: "K2XLocalAI" });
+    modelWorker = new Worker("/local-ai.worker.js", { type: "module", name: "K2XLocalAI" });
     worker = modelWorker;
 
     if (typeof MessageChannel !== "undefined") {
       const channel = new MessageChannel();
       progressPort = channel.port1;
-      progressPort.onmessage = (event) => handleNetworkProgress(event.data);
+      progressPort.onmessage = (event) => {
+        if (attempt === modelLoadGeneration) handleNetworkProgress(event.data);
+      };
       progressPort.start?.();
-      worker.postMessage({ kind: "K2X_ATTACH_PROGRESS_PORT" }, [channel.port2]);
+      modelWorker.postMessage({ kind: "K2X_ATTACH_PROGRESS_PORT" }, [channel.port2]);
     }
 
     let workerErrorHandler;
@@ -398,6 +452,7 @@ async function loadSelectedModel() {
       const loadPromise = CreateWebWorkerMLCEngine(modelWorker, config.modelId, {
         appConfig: cacheConfig(),
         initProgressCallback: (report) => {
+          if (attempt !== modelLoadGeneration) return;
           if (activeTransfers.size === 0) {
             setProgress(report.progress, report.text || "Preparing " + config.label + "…");
           } else if (report.text) {
@@ -405,13 +460,16 @@ async function loadSelectedModel() {
           }
         }
       });
-      engine = await Promise.race([loadPromise, workerFailure]);
+      const loadedEngine = await Promise.race([loadPromise, workerFailure]);
+      if (attempt !== modelLoadGeneration || worker !== modelWorker) throw cancellationError();
+      engine = loadedEngine;
     } finally {
       modelWorker.removeEventListener("error", workerErrorHandler);
       modelWorker.removeEventListener("messageerror", workerMessageErrorHandler);
-      cancelModelLoad = null;
+      if (attempt === modelLoadGeneration) cancelModelLoad = null;
     }
 
+    if (attempt !== modelLoadGeneration || worker !== modelWorker) throw cancellationError();
     activeTier = tier;
     localStorage.setItem("k2x.local-ai.tier", tier);
     setProgress(100, config.label + " is ready. This browser can reuse its cached files.");
@@ -419,22 +477,30 @@ async function loadSelectedModel() {
     $("localAiRun").disabled = false;
     $("localAiUse").disabled = !lastOutput;
     $("localAiSave").disabled = !lastOutput;
-    // Cache inspection is non-critical. Do not hold the ready state hostage to it.
     refreshCacheStatus(tier).catch((error) => console.warn("K2-X cache status refresh failed:", error));
     showMessage(config.label + " activated. AI inference runs on this device.");
   } catch (error) {
-    await releaseEngine();
-    setStatus(error.message || "Could not load the model.", true);
-    setProgress(0, "Model activation failed: " + (error.message || "Unknown error."));
-    showMessage(error.message || "Could not load the local model.", true);
+    if (attempt === modelLoadGeneration) {
+      await releaseEngine();
+      if (error?.name !== "AbortError") {
+        setStatus(error.message || "Could not load the model.", true);
+        setProgress(0, "Model activation failed: " + (error.message || "Unknown error."));
+        showMessage(error.message || "Could not load the local model.", true);
+      }
+    } else {
+      try { modelWorker?.terminate(); } catch (_) {}
+    }
   } finally {
-    loading = false;
-    $("localAiLoad").disabled = false;
-    $("localAiUnload").disabled = !engine;
-    $("localAiRun").disabled = !engine || generating;
-    // Update the badge after clearing loading; otherwise it stays stuck on "Finalising model…".
-    setStatus(activeTier ? MODEL_TIERS[activeTier].label + " active · ready" : "Local AI is not loaded.");
-    syncKillButton();
+    if (attempt === modelLoadGeneration) {
+      if (modelLoadHeartbeatTimer) clearInterval(modelLoadHeartbeatTimer);
+      modelLoadHeartbeatTimer = null;
+      loading = false;
+      $("localAiLoad").disabled = !navigator.gpu;
+      $("localAiUnload").disabled = !engine;
+      $("localAiRun").disabled = !engine || generating;
+      setStatus(activeTier ? MODEL_TIERS[activeTier].label + " active · ready" : "Local AI is not loaded.");
+      syncKillButton();
+    }
   }
 }
 
