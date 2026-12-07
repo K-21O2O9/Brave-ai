@@ -1098,8 +1098,24 @@ async function runServerFallbackTask(task) {
       mode: $("editMode")?.value || "preserve",
     };
     endpoint = "/api/document/edit";
+  } else if (task.mode === "analyze" || task.mode === "ask") {
+    payload = {
+      content: task.currentDoc,
+      question: task.instruction,
+      title: $("docTitle")?.value || "Document analysis",
+    };
+    endpoint = "/api/document/analyze";
+  } else if (task.mode === "compare") {
+    payload = {
+      documentA: task.currentDoc,
+      documentB: task.secondDoc,
+      titleA: $("docTitle")?.value || "Document A",
+      titleB: "Comparison document",
+      focus: task.instruction,
+    };
+    endpoint = "/api/document/compare";
   } else {
-    throw new Error("Without WebGPU, server fallback currently supports document creation and editing. Analysis and comparison require a local model.");
+    throw new Error("This operation is not supported by the server-side document engine.");
   }
 
   // Receive the job identifier even if the user presses Kill during queueing;
