@@ -135,3 +135,8 @@ PDF.js extracts selectable PDF text and Mammoth extracts DOCX text inside the br
 ### Emergency stop
 
 The Workspace provides a **Kill AI** control beside the model controls and the document-generation form. It aborts an active research request, model-generation stream, or PDF export; terminates the WebLLM worker to release WebGPU memory; and deactivates the loaded model. It does not delete the cached model files or the document draft already in the editor.
+
+
+## Licensing and third-party notices
+
+K2-X's consolidated third-party licence inventory, model terms, coverage tracker and AI user guide are maintained in the [Docu Blend Studio shared licence archive](https://github.com/K-21O2O9/Docu-Blend-Studio/tree/main/licenses/K2-X). This is a documentation-only index; the K2-X source and application code are unchanged by that archive update. Review the coverage tracker before redistributing dependencies or model assets.
