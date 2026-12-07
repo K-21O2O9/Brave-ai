@@ -97,6 +97,7 @@ function cancellable(promise) {
 function killAI() {
   const wasActive = Boolean(loading || generating || activeOperation || engine || worker);
   if (!wasActive) return;
+  window.dispatchEvent(new Event("k2x:kill"));
   const operation = activeOperation;
   activeOperation = null;
   try { operation?.controller.abort(); } catch (_) {}
@@ -351,7 +352,8 @@ async function loadSelectedModel() {
     const cached = await refreshCacheStatus(tier);
     await releaseEngine();
     setProgress(0, cached ? "Found cached model files. Loading without a full re-download…" : "No complete cached model found. Downloading model files…");
-    worker = new Worker("/local-ai.worker.js", { type: "module", name: "K2XLocalAI" });
+    const modelWorker = new Worker("/local-ai.worker.js", { type: "module", name: "K2XLocalAI" });
+    worker = modelWorker;
 
     if (typeof MessageChannel !== "undefined") {
       const channel = new MessageChannel();
@@ -368,12 +370,12 @@ async function loadSelectedModel() {
       workerMessageErrorHandler = () => reject(new Error("The local AI worker sent an invalid message."));
       cancelModelLoad = () => reject(cancellationError());
     });
-    worker.addEventListener("error", workerErrorHandler, { once: true });
-    worker.addEventListener("messageerror", workerMessageErrorHandler, { once: true });
+    modelWorker.addEventListener("error", workerErrorHandler, { once: true });
+    modelWorker.addEventListener("messageerror", workerMessageErrorHandler, { once: true });
 
     try {
       setIndeterminateProgress(cached ? "Loading cached model and preparing WebGPU…" : "Connecting to model files and WebGPU…");
-      const loadPromise = CreateWebWorkerMLCEngine(worker, config.modelId, {
+      const loadPromise = CreateWebWorkerMLCEngine(modelWorker, config.modelId, {
         appConfig: cacheConfig(),
         initProgressCallback: (report) => {
           if (activeTransfers.size === 0) {
@@ -385,8 +387,8 @@ async function loadSelectedModel() {
       });
       engine = await Promise.race([loadPromise, workerFailure]);
     } finally {
-      worker.removeEventListener("error", workerErrorHandler);
-      worker.removeEventListener("messageerror", workerMessageErrorHandler);
+      modelWorker.removeEventListener("error", workerErrorHandler);
+      modelWorker.removeEventListener("messageerror", workerMessageErrorHandler);
       cancelModelLoad = null;
     }
 
