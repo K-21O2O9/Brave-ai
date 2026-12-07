@@ -37,6 +37,7 @@ import { generateDocument, editDocument } from './document-engine.js';
 import { sendPdf, sendDocx, extractDocument } from './document-io.js';
 import { understandRequest } from './intent.js';
 import { search } from './retrieval.js';
+import { researchWeb } from './web-research.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -88,6 +89,21 @@ export async function createApp() {
 
   app.get('/api/stats', async (req, res) => {
     res.json(await stats());
+  });
+
+  // Public-source research for the browser's local model. The server retrieves source
+  // metadata/excerpts only; document generation and reasoning remain in the user's browser.
+  app.post('/api/research', async (req, res) => {
+    try {
+      const query = String(req.body?.query || '').trim();
+      if (!query) return res.status(400).json({ error: 'A research subject is required.' });
+      if (query.length > 400) return res.status(400).json({ error: 'Research subject is too long (400 characters maximum).' });
+      const result = await researchWeb(query, { limit: req.body?.limit || 8 });
+      res.setHeader('Cache-Control', 'private, max-age=60');
+      res.json(result);
+    } catch (error) {
+      res.status(502).json({ error: error.message || 'Online research is temporarily unavailable.' });
+    }
   });
 
   // Document-first API: multi-stage creation, controlled editing, persistent versions and exports.
