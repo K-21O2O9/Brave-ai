@@ -14,11 +14,5 @@ database_id = "0d26e182-f8c2-4517-9004-2f0624dfd588"
 [triggers]
 crons = ["0 * * * *"]
 
-# Enable R2 in the Cloudflare Dashboard, create the private bucket
-# "k2x-user-files", then uncomment this binding:
-# [[r2_buckets]]
-# binding = "FILES"
-# bucket_name = "k2x-user-files"
-
-# Configure Cloudflare Email Sending after verifying a sender domain,
-# then add the send_email binding and MAIL_FROM variable.
+# File contents are stored in bounded D1 BLOB chunks.
+# No R2 binding or separate storage-provider credentials are required.
