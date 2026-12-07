@@ -960,3 +960,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
  .local-ai-buttons button{flex:1 1 130px;min-height:44px}
  .local-ai-status{overflow-wrap:anywhere}
 }
+
+/* Clear, visible model download progress */
+.local-ai-progress-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-top:1rem;color:#F5F5F5;font-size:.82rem}
+#localAiProgressPercent{font-variant-numeric:tabular-nums;color:#FF718A;font-size:.95rem}
+.local-ai-progress{margin:.45rem 0 .3rem;height:12px;background:#281018;border:1px solid #5A1428;border-radius:999px}
+.local-ai-progress::-webkit-progress-bar{background:#281018;border-radius:999px}
+.local-ai-progress::-webkit-progress-value{background:linear-gradient(90deg,#A30F2D,#FF3158);border-radius:999px;transition:width .2s ease}
+.local-ai-progress::-moz-progress-bar{background:linear-gradient(90deg,#A30F2D,#FF3158);border-radius:999px}
+.local-ai-progress-help{margin:.25rem 0 .5rem;line-height:1.45}
