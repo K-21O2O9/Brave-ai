@@ -168,7 +168,7 @@
               <p class="muted tiny">Progress updates as research, planning, writing and editorial review complete. PDF export is checked before download.</p>
             </div>
             <div class="generation-actions">
-              <button class="primary" id="createBtn" type="submit">Create with local AI <span aria-hidden="true">→</span></button>
+              <button class="primary" id="createBtn" type="submit">Create with AI <span aria-hidden="true">→</span></button>
               <button class="danger kill-ai-button" id="docKillBtn" type="button" disabled title="Immediately stop the current operation and deactivate the local model" aria-label="Kill AI and deactivate the local model"><span class="kill-ai-icon" aria-hidden="true">■</span><span>Kill AI</span></button>
             </div>
             <p class="muted tiny">The selected browser model writes the document. Online sources are retrieved separately and supplied as evidence with links.</p>
@@ -325,7 +325,7 @@
 
     <!-- DOCUMENT ANALYSIS TOOL -->
     <section class="panel" id="panel-ask">
-      <div class="page-heading"><p class="eyebrow">DOCUMENT TOOL</p><h2>Document analysis</h2><p class="muted">Open a document in the Workspace, activate a local model, then request a focused analysis. K2-X does not operate as a general-purpose chat bot.</p></div>
+      <div class="page-heading"><p class="eyebrow">DOCUMENT TOOL</p><h2>Document analysis</h2><p class="muted">Open a document in the Workspace and request a focused analysis. K2-X uses an active local model when available, or the configured server AI provider when local inference is unavailable. K2-X does not operate as a general-purpose chat bot.</p></div>
       <div class="chat" id="chat"><div class="welcome"><h3>Analyse your open document</h3><p class="muted">Ask for a summary, consistency review, key findings, missing evidence, structure assessment or a focused explanation of the current document.</p><div class="chips"><button class="chip" data-q="Summarise the document's purpose, main arguments and conclusions.">Summarise document</button><button class="chip" data-q="Identify unsupported claims, missing evidence and sections that need improvement.">Check evidence</button></div></div></div>
       <form class="composer" id="askForm"><textarea id="question" rows="1" placeholder="What should K2-X analyse in the open document?" enterkeyhint="send"></textarea><button type="submit" id="sendBtn" aria-label="Analyse document">→</button></form>
     </section>
