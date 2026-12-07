@@ -1,5 +1,27 @@
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
+
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+
+function createRequestSignal(parentSignal) {
+  const controller = new AbortController();
+  const timeoutMs = Math.max(1000, Number(process.env.AI_REQUEST_TIMEOUT_MS) || 90000);
+  const timeout = setTimeout(() => {
+    controller.abort(new DOMException('The AI request timed out.', 'TimeoutError'));
+  }, timeoutMs);
+  timeout.unref?.();
+  const forwardAbort = () => controller.abort(
+    parentSignal?.reason || new DOMException('The AI request was cancelled.', 'AbortError')
+  );
+  if (parentSignal?.aborted) forwardAbort();
+  else parentSignal?.addEventListener('abort', forwardAbort, { once: true });
+  return {
+    signal: controller.signal,
+    cleanup() {
+      clearTimeout(timeout);
+      parentSignal?.removeEventListener('abort', forwardAbort);
+    },
+  };
+}
 
 function providers() {
   const preferred = String(process.env.AI_PROVIDER || 'auto').toLowerCase();
@@ -26,10 +48,12 @@ export function aiStatus() {
 
 async function callGemini(provider, system, prompt, options = {}) {
   const url = GEMINI_BASE + encodeURIComponent(provider.model) + ':generateContent';
-  const response = await fetch(url, {
+  const request = createRequestSignal(options.signal);
+  try {
+    const response = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
-    signal: AbortSignal.timeout(Number(process.env.AI_REQUEST_TIMEOUT_MS) || 90000),
+    signal: request.signal,
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
@@ -48,14 +72,19 @@ async function callGemini(provider, system, prompt, options = {}) {
     const reason = candidate?.finishReason ? ' (finish reason: ' + candidate.finishReason + ')' : '';
     throw new Error('Gemini returned an empty response' + reason);
   }
-  return text;
+    return text;
+  } finally {
+    request.cleanup();
+  }
 }
 
 async function callGroq(provider, system, prompt, options = {}) {
-  const response = await fetch(GROQ_URL, {
+  const request = createRequestSignal(options.signal);
+  try {
+    const response = await fetch(GROQ_URL, {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + process.env.GROQ_API_KEY, 'Content-Type': 'application/json' },
-    signal: AbortSignal.timeout(Number(process.env.AI_REQUEST_TIMEOUT_MS) || 90000),
+    signal: request.signal,
     body: JSON.stringify({
       model: provider.model,
       max_completion_tokens: Math.max(512, Math.min(Number(options.maxOutputTokens) || 5000, 8192)),
@@ -74,12 +103,15 @@ async function callGroq(provider, system, prompt, options = {}) {
     const reason = choice?.finish_reason ? ' (finish reason: ' + choice.finish_reason + ')' : '';
     throw new Error('Groq returned an empty response' + reason);
   }
-  return text;
+    return text;
+  } finally {
+    request.cleanup();
+  }
 }
 
 export async function generateWithAI({
   question, context = [], history = '', mode = 'answer', title = '',
-  maxOutputTokens = 2200, temperature = 0.3, systemExtra = '',
+  maxOutputTokens = 2200, temperature = 0.3, systemExtra = '', signal,
 }) {
   const available = providers();
   if (!available.length) return { text: null, provider: null, error: 'No generative model is configured.' };
@@ -128,10 +160,11 @@ export async function generateWithAI({
   for (const provider of available) {
     try {
       const text = provider.name === 'Gemini'
-        ? await callGemini(provider, system, prompt, { maxOutputTokens, temperature })
-        : await callGroq(provider, system, prompt, { maxOutputTokens, temperature });
+        ? await callGemini(provider, system, prompt, { maxOutputTokens, temperature, signal })
+        : await callGroq(provider, system, prompt, { maxOutputTokens, temperature, signal });
       return { text, provider: provider.name, model: provider.model, error: null };
     } catch (error) {
+      if (signal?.aborted || error?.name === 'AbortError') throw error;
       errors.push(provider.name + ': ' + error.message);
     }
   }
