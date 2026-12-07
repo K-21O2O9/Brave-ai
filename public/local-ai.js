@@ -359,8 +359,8 @@ async function refreshRunAvailability() {
   if (serverReady) {
     runButton.disabled = false;
     runButton.textContent = "Run with K2-X server AI";
-    if (!navigator.gpu) {
-      setStatus("Local WebGPU is unavailable. Server-side AI is ready for document creation, editing, analysis and comparison.");
+    if (!localRuntimeAvailable()) {
+      setStatus("Local inference is unavailable in this browser. Server-side AI is ready for document creation, editing, analysis and comparison.");
     }
   } else if (!localRuntimeAvailable()) {
     runButton.disabled = true;
