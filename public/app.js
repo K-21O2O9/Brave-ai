@@ -279,7 +279,7 @@ async function generateFromBrief(event) {
         title: job.document.title || job.result?.title || topic,
         content: job.document.content,
         format: job.document.format || $('#docFormat').value,
-        wordCount: Number(job.result?.wordCount) || job.document.content.trim().split(/\\s+/).filter(Boolean).length,
+        wordCount: Number(job.result?.wordCount) || job.document.content.trim().split(/\s+/).filter(Boolean).length,
         targetWords: Number(job.result?.targetWords) || null,
         sourceCount: Number(job.result?.sourceCount) || 0,
         qualityReport: String(job.result?.qualityReport || ''),
@@ -306,11 +306,13 @@ async function generateFromBrief(event) {
       });
     }
     const wordSummary = result.wordCount.toLocaleString() + (result.targetWords ? ' of ' + result.targetWords.toLocaleString() + ' requested' : '') + ' words';
-    $('#docBadge').textContent = result.incomplete ? 'LOCAL DRAFT · REVIEW NEEDED' : 'LOCAL DRAFT · UNSAVED';
+    $('#docBadge').textContent = aiMode === 'server'
+      ? (result.incomplete ? 'SERVER DOCUMENT · REVIEW NEEDED' : 'SERVER DOCUMENT · SAVED')
+      : (result.incomplete ? 'LOCAL DRAFT · REVIEW NEEDED' : 'LOCAL DRAFT · UNSAVED');
     $('#docStatus').textContent = (result.incomplete
       ? 'Draft preserved · ' + wordSummary + '. K2-X could not satisfy every requirement; review the quality report before exporting.'
       : 'Created with ' + (aiMode === 'local' ? (window.K2XLocalAI.activeTier || 'local AI') : 'K2-X server AI') + '. ' + wordSummary + ' · ' + result.sourceCount + ' research sources. Save or export when ready.');
-    showQuality(result.qualityReport, 'Generated on this device · ' + result.sourceCount + ' research sources retrieved · ' + (result.researchNotice || ''));
+    showQuality(result.qualityReport, (aiMode === 'local' ? 'Generated on this device' : 'Generated on K2-X server') + ' · ' + result.sourceCount + ' research sources retrieved · ' + (result.researchNotice || ''));
     if (progress) progress.value = 100;
     if (progressPercent) progressPercent.textContent = result.incomplete ? 'Incomplete' : '100%';
     if (progressLabel) progressLabel.textContent = result.incomplete
@@ -521,8 +523,10 @@ $('#editForm').addEventListener('submit', async (event) => {
     renderPendingChanges();
     showComparison(original, result.content);
     showQuality(result.summary, 'Edited with ' + (aiMode === 'local' ? (window.K2XLocalAI.activeTier || 'K2-X Local AI') : 'K2-X server AI') + ' · ' + result.changedSections + ' of ' + result.totalSections + ' parts changed.');
-    $('#docBadge').textContent = 'LOCAL REVISION · UNSAVED';
-    $('#docStatus').textContent = result.summary + ' Save changes to keep this revision in your library.';
+    $('#docBadge').textContent = aiMode === 'server' ? 'SERVER REVISION · SAVED' : 'LOCAL REVISION · UNSAVED';
+    $('#docStatus').textContent = result.summary + (aiMode === 'server'
+      ? ' This server-side revision has been saved to your K2-X library.'
+      : ' Save changes to keep this revision in your library.');
     $('#editInstructions').value = '';
     toast(aiMode === 'local' ? 'Local AI edits are ready. Review the changes before saving.' : 'Server AI edits are ready. Review the changes before saving.');
   } catch (error) {
