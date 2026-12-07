@@ -560,8 +560,18 @@ async function createDocumentInternal({
   const depthConfig = DEPTH_SETTINGS[depth] || DEPTH_SETTINGS.standard;
   const sectionCount = config === MODEL_TIERS.lite ? Math.min(4, depthConfig.sections) : depthConfig.sections;
   let progressValue = 2;
-  const report = (message, progress = progressValue) => {
+  let lastUiReportAt = 0;
+  let lastUiMessage = "";
+  const report = (message, progress = progressValue, force = false) => {
     progressValue = Math.max(progressValue, Math.min(99, Number(progress) || 0));
+    const now = Date.now();
+    // Streaming token callbacks can arrive many times per second. Throttle DOM work
+    // so lower-memory phones are not forced to repaint the progress panel per token.
+    if (!force && message === lastUiMessage && now - lastUiReportAt < 180) return;
+    if (!force && now - lastUiReportAt < 180 && progressValue === report.lastProgress) return;
+    lastUiReportAt = now;
+    lastUiMessage = message;
+    report.lastProgress = progressValue;
     if ($("docStatus")) $("docStatus").textContent = message;
     if (typeof onProgress === "function") onProgress({ message, progress: progressValue });
   };
@@ -639,7 +649,7 @@ async function createDocumentInternal({
     console.warn("K2-X local editorial review skipped:", error);
   }
 
-  report("Local document is complete. Review it before saving or exporting.", 100);
+  report("Local document is complete. Review it before saving or exporting.", 99, true);
   return {
     title,
     content,
