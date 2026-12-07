@@ -150,6 +150,12 @@ async function generateFromBrief(event) {
   $('#docStatus').textContent = 'The selected model will plan, write and review this document on your device.';
   showTab('create');
 
+  const progress = $('#docGenerationProgress');
+  const progressLabel = $('#docGenerationLabel');
+  const progressPercent = $('#docGenerationPercent');
+  if (progress) progress.value = 0;
+  if (progressLabel) progressLabel.textContent = 'Preparing document…';
+  if (progressPercent) progressPercent.textContent = '0%';
   try {
     const result = await window.K2XLocalAI.createDocument({
       topic,
@@ -159,9 +165,16 @@ async function generateFromBrief(event) {
       format: $('#docFormat').value,
       instructions: $('#docRequirements').value.trim(),
       useInternet: $('#docUseInternet')?.checked !== false,
-      onProgress: (message) => {
+      onProgress: (update) => {
+        const message = typeof update === 'string' ? update : (update?.message || 'Generating document…');
+        const percent = typeof update === 'object' && Number.isFinite(update?.progress) ? Math.max(0, Math.min(99, update.progress)) : null;
         $('#docStatus').textContent = message;
         button.textContent = message.length > 42 ? message.slice(0, 39) + '…' : message;
+        if (progressLabel) progressLabel.textContent = message;
+        if (percent !== null && progress) {
+          progress.value = percent;
+          if (progressPercent) progressPercent.textContent = Math.round(percent) + '%';
+        }
       }
     });
 
@@ -173,9 +186,46 @@ async function generateFromBrief(event) {
     $('#docStatus').textContent = 'Created with ' + (window.K2XLocalAI.activeTier || 'local AI') + '. ' +
       result.wordCount.toLocaleString() + ' words · ' + result.sourceCount + ' online sources. Save or export when ready.';
     showQuality(result.qualityReport, 'Generated on this device · ' + result.sourceCount + ' research sources retrieved · ' + (result.researchNotice || ''));
-    toast('Document created by the local K2-X model. Review before use.');
+    if (progress) progress.value = 100;
+    if (progressPercent) progressPercent.textContent = '100%';
+    if (progressLabel) progressLabel.textContent = 'Document content generated and reviewed.';
+    if (result.format === 'pdf') {
+      try {
+        $('#docStatus').textContent = 'Creating your PDF file…';
+        const headers = { 'Content-Type': 'application/json' };
+        if (state.accessKey) headers['x-k2-x-key'] = state.accessKey;
+        const response = await fetch('/api/document/export/pdf', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ title: result.title, content: result.content })
+        });
+        if (!response.ok) {
+          const detail = await response.text().catch(() => '');
+          throw new Error(detail.slice(0, 240) || 'PDF export failed (' + response.status + ').');
+        }
+        const blob = await response.blob();
+        const signature = new TextDecoder().decode(await blob.slice(0, 4).arrayBuffer());
+        if (signature !== '%PDF' || blob.size < 500) throw new Error('The export service did not return a valid PDF file.');
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = (result.title || 'K2-X-document').replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() + '.pdf';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        $('#docStatus').textContent = 'PDF created successfully · ' + blob.size.toLocaleString() + ' bytes. Your editable draft is also open below.';
+        toast('Your professional PDF has been generated.');
+      } catch (pdfError) {
+        $('#docStatus').textContent = 'Document text was generated and is open in the editor, but PDF export failed: ' + pdfError.message;
+        toast('Document created, but PDF export failed: ' + pdfError.message, true);
+      }
+    } else {
+      toast('Document created by the local K2-X model. Review before use.');
+    }
   } catch (error) {
     $('#docStatus').textContent = error.message;
+    if (progressLabel) progressLabel.textContent = 'Generation stopped: ' + error.message;
     toast(error.message, true);
   } finally {
     button.disabled = false;
