@@ -2,7 +2,7 @@
   "use strict";
   const script = document.currentScript;
   if (!script || document.getElementById("k2id-launcher")) return;
-  const SUPABASE_URL = String(script.dataset.supabaseUrl || "").replace(/\\/+$/, "");
+  const SUPABASE_URL = String(script.dataset.supabaseUrl || "").replace(/\/+$/, "");
   const SUPABASE_KEY = String(script.dataset.supabaseKey || "");
   const BUCKET = "studio-shared";
   const APP = script.dataset.app === "docu-blend" ? "docu-blend" : "k2-x";
@@ -23,8 +23,8 @@
     return n;
   };
   const bytes = n => n < 1024 ? n+" B" : n < 1048576 ? (n/1024).toFixed(1)+" KB" : (n/1048576).toFixed(1)+" MB";
-  const date = n => new Date(Number(n)*1000).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
-  const days = n => Math.max(0,Math.ceil((Number(n)*1000-Date.now())/86400000));
+  const date = n => new Date(Number.isFinite(Number(n)) && String(n).trim()!=="" ? Number(n)*1000 : n).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
+  const days = n => Math.max(0,Math.ceil((new Date(Number.isFinite(Number(n)) && String(n).trim()!=="" ? Number(n)*1000 : n).getTime()-Date.now())/86400000));
   const readSession = () => { try { return JSON.parse(localStorage.getItem(KEY)||"null"); } catch { return null; } };
   const setToken = data => {
     if (!data || !data.access_token) return;
@@ -161,7 +161,7 @@
     if(!confirm("Delete "+file.file_name+" from shared storage?"))return;
     button.disabled=true;
     try{
-      await api("/storage/v1/object",{method:"DELETE",json:{prefixes:[file.object_path]}});
+      await api("/storage/v1/object/"+BUCKET,{method:"DELETE",json:{prefixes:[file.object_path]}});
       await api("/rest/v1/studio_files?id=eq."+encodeURIComponent(file.id),{method:"DELETE"});
       say("File deleted. Your shared allowance has been updated.","success");await refresh();
     }catch(e){say(e.message,"error");button.disabled=false;}
@@ -262,7 +262,7 @@
       await refresh();
     }catch(e){
       if(objectPath){
-        await api("/storage/v1/object",{method:"DELETE",json:{prefixes:[objectPath]}}).catch(()=>{});
+        await api("/storage/v1/object/"+BUCKET,{method:"DELETE",json:{prefixes:[objectPath]}}).catch(()=>{});
         await deleteReservation(id);
       }
       say(e.message,"error");
