@@ -79,19 +79,19 @@ async function callGroq(provider, system, prompt, options = {}) {
 
 export async function generateWithAI({
   question, context = [], history = '', mode = 'answer', title = '',
-  maxOutputTokens = 3200, temperature = 0.3, systemExtra = '',
+  maxOutputTokens = 2200, temperature = 0.3, systemExtra = '',
 }) {
   const available = providers();
   if (!available.length) return { text: null, provider: null, error: 'No generative model is configured.' };
 
   const strictProject = /\b(my|our)\s+(repo|repository|project|code|website|app)|\b(in|inside)\s+(K2-X|Docu-Blend|Bloodbound|TITAN)|\b(this|the)\s+(repository|codebase|code|project)\b/i.test(question);
-  const compactHistory = String(history || '').slice(-5000);
-  const compactQuestion = String(question || '').slice(0, 48000);
+  const compactHistory = String(history || '').slice(-2200);
+  const compactQuestion = String(question || '').slice(0, 18000);
   const compactContext = [];
-  let contextBudget = 10000;
-  for (const item of (Array.isArray(context) ? context : []).slice(0, 5)) {
+  let contextBudget = 6200;
+  for (const item of (Array.isArray(context) ? context : []).slice(0, 4)) {
     if (contextBudget <= 0) break;
-    const text = String(item?.text || '').slice(0, Math.min(2400, contextBudget));
+    const text = String(item?.text || '').slice(0, Math.min(1550, contextBudget));
     if (!text.trim()) continue;
     compactContext.push({ title: String(item?.title || 'Untitled source').slice(0, 140), source: String(item?.source || 'knowledge base').slice(0, 180), text });
     contextBudget -= text.length;
