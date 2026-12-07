@@ -435,20 +435,87 @@ async function saveCurrentDocument(silent = false) {
 }
 $('#saveDocBtn').addEventListener('click',async()=>{try{await saveCurrentDocument();}catch(error){toast(error.message,true);}});
 async function exportCurrentDocument() {
-  const format=$('#docExportFormat').value; const title=$('#docTitle').value.trim() || 'K2-X Document'; const content=$('#docContent').value;
-  if (!content.trim()) return toast('There is no document to export.',true);
-  const headers={'Content-Type':'application/json'}; if (state.accessKey) headers['x-k2-x-key']=state.accessKey;
-  const response=await fetch('/api/document/export/' + encodeURIComponent(format),{method:'POST',headers,body:JSON.stringify({title,content})});
-  if (response.status===401) {
-    const key=prompt('Enter your K2-X access key:');
-    if(key){state.accessKey=key.trim();localStorage.setItem('k2-x.key',state.accessKey);return exportCurrentDocument();}
-    throw new Error('Locked. Access key required.');
+  if (activePdfExportController) return toast('An export is already running.', true);
+  const format = $('#docExportFormat').value.toLowerCase();
+  const title = $('#docTitle').value.trim() || 'K2-X Document';
+  const content = $('#docContent').value;
+  const button = $('#exportDocBtn');
+  if (!content.trim()) return toast('There is no document content to export.', true);
+
+  const controller = new AbortController();
+  activePdfExportController = controller;
+  const originalLabel = button?.textContent || 'Export';
+  if (button) {
+    button.disabled = true;
+    button.textContent = 'Preparing…';
   }
-  if(!response.ok){const error=await response.json().catch(()=>({}));throw new Error(error.error || 'Export failed.');}
-  const blob=await response.blob(); const objectUrl=URL.createObjectURL(blob); const link=document.createElement('a');
-  link.href=objectUrl;link.download=title.replace(/[^a-z0-9-_]+/gi,'-').replace(/^-|-$/g,'').toLowerCase()+'.'+(format==='markdown'?'md':format);
-  document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),2000);
-  toast('Document exported as ' + format.toUpperCase() + '.');
+  $('#docStatus').textContent = 'Preparing ' + format.toUpperCase() + ' export…';
+
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (state.accessKey) headers['x-k2-x-key'] = state.accessKey;
+    const response = await fetch('/api/document/export/' + encodeURIComponent(format), {
+      method: 'POST',
+      headers,
+      signal: controller.signal,
+      body: JSON.stringify({ title, content }),
+    });
+    if (response.status === 401) {
+      const key = prompt('Enter your K2-X access key:');
+      if (key) {
+        state.accessKey = key.trim();
+        localStorage.setItem('k2-x.key', state.accessKey);
+        activePdfExportController = null;
+        return await exportCurrentDocument();
+      }
+      throw new Error('Locked. Access key required.');
+    }
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Export failed (' + response.status + ').');
+    }
+
+    $('#docStatus').textContent = 'Validating the generated file…';
+    const blob = await response.blob();
+    if (!blob || blob.size === 0) throw new Error('The export returned an empty file. Your document has been preserved; try again.');
+    const signature = new Uint8Array(await blob.slice(0, 8).arrayBuffer());
+    if (format === 'pdf') {
+      const magic = String.fromCharCode(...signature.slice(0, 5));
+      if (magic !== '%PDF-') throw new Error('The server response is not a valid PDF file. No download was started.');
+    } else if (format === 'docx') {
+      if (signature[0] !== 0x50 || signature[1] !== 0x4b) {
+        throw new Error('The server response is not a valid DOCX archive. No download was started.');
+      }
+    }
+    if (controller.signal.aborted) throw new DOMException('Export cancelled.', 'AbortError');
+
+    const safeName = title.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'k2-x-document';
+    const extension = format === 'markdown' ? 'md' : format;
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = safeName + '.' + extension;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 2000);
+    $('#docStatus').textContent = 'Export verified · ' + format.toUpperCase() + ' · ' + blob.size.toLocaleString() + ' bytes.';
+    toast('Document exported and file integrity checked (' + format.toUpperCase() + ').');
+  } catch (error) {
+    if (error?.name === 'AbortError') {
+      $('#docStatus').textContent = 'Export cancelled. Your document is preserved.';
+      toast('Export cancelled.');
+    } else {
+      $('#docStatus').textContent = 'Export failed · ' + (error.message || 'Unknown error');
+      toast(error.message || 'Export failed.', true);
+    }
+  } finally {
+    if (activePdfExportController === controller) activePdfExportController = null;
+    if (button) {
+      button.disabled = false;
+      button.textContent = originalLabel;
+    }
+  }
 }
 $('#exportDocBtn').addEventListener('click',()=>exportCurrentDocument().catch((error)=>toast(error.message,true)));
 
