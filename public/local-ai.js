@@ -76,6 +76,11 @@ let modelLoadHeartbeatTimer = null;
 let modelLoadLastProgressAt = 0;
 let activeServerJobId = null;
 
+function localRuntimeAvailable() {
+  const capabilities = inspectDeviceCapabilities();
+  return capabilities.webgpu && capabilities.workers && capabilities.webAssembly;
+}
+
 function cancellationError() {
   const error = new Error("Stopped by user.");
   error.name = "AbortError";
@@ -158,7 +163,7 @@ function killAI() {
   progressPort = null;
   $("localAiUnload").disabled = true;
   $("localAiRun").disabled = true;
-  $("localAiLoad").disabled = !navigator.gpu;
+  $("localAiLoad").disabled = !localRuntimeAvailable();
   $("localAiBadge").textContent = "Local AI · stopped";
   $("localAiBadge").classList.remove("is-error");
   setProgress(0, "Stopped safely. Model deactivated and GPU worker terminated.");
@@ -322,10 +327,11 @@ function inspectDevice() {
   if (!rememberedTier && recommendation.tier && tierSelect) {
     tierSelect.value = recommendation.tier;
   }
-  if (!capabilities.webgpu) {
+  if (!capabilities.webgpu || !capabilities.workers || !capabilities.webAssembly) {
     $("localAiLoad").disabled = true;
+    const missing = !capabilities.webgpu ? "WebGPU" : !capabilities.workers ? "Web Workers" : "WebAssembly";
     setStatus(
-      "WebGPU is not available in this browser, so local models cannot run here. K2-X will check whether server-side document creation or editing is configured.",
+      missing + " is unavailable in this browser, so local models cannot run here. K2-X will check its server-side AI fallback.",
       false
     );
     return;
@@ -356,7 +362,7 @@ async function refreshRunAvailability() {
     if (!navigator.gpu) {
       setStatus("Local WebGPU is unavailable. Server-side AI is ready for document creation, editing, analysis and comparison.");
     }
-  } else if (!navigator.gpu) {
+  } else if (!localRuntimeAvailable()) {
     runButton.disabled = true;
     runButton.textContent = "AI unavailable in this browser";
     setStatus("This browser has no WebGPU support and no server-side AI provider is configured. Configure Gemini or Groq on the K2-X server, or use a compatible WebGPU browser.", true);
@@ -390,8 +396,8 @@ async function loadSelectedModel() {
   const tier = $("localAiTier").value;
   const config = MODEL_TIERS[tier];
   if (!config) return setStatus("Choose a valid model tier.", true);
-  if (!navigator.gpu) {
-    setStatus("WebGPU is unavailable. Local model activation is not supported in this browser.", true);
+  if (!localRuntimeAvailable()) {
+    setStatus("This browser does not provide all required WebGPU, Worker and WebAssembly capabilities.", true);
     return;
   }
 
@@ -525,7 +531,7 @@ async function loadSelectedModel() {
       if (modelLoadHeartbeatTimer) clearInterval(modelLoadHeartbeatTimer);
       modelLoadHeartbeatTimer = null;
       loading = false;
-      $("localAiLoad").disabled = !navigator.gpu;
+      $("localAiLoad").disabled = !localRuntimeAvailable();
       $("localAiUnload").disabled = !engine;
       $("localAiRun").disabled = !engine || generating;
       $("localAiRun").textContent = engine ? "Run local AI" : "Checking available AI…";
