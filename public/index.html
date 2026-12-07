@@ -167,7 +167,10 @@
               <progress id="docGenerationProgress" class="local-ai-progress" max="100" value="0" aria-label="Live document generation progress"></progress>
               <p class="muted tiny">Progress updates as research, planning, writing and editorial review complete. PDF export is checked before download.</p>
             </div>
-            <button class="primary full" id="createBtn" type="submit">Create with local AI <span aria-hidden="true">→</span></button>
+            <div class="generation-actions">
+              <button class="primary" id="createBtn" type="submit">Create with local AI <span aria-hidden="true">→</span></button>
+              <button class="danger" id="docKillBtn" type="button" disabled title="Stop the current operation and unload the local model">Kill AI</button>
+            </div>
             <p class="muted tiny">The selected browser model writes the document. Online sources are retrieved separately and supplied as evidence with links.</p>
           </form>
         </section>
