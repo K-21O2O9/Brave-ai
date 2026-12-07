@@ -66,7 +66,7 @@ function compactSources(sources = []) {
       source: cleanText(source?.source || 'connected knowledge', 180),
       authors: cleanText(source?.authors || '', 240),
       year: cleanText(source?.year || '', 12),
-      url: /^https?:\\/\\//i.test(rawUrl) ? rawUrl.slice(0, 1000) : '',
+      url: /^https?:\/\//i.test(rawUrl) ? rawUrl.slice(0, 1000) : '',
       text: excerpt,
     });
     budget -= excerpt.length;
