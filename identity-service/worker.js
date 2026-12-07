@@ -369,6 +369,26 @@ async function handleAuth(path, request, env, url) {
     return json(request, env, { ok: true, message: "Your password has been updated. Sign in again." });
   }
 
+  if (path === "/api/auth/verify" && request.method === "POST") {
+    if (!(await rateLimit(request, env, "verify", 8, 900))) return json(request, env, { error: "Too many verification attempts. Try again later." }, 429);
+    const body = await request.json().catch(() => ({}));
+    const token = String(body.token || "");
+    if (token.length < 32 || token.length > 128 || !/^[A-Za-z0-9_-]+$/.test(token)) {
+      return json(request, env, { error: "This verification link is invalid or expired." }, 400);
+    }
+    const row = await env.DB.prepare(
+      "SELECT t.id AS token_id,t.user_id FROM email_tokens t JOIN users u ON u.id=t.user_id " +
+      "WHERE t.token_hash=? AND t.purpose='verify' AND t.used_at IS NULL AND t.expires_at>? AND u.status='active' LIMIT 1"
+    ).bind(await sha256(token), nowSeconds()).first();
+    if (!row) return json(request, env, { error: "This verification link is invalid or expired. Request a new one from the app." }, 400);
+    const now = nowSeconds();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE email_tokens SET used_at=? WHERE id=? AND used_at IS NULL").bind(now, row.token_id),
+      env.DB.prepare("UPDATE users SET email_verified=1,verified_at=? WHERE id=? AND status='active'").bind(now, row.user_id)
+    ]);
+    return json(request, env, { ok: true, message: "Your email is verified. You can now sign in." });
+  }
+
   if (path === "/api/auth/logout" && request.method === "POST") {
     const session = await getSession(request, env);
     if (session) await env.DB.prepare("DELETE FROM user_sessions WHERE id=?").bind(session.session_id).run();
@@ -423,7 +443,9 @@ async function handleStorage(path, request, env) {
     if (!app) return json(request, env, { error: "The requesting application is not recognized." }, 400);
     const length = Number(request.headers.get("Content-Length") || 0);
     if (length > MAX_UPLOAD) return json(request, env, { error: "A file cannot exceed 50 MiB." }, 413);
-    const fileName = cleanFileName(decodeURIComponent(request.headers.get("X-File-Name") || "file"));
+    let rawFileName = request.headers.get("X-File-Name") || "file";
+    try { rawFileName = decodeURIComponent(rawFileName); } catch { return json(request, env, { error: "The file name is invalid." }, 400); }
+    const fileName = cleanFileName(rawFileName);
     const extension = fileName.includes(".") ? fileName.split(".").pop().toLowerCase() : "";
     if (!ALLOWED_EXTENSIONS.has(extension)) return json(request, env, { error: "This file type is not supported for shared storage." }, 415);
     const contentType = MIME_BY_EXTENSION[extension];
@@ -507,18 +529,19 @@ function escapeURIComponentChar(char) {
 }
 async function handleVerification(request, env, url) {
   const token = url.searchParams.get("token") || "";
-  if (token.length < 32 || token.length > 128) return html("<!doctype html><title>Verification link unavailable</title><p>This verification link is invalid or expired.</p>", 400);
-  const row = await env.DB.prepare(
-    "SELECT t.id AS token_id,t.user_id,u.email FROM email_tokens t JOIN users u ON u.id=t.user_id " +
-    "WHERE t.token_hash=? AND t.purpose='verify' AND t.used_at IS NULL AND t.expires_at>? LIMIT 1"
-  ).bind(await sha256(token), nowSeconds()).first();
-  if (!row) return html("<!doctype html><title>Verification link unavailable</title><p>This verification link is invalid or expired. Request a new one from the app.</p>", 400);
-  const now = nowSeconds();
-  await env.DB.batch([
-    env.DB.prepare("UPDATE email_tokens SET used_at=? WHERE id=? AND used_at IS NULL").bind(now, row.token_id),
-    env.DB.prepare("UPDATE users SET email_verified=1,verified_at=? WHERE id=? AND status='active'").bind(now, row.user_id)
-  ]);
-  return html("<!doctype html><html lang='en'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Email verified</title><body style='margin:0;background:#0b0b0f;color:#f5f5f5;font:16px system-ui;display:grid;min-height:100vh;place-items:center'><main style='max-width:520px;margin:24px;padding:32px;border:1px solid #451323;border-radius:18px;background:#15151b'><p style='color:#ff718a;font-weight:700'>K210209♤ STUDIOS</p><h1>Email verified</h1><p>Your account is verified. Return to Docu Blend Studio or K2-X and sign in.</p><a style='color:#ff718a' href='https://k2-x.onrender.com'>Open K2-X</a></main></body></html>");
+  if (token.length < 32 || token.length > 128 || !/^[A-Za-z0-9_-]+$/.test(token)) {
+    return html("<!doctype html><title>Verification link unavailable</title><p>This verification link is invalid or expired. Request a new one from your account panel.</p>", 400);
+  }
+  const tokenJson = JSON.stringify(token);
+  const page = "<!doctype html><html lang='en'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Verify email · K210209♤ Studios</title>" +
+    "<body style='margin:0;background:#0b0b0f;color:#f5f5f5;font:16px system-ui;display:grid;min-height:100vh;place-items:center'>" +
+    "<main style='max-width:520px;width:calc(100% - 40px);padding:30px;border:1px solid #451323;border-radius:18px;background:#15151b'>" +
+    "<p style='color:#ff718a;font-weight:700;letter-spacing:.15em'>K210209♤ STUDIOS</p><h1>Verify your email</h1>" +
+    "<p style='color:#b9adb3;line-height:1.6'>Confirm this action to activate your account. The verification link can only be used once.</p>" +
+    "<button id='verify' style='min-height:46px;width:100%;border:1px solid #e34b6c;border-radius:11px;background:#9e1638;color:white;font-weight:700'>Confirm email address</button>" +
+    "<p id='status' role='status' aria-live='polite' style='color:#ffb2c2;line-height:1.5'></p></main>" +
+    "<script>const token=" + tokenJson + ";const b=document.getElementById('verify'),s=document.getElementById('status');b.addEventListener('click',async()=>{b.disabled=true;s.textContent='Verifying…';try{const r=await fetch('/api/auth/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})});const d=await r.json();if(!r.ok)throw Error(d.error||'Verification failed.');b.textContent='Email verified';s.textContent=d.message;}catch(e){s.textContent=e.message;b.disabled=false;}});</script></body></html>";
+  return html(page);
 }
 async function runCleanup(env) {
   const started = nowSeconds();
