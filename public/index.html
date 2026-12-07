@@ -42,6 +42,62 @@
         <div class="engine-pill"><span class="engine-light"></span> AI engine</div>
       </div>
 
+      <section class="card local-ai-card" id="localAiCard" aria-labelledby="localAiHeading">
+        <div class="local-ai-header">
+          <div class="section-title">
+            <span class="section-icon">✦</span>
+            <div><h3 id="localAiHeading">K2-X Local AI</h3><p class="muted small">Run document AI on this device with WebGPU. No AI API key required.</p></div>
+          </div>
+          <span class="local-ai-badge" id="localAiBadge">Local AI · not loaded</span>
+        </div>
+        <div class="local-ai-controls">
+          <label class="local-ai-tier-label">AI engine
+            <select id="localAiTier">
+              <option value="lite">Lite · SmolLM2 360M · ~580 MB GPU memory</option>
+              <option value="standard">Standard · SmolLM2 1.7B · ~1.77 GB GPU memory</option>
+              <option value="pro">Pro · Llama 3.1 8B · ~5.0 GB GPU memory</option>
+            </select>
+          </label>
+          <div class="local-ai-buttons">
+            <button class="primary" id="localAiLoad" type="button">Download &amp; activate</button>
+            <button class="secondary" id="localAiUnload" type="button" disabled>Unload</button>
+          </div>
+        </div>
+        <p class="muted tiny" id="localAiTierDescription"></p>
+        <progress id="localAiProgress" class="local-ai-progress" max="100" value="0"></progress>
+        <p class="muted small local-ai-status" id="localAiStatus" aria-live="polite">Checking this browser for WebGPU…</p>
+        <div class="local-ai-task">
+          <div class="local-ai-task-grid">
+            <label>Task
+              <select id="localAiMode">
+                <option value="create">Create a document</option>
+                <option value="analyze">Analyze current document</option>
+                <option value="edit">Edit current document</option>
+                <option value="compare">Compare two documents</option>
+                <option value="ask">Ask about current document</option>
+              </select>
+            </label>
+            <label>Instruction
+              <textarea id="localAiPrompt" rows="2" placeholder="Describe what K2-X should create, analyse, compare or change…"></textarea>
+            </label>
+          </div>
+          <label>Second document / reference text <span class="optional">Optional · required for comparison</span>
+            <textarea id="localAiReference" rows="3" placeholder="Paste a second document or supporting text here…"></textarea>
+          </label>
+          <button class="primary" id="localAiRun" type="button" disabled>Run local AI</button>
+        </div>
+        <div class="local-ai-result" id="localAiResult" hidden>
+          <div class="row between"><strong>Local AI result</strong><span class="muted tiny" id="localAiOutputStatus" aria-live="polite"></span></div>
+          <textarea id="localAiOutput" rows="10" spellcheck="true" placeholder="The local model's response will appear here…"></textarea>
+          <div class="local-ai-buttons result-buttons">
+            <button class="secondary" id="localAiUse" type="button" disabled>Use in editor</button>
+            <button class="secondary" id="localAiDownload" type="button">Download .md</button>
+            <button class="primary" id="localAiSave" type="button" disabled>Save to library</button>
+          </div>
+          <p class="muted tiny">Generation stays on this device. Saving to the K2-X library uploads the document text to your K2-X server.</p>
+        </div>
+      </section>
+
       <div class="workspace-grid">
         <section class="card create-card">
           <div class="section-title"><span class="section-icon">✦</span><div><h3>Create a document</h3><p class="muted small">Multi-stage planning, writing and review</p></div></div>
@@ -260,5 +316,6 @@
   <footer class="studio-mark">Made by <strong>K210209♤ Studios</strong></footer>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="/app.js" defer></script>
+  <script type="module" src="/local-ai.js"></script>
 </body>
 </html>
