@@ -1,5 +1,6 @@
 import { generateWithAI } from './ai.js';
 import { countDocumentWords } from '../public/engine/word-count.js';
+import { runShortDocumentPipeline, MAX_CORRECTION_ATTEMPTS } from '../public/engine/document-pipeline.js';
 
 const DEPTH = {
   concise: { sections: 5, words: 900, tokens: 3800 },
@@ -12,7 +13,7 @@ function cleanText(value, max = 100000) {
   return String(value ?? '').replace(/\u0000/g, '').trim().slice(0, max);
 }
 
-async function runStage(prompt, { system = '', maxOutputTokens = 4500, temperature = 0.25 } = {}) {
+async function runStage(prompt, { system = '', maxOutputTokens = 4500, temperature = 0.25, signal } = {}) {
   const result = await generateWithAI({
     question: prompt,
     context: [],
@@ -21,6 +22,7 @@ async function runStage(prompt, { system = '', maxOutputTokens = 4500, temperatu
     systemExtra: system,
     maxOutputTokens,
     temperature,
+    signal,
   });
   if (!result.text) throw new Error(result.error || 'The AI provider could not complete this document operation.');
   return result;
@@ -83,6 +85,8 @@ export async function generateDocument({
   format = 'pdf',
   instructions = '',
   sources = [],
+  targetWords = null,
+  signal,
   onProgress = async () => {},
 }) {
   const subject = cleanText(topic, 1200);
@@ -91,6 +95,69 @@ export async function generateDocument({
   const selectedSources = compactSources(sources);
   const context = sourceBlock(selectedSources);
   const sourceIndex = selectedSources.map((source, index) => `[S${index + 1}] ${source.title} — ${source.source}`).join('\n') || 'No connected source excerpts were supplied.';
+  const requestedWords = Number(targetWords);
+  if (Number.isInteger(requestedWords) && requestedWords >= 25 && requestedWords <= 650) {
+    let provider = null;
+    let model = null;
+    const complete = async (system, prompt, maxOutputTokens, temperature) => {
+      if (signal?.aborted) throw signal.reason || new DOMException('Operation cancelled.', 'AbortError');
+      const generated = await generateWithAI({
+        question: prompt,
+        context: [],
+        mode: 'custom',
+        title: 'short document',
+        systemExtra: system,
+        maxOutputTokens,
+        temperature,
+        signal,
+      });
+      if (!generated.text) throw new Error(generated.error || 'The AI provider could not complete this document operation.');
+      provider = generated.provider || provider;
+      model = generated.model || model;
+      return generated.text;
+    };
+    const result = await runShortDocumentPipeline({
+      subject,
+      documentType,
+      audience,
+      instructions,
+      targetWords: requestedWords,
+      depth,
+      format,
+      sourceContext: context,
+      researchAttempted: selectedSources.length > 0,
+      complete,
+      maxDraftTokens: Math.min(1600, Math.max(500, Math.ceil(requestedWords * 2.5) + 180)),
+      maxRepairTokens: Math.min(1800, Math.max(550, Math.ceil(requestedWords * 2.7) + 220)),
+      maxCorrections: MAX_CORRECTION_ATTEMPTS,
+      onProgress: ({ progress, message }) => onProgress({ progress, step: message }),
+    });
+    if (signal?.aborted) throw signal.reason || new DOMException('Operation cancelled.', 'AbortError');
+    const references = selectedSources.length
+      ? `\n\n## References\n\n${selectedSources.map((source, index) => `[${index + 1}] ${source.title} — ${source.source}`).join('\n')}`
+      : '';
+    const content = `# ${result.title || subject}\n\n${result.body}${references}`;
+    const exact = result.status === 'complete' && countDocumentWords(content) === requestedWords;
+    await onProgress({ progress: 96, step: exact ? 'Exact word count verified' : 'Preserving draft with unresolved quality checks' });
+    return {
+      title: result.title || subject,
+      content,
+      format,
+      provider,
+      model,
+      outline: `# ${result.title || subject}\n\n## ${documentType}`,
+      qualityReport: exact
+        ? `Word count verified: exactly ${requestedWords} words in the main body. The title and references are excluded. Editorial validation passed.`
+        : `The document was preserved but could not satisfy every requirement. Actual main-body count: ${countDocumentWords(content)}. ${(result.issues || []).join(' ')}`,
+      sourceCount: selectedSources.length,
+      reviewStatus: exact ? 'exact-word-count-and-editorial-validation-passed' : 'incomplete-review-requires-user-check',
+      wordCount: countDocumentWords(content),
+      targetWords: requestedWords,
+      status: exact ? 'complete' : 'incomplete',
+      issues: result.issues || [],
+      corrections: result.corrections || [],
+    };
+  }
   const brief = [
     `Subject: ${subject}`,
     `Document type: ${cleanText(documentType, 80)}`,
@@ -128,7 +195,10 @@ export async function generateDocument({
     model = result.model || model;
   }
 
-  const content = `# ${title}\n\n${written.join('\n\n')}\n\n## References and source notes\n\n${selectedSources.length ? selectedSources.map((s, i) => `[${i + 1}] ${s.title || 'Untitled'} — ${s.source || 'Connected K2-X knowledge source'}`).join('\n') : 'No external references were supplied or independently verified for this document. Verify specialist and time-sensitive claims against primary literature before formal publication.'}`;
+  const referenceBlock = selectedSources.length
+    ? `\n\n## References and source notes\n\n${selectedSources.map((s, i) => `[${i + 1}] ${s.title || 'Untitled'} — ${s.source || 'Connected K2-X knowledge source'}`).join('\n')}`
+    : '';
+  const content = `# ${title}\n\n${written.join('\n\n')}${referenceBlock}`;
 
   await onProgress({ progress: 86, step: 'Running editorial quality review' });
   const review = await runStage(
