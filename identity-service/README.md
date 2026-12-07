@@ -15,6 +15,7 @@ The existing K2-X Neon database and document/AI features are intentionally uncha
 - One permanent UUID per user.
 - Email + password; verified email required for login.
 - One 50 MiB (52,428,800 byte) allocation shared across both applications.
+- A 400 MiB aggregate storage ceiling is enforced for this free D1 database, leaving headroom below its 500 MB database limit. The current single-database setup therefore supports a small pilot, not unlimited growth.
 - Each file expires 7 days after upload begins. A warning is sent within 24 hours of expiry when email delivery is available.
 - Files are divided into 1,500,000-byte chunks to stay below Cloudflare D1's 2,000,000-byte maximum BLOB/row size.
 - Upload reservations are created before bytes are accepted. A file becomes visible only after all expected chunks have been stored.
@@ -38,7 +39,7 @@ Required for verified accounts:
 
 Other configuration:
 - `APP_ORIGINS`: comma-separated exact production and local app origins. The Worker source allowlist includes the known Render app URLs and localhost development origins.
-- `platform_capacity_bytes`: optional configured aggregate ceiling. Leave zero/unset to report provider-managed capacity without inventing a global capacity figure.
+- `platform_capacity_bytes`: initialized to 419,430,400 bytes (400 MiB) to keep file reservations below the Cloudflare D1 free-database size limit. Increase only after changing the storage architecture or plan capacity.
 
 ## API
 - POST `/api/auth/register`, `/login`, `/resend`, `/forgot`, `/reset`, `/logout`
