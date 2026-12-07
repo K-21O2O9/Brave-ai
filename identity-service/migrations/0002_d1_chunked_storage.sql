@@ -9,3 +9,15 @@ CREATE TABLE IF NOT EXISTS storage_upload_chunks (
   PRIMARY KEY(file_id, chunk_index)
 );
 CREATE INDEX IF NOT EXISTS idx_storage_chunks_created ON storage_upload_chunks(created_at);
+
+-- Cap aggregate file reservations below the free-tier D1 database ceiling.
+INSERT OR IGNORE INTO platform_settings(setting_key,setting_value,updated_at)
+VALUES('platform_capacity_bytes','419430400',unixepoch());
+UPDATE platform_settings SET setting_value='419430400',updated_at=unixepoch()
+WHERE setting_key='platform_capacity_bytes' AND CAST(setting_value AS INTEGER)=0;
+CREATE TRIGGER IF NOT EXISTS storage_platform_capacity_guard BEFORE INSERT ON storage_files
+WHEN NEW.status='uploading'
+ AND COALESCE((SELECT CAST(setting_value AS INTEGER) FROM platform_settings WHERE setting_key='platform_capacity_bytes'),0)>0
+ AND COALESCE((SELECT SUM(size_bytes) FROM storage_files WHERE status IN ('active','uploading')),0)+NEW.size_bytes >
+     (SELECT CAST(setting_value AS INTEGER) FROM platform_settings WHERE setting_key='platform_capacity_bytes')
+BEGIN SELECT RAISE(ABORT,'PLATFORM_STORAGE_LIMIT_EXCEEDED'); END;
