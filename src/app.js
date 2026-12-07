@@ -47,7 +47,8 @@ export async function createApp() {
   const app = express();
   const jobControllers = new Map();
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '25mb' }));
+  // A 25 MB file becomes about 33.4 MB when base64-encoded in JSON.
+  app.use(express.json({ limit: '36mb' }));
 
   // Optional single-user lock. Set K2X_ACCESS_KEY on Render to protect your instance.
   app.use('/api', (req, res, next) => {
@@ -126,6 +127,12 @@ export async function createApp() {
       if (requestedWords != null && (!Number.isInteger(requestedWords) || requestedWords < 25 || requestedWords > 5000)) {
         return res.status(400).json({ error: 'Exact word counts must be whole numbers between 25 and 5,000.' });
       }
+      const attachments = (Array.isArray(req.body?.attachments) ? req.body.attachments : []).slice(0, 3).map((item, index) => ({
+        filename: String(item?.filename || 'Attached document ' + (index + 1)).slice(0, 180),
+        content: String(item?.content || '').slice(0, 150000),
+      })).filter((item) => item.content.trim());
+      const attachmentCharacters = attachments.reduce((sum, item) => sum + item.content.length, 0);
+      if (attachmentCharacters > 150000) return res.status(413).json({ error: 'Extracted attachment text must be 150,000 characters or smaller combined.' });
       const job = await createDocumentJob('generation');
       const db = req.app.locals.db;
       const body = {
@@ -136,6 +143,7 @@ export async function createApp() {
         format: req.body?.format || 'pdf',
         instructions: req.body?.instructions || '',
         targetWords: req.body?.targetWords != null && Number.isInteger(Number(req.body.targetWords)) ? Number(req.body.targetWords) : null,
+        attachments,
         useInternet: req.body?.useInternet === true,
       };
       const controller = new AbortController();
@@ -243,6 +251,7 @@ export async function createApp() {
       const content = String(req.body?.content || '');
       const instructions = String(req.body?.instructions || '');
       const title = String(req.body?.title || 'Edited document').slice(0, 140);
+      const referenceContent = String(req.body?.referenceContent || '').slice(0, 12000);
       if (!content.trim()) return res.status(400).json({ error: 'Upload or paste a document before editing.' });
       if (!instructions.trim()) return res.status(400).json({ error: 'Describe the changes K2-X should make.' });
       if (content.length > 150000) return res.status(400).json({ error: 'Document exceeds the 150,000 character limit.' });
@@ -260,7 +269,7 @@ export async function createApp() {
       setImmediate(async () => {
         try {
           const result = await editDocument({
-            content, instructions, title, mode: req.body?.mode || 'preserve',
+            content, instructions, title, mode: req.body?.mode || 'preserve', referenceContent,
             providerChoice: req.body?.providerChoice === 'cloudflare' ? 'cloudflare' : 'auto',
             signal: controller.signal,
             onProgress: ({ progress, step }) => updateDocumentJob(job.id, { status: 'running', progress, step }),
@@ -301,6 +310,7 @@ export async function createApp() {
       const content = String(req.body?.content || '');
       const question = String(req.body?.question || '').trim();
       const title = String(req.body?.title || 'Document analysis').slice(0, 140);
+      const referenceContent = String(req.body?.referenceContent || '').slice(0, 10000);
       if (!content.trim()) return res.status(400).json({ error: 'Document content is required.' });
       if (content.length > 150000) return res.status(400).json({ error: 'Document exceeds the 150,000 character limit.' });
       if (!question) return res.status(400).json({ error: 'Describe what K2-X should analyse.' });
@@ -311,7 +321,7 @@ export async function createApp() {
       setImmediate(async () => {
         try {
           const result = await analyzeDocument({
-            content, question, title, signal: controller.signal,
+            content, question, title, referenceContent, signal: controller.signal,
             providerChoice: req.body?.providerChoice === 'cloudflare' ? 'cloudflare' : 'auto',
             onProgress: ({ progress, step }) => updateDocumentJob(job.id, { status: 'running', progress, step }),
           });
