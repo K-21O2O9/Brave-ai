@@ -14,6 +14,19 @@ Deno.serve(async (request: Request) => {
     });
   }
   const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const suppliedToken = request.headers.get("x-studio-cleanup-token") || "";
+  if (!suppliedToken) return new Response(JSON.stringify({ error: "Unauthorized" }), {
+    status: 401, headers: { "Content-Type": "application/json" },
+  });
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(suppliedToken));
+  const suppliedHash = Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2, "0")).join("");
+  const { data: credential, error: credentialError } = await admin.from("studio_cleanup_auth")
+    .select("token_hash").eq("id", "primary").maybeSingle();
+  if (credentialError || !credential?.token_hash || suppliedHash !== credential.token_hash) {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
+      status: 401, headers: { "Content-Type": "application/json" },
+    });
+  }
   const cutoff = new Date().toISOString();
   const { data: expired, error: listError } = await admin.from("studio_files")
     .select("id, object_path").lte("expires_at", cutoff)
