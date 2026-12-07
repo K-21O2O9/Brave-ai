@@ -1227,9 +1227,26 @@ async function runLocalTask() {
     $("localAiOutputStatus").textContent = "Completed with " + MODEL_TIERS[activeTier].label + ". Inference ran locally.";
     $("localAiUse").disabled = false;
     $("localAiSave").disabled = false;
-  } catch (error) {
-    $("localAiOutputStatus").textContent = error.message || "Local document operation failed.";
-    showMessage(error.message || "Local document operation failed.", true);
+  } catch (initialError) {
+    let error = initialError;
+    if (error?.name !== "AbortError") {
+      try {
+        $("localAiOutputStatus").textContent = "Local inference encountered an error. Checking the server-side fallback…";
+        output = await runCancellableOperation(() => runServerFallbackTask(task));
+        lastOutput = output;
+        $("localAiOutput").value = output;
+        $("localAiOutputStatus").textContent = "Completed using the configured K2-X server provider after local inference failed. Inference was not run locally.";
+        $("localAiUse").disabled = false;
+        $("localAiSave").disabled = false;
+        error = null;
+      } catch (fallbackError) {
+        error = fallbackError;
+      }
+    }
+    if (error) {
+      $("localAiOutputStatus").textContent = error.message || "Document operation failed.";
+      showMessage(error.message || "Document operation failed.", true);
+    }
   } finally {
     generating = false;
     if (engine) {
