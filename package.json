@@ -10,8 +10,8 @@
   "scripts": {
     "start": "node src/server.js",
     "seed": "node src/seed.js",
-    "test": "node test/intent.mjs && node test/word-count.mjs && node test/generation-pipeline.mjs && node test/export-structure.mjs && node test/smoke.mjs",
-    "test:engine": "node test/word-count.mjs && node test/generation-pipeline.mjs && node test/export-structure.mjs"
+    "test": "node test/intent.mjs && node test/word-count.mjs && node test/generation-pipeline.mjs && node test/export-structure.mjs && node test/device-capabilities.mjs && node test/smoke.mjs",
+    "test:engine": "node test/word-count.mjs && node test/generation-pipeline.mjs && node test/export-structure.mjs && node test/device-capabilities.mjs"
   },
   "dependencies": {
     "docx": "^9.5.1",

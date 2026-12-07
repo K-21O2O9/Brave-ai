@@ -3,7 +3,12 @@ import {
   prebuiltAppConfig,
   hasModelInCache
 } from "https://esm.run/@mlc-ai/web-llm@0.2.89";
-import { countDocumentWords } from "./engine/word-count.js";
+import { countDocumentWords, reconcileWordCount } from "./engine/word-count.js";
+import {
+  inspectDeviceCapabilities,
+  recommendModelTier,
+  modelTierWarning
+} from "./engine/device-capabilities.js";
 import {
   SHORT_DOCUMENT_MIN_WORDS,
   SHORT_DOCUMENT_MAX_WORDS,
@@ -66,6 +71,15 @@ let persistentStorage = false;
 const activeTransfers = new Map();
 let activeOperation = null;
 let cancelModelLoad = null;
+let modelLoadGeneration = 0;
+let modelLoadHeartbeatTimer = null;
+let modelLoadLastProgressAt = 0;
+let activeServerJobId = null;
+
+function localRuntimeAvailable() {
+  const capabilities = inspectDeviceCapabilities();
+  return capabilities.webgpu && capabilities.workers && capabilities.webAssembly;
+}
 
 function cancellationError() {
   const error = new Error("Stopped by user.");
@@ -116,7 +130,18 @@ function cancellable(promise) {
 function killAI() {
   const wasActive = Boolean(loading || generating || activeOperation || engine || worker);
   if (!wasActive) return;
+  modelLoadGeneration += 1;
+  if (modelLoadHeartbeatTimer) clearInterval(modelLoadHeartbeatTimer);
+  modelLoadHeartbeatTimer = null;
   window.dispatchEvent(new Event("k2x:kill"));
+  if (activeServerJobId) {
+    const jobId = activeServerJobId;
+    activeServerJobId = null;
+    window.K2XApp?.api?.("/api/jobs/" + encodeURIComponent(jobId) + "/cancel", {
+      method: "POST",
+      body: JSON.stringify({})
+    }).catch((error) => console.warn("K2-X server job cancellation request failed:", error));
+  }
   const operation = activeOperation;
   activeOperation = null;
   try { operation?.controller.abort(); } catch (_) {}
@@ -138,11 +163,12 @@ function killAI() {
   progressPort = null;
   $("localAiUnload").disabled = true;
   $("localAiRun").disabled = true;
-  $("localAiLoad").disabled = false;
+  $("localAiLoad").disabled = !localRuntimeAvailable();
   $("localAiBadge").textContent = "Local AI · stopped";
   $("localAiBadge").classList.remove("is-error");
   setProgress(0, "Stopped safely. Model deactivated and GPU worker terminated.");
-  setStatus("Stopped safely. Activate a model again when you are ready.");
+  setStatus("Stopped safely. Activate a local model or explicitly start a supported server-side document task again.");
+  refreshRunAvailability();
   syncKillButton();
 }
 
@@ -176,6 +202,7 @@ function setStatus(message, bad = false) {
 }
 
 function setProgress(value, message) {
+  if (loading) modelLoadLastProgressAt = Date.now();
   const raw = Number(value);
   let percent = Number.isFinite(raw) ? Math.max(0, Math.min(100, raw <= 1 ? raw * 100 : raw)) : 0;
   percent = percent > 0 && percent < 1 ? 1 : Math.round(percent);
@@ -293,32 +320,76 @@ async function refreshCacheStatus(tier = $("localAiTier")?.value || "lite") {
 }
 
 function inspectDevice() {
-  if (!navigator.gpu) {
-    setStatus("This browser does not expose WebGPU. Local models cannot run here.", true);
+  const capabilities = inspectDeviceCapabilities();
+  const recommendation = recommendModelTier(capabilities);
+  const tierSelect = $("localAiTier");
+  const rememberedTier = localStorage.getItem("k2x.local-ai.tier");
+  if (!rememberedTier && recommendation.tier && tierSelect) {
+    tierSelect.value = recommendation.tier;
+  }
+  if (!capabilities.webgpu || !capabilities.workers || !capabilities.webAssembly) {
     $("localAiLoad").disabled = true;
+    const missing = !capabilities.webgpu ? "WebGPU" : !capabilities.workers ? "Web Workers" : "WebAssembly";
+    setStatus(
+      missing + " is unavailable in this browser, so local models cannot run here. K2-X will check its server-side AI fallback.",
+      false
+    );
     return;
   }
-  const ram = currentDeviceMemoryGB();
-  setStatus("WebGPU is available." + (ram ? " Browser-reported device memory: approximately " + ram + " GB." : "") + " Choose a model and activate it.");
+  $("localAiLoad").disabled = false;
+  const ram = capabilities.deviceMemoryGB;
+  setStatus(
+    "WebGPU is available." +
+    (ram ? " Browser-reported device memory: approximately " + ram + " GB." : " Device memory is not exposed by this browser.") +
+    " Recommended starting tier: " + (recommendation.tier || "unavailable") + ". " + recommendation.reason
+  );
+}
+
+async function refreshRunAvailability() {
+  const runButton = $("localAiRun");
+  if (!runButton || engine || loading || generating) return;
+  let serverReady = false;
+  try {
+    const health = await window.K2XApp?.api?.("/api/health");
+    serverReady = Boolean(health?.ai?.ready);
+  } catch (error) {
+    console.warn("K2-X server AI availability check failed:", error);
+  }
+  if (engine || loading || generating) return;
+  if (serverReady) {
+    runButton.disabled = false;
+    runButton.textContent = "Run with K2-X server AI";
+    if (!localRuntimeAvailable()) {
+      setStatus("Local inference is unavailable in this browser. Server-side AI is ready for document creation, editing, analysis and comparison.");
+    }
+  } else if (!localRuntimeAvailable()) {
+    runButton.disabled = true;
+    runButton.textContent = "AI unavailable in this browser";
+    setStatus("This browser has no WebGPU support and no server-side AI provider is configured. Configure Gemini or Groq on the K2-X server, or use a compatible WebGPU browser.", true);
+  } else {
+    runButton.disabled = true;
+    runButton.textContent = "Activate a model first";
+  }
 }
 
 async function releaseEngine() {
-  if (engine) {
-    try {
-      if (typeof engine.unload === "function") await engine.unload();
-    } catch (error) {
-      console.warn("K2-X model unload warning:", error);
-    }
-  }
+  // Detach references before terminating. A stale unload completion must never
+  // clear a newer worker, transfer port or engine created by a subsequent load.
+  const previousWorker = worker;
+  const previousPort = progressPort;
   engine = null;
   activeTier = null;
-  activeTransfers.clear();
-  if (progressPort) {
-    try { progressPort.close(); } catch (_) {}
-  }
-  progressPort = null;
-  if (worker) worker.terminate();
   worker = null;
+  progressPort = null;
+  activeTransfers.clear();
+  if (previousPort) {
+    try { previousPort.close(); } catch (_) {}
+  }
+  // The model runs inside this dedicated worker. Terminating it releases its
+  // WebGPU allocations without waiting on a worker RPC that may already be stale.
+  if (previousWorker) {
+    try { previousWorker.terminate(); } catch (_) {}
+  }
 }
 
 async function loadSelectedModel() {
@@ -326,17 +397,28 @@ async function loadSelectedModel() {
   const tier = $("localAiTier").value;
   const config = MODEL_TIERS[tier];
   if (!config) return setStatus("Choose a valid model tier.", true);
-  if (!navigator.gpu) {
-    setStatus("WebGPU is unavailable. Use a compatible browser and GPU.", true);
+  if (!localRuntimeAvailable()) {
+    setStatus("This browser does not provide all required WebGPU, Worker and WebAssembly capabilities.", true);
     return;
   }
 
+  const attempt = ++modelLoadGeneration;
+  let modelWorker = null;
   loading = true;
+  modelLoadLastProgressAt = Date.now();
   syncKillButton();
   $("localAiLoad").disabled = true;
   $("localAiUnload").disabled = true;
   $("localAiRun").disabled = true;
   setProgress(0, "Starting " + config.label + "…");
+  modelLoadHeartbeatTimer = setInterval(() => {
+    if (!loading || attempt !== modelLoadGeneration) return;
+    if (Date.now() - modelLoadLastProgressAt >= 12000) {
+      setIndeterminateProgress(
+        "Preparing the model on this device. GPU shader compilation or memory allocation is taking place; no reliable percentage is available yet."
+      );
+    }
+  }, 5000);
 
   try {
     if (activeTier === tier && engine) {
@@ -344,8 +426,13 @@ async function loadSelectedModel() {
       return;
     }
 
-    const lowMemoryDevice = (currentDeviceMemoryGB() || 8) <= 4;
-    const adapter = await navigator.gpu.requestAdapter({ powerPreference: lowMemoryDevice ? "low-power" : "high-performance" });
+    const capabilities = inspectDeviceCapabilities();
+    const ram = capabilities.deviceMemoryGB;
+    const lowMemoryDevice = !ram || ram <= 4;
+    const adapter = await navigator.gpu.requestAdapter({
+      powerPreference: lowMemoryDevice ? "low-power" : "high-performance"
+    });
+    if (attempt !== modelLoadGeneration) throw cancellationError();
     if (!adapter) throw new Error("No compatible WebGPU adapter was found.");
 
     const modelRecord = prebuiltAppConfig.model_list.find((item) => item.model_id === config.modelId);
@@ -356,31 +443,35 @@ async function loadSelectedModel() {
       throw new Error("This device lacks required GPU feature(s): " + missingFeatures.join(", ") + ". Choose a compatible model.");
     }
 
-    const ram = currentDeviceMemoryGB();
     if (ram && ram <= 4 && tier !== "lite") {
-      throw new Error("This device reports " + ram + " GB of RAM. To prevent severe lag or browser crashes, only K2-X Lite is enabled on low-memory devices.");
+      throw new Error("This device reports " + ram + " GB of device memory. To reduce lag or browser termination, use K2-X Lite.");
     }
     if (tier === "pro" && (!ram || ram < 12)) {
-      const message = ram ? "Browser-reported device memory is about " + ram + " GB." : "This browser does not report device memory.";
-      if (!window.confirm(message + " Pro requires an estimated 5 GB of GPU memory; total system RAM use will be higher. It may crash. Try anyway?")) return;
+      const warning = modelTierWarning(tier, capabilities);
+      if (!window.confirm(warning + " Pro requires an estimated 5 GB of GPU memory, in addition to other runtime memory. It may crash. Try anyway?")) return;
     } else if (tier === "standard" && (!ram || ram < 6)) {
-      const message = ram ? "Browser-reported device memory is about " + ram + " GB." : "This browser does not report device memory.";
-      if (!window.confirm(message + " Standard requires an estimated 1.77 GB of GPU memory; total system RAM use will be higher. Try anyway?")) return;
+      const warning = modelTierWarning(tier, capabilities);
+      if (!window.confirm(warning + " Standard may be unstable on this device. Try anyway?")) return;
     }
 
     await requestPersistentStorage();
+    if (attempt !== modelLoadGeneration) throw cancellationError();
     const cached = await refreshCacheStatus(tier);
+    if (attempt !== modelLoadGeneration) throw cancellationError();
     await releaseEngine();
+    if (attempt !== modelLoadGeneration) throw cancellationError();
     setProgress(0, cached ? "Found cached model files. Loading without a full re-download…" : "No complete cached model found. Downloading model files…");
-    const modelWorker = new Worker("/local-ai.worker.js", { type: "module", name: "K2XLocalAI" });
+    modelWorker = new Worker("/local-ai.worker.js", { type: "module", name: "K2XLocalAI" });
     worker = modelWorker;
 
     if (typeof MessageChannel !== "undefined") {
       const channel = new MessageChannel();
       progressPort = channel.port1;
-      progressPort.onmessage = (event) => handleNetworkProgress(event.data);
+      progressPort.onmessage = (event) => {
+        if (attempt === modelLoadGeneration) handleNetworkProgress(event.data);
+      };
       progressPort.start?.();
-      worker.postMessage({ kind: "K2X_ATTACH_PROGRESS_PORT" }, [channel.port2]);
+      modelWorker.postMessage({ kind: "K2X_ATTACH_PROGRESS_PORT" }, [channel.port2]);
     }
 
     let workerErrorHandler;
@@ -398,6 +489,7 @@ async function loadSelectedModel() {
       const loadPromise = CreateWebWorkerMLCEngine(modelWorker, config.modelId, {
         appConfig: cacheConfig(),
         initProgressCallback: (report) => {
+          if (attempt !== modelLoadGeneration) return;
           if (activeTransfers.size === 0) {
             setProgress(report.progress, report.text || "Preparing " + config.label + "…");
           } else if (report.text) {
@@ -405,13 +497,16 @@ async function loadSelectedModel() {
           }
         }
       });
-      engine = await Promise.race([loadPromise, workerFailure]);
+      const loadedEngine = await Promise.race([loadPromise, workerFailure]);
+      if (attempt !== modelLoadGeneration || worker !== modelWorker) throw cancellationError();
+      engine = loadedEngine;
     } finally {
       modelWorker.removeEventListener("error", workerErrorHandler);
       modelWorker.removeEventListener("messageerror", workerMessageErrorHandler);
-      cancelModelLoad = null;
+      if (attempt === modelLoadGeneration) cancelModelLoad = null;
     }
 
+    if (attempt !== modelLoadGeneration || worker !== modelWorker) throw cancellationError();
     activeTier = tier;
     localStorage.setItem("k2x.local-ai.tier", tier);
     setProgress(100, config.label + " is ready. This browser can reuse its cached files.");
@@ -419,22 +514,32 @@ async function loadSelectedModel() {
     $("localAiRun").disabled = false;
     $("localAiUse").disabled = !lastOutput;
     $("localAiSave").disabled = !lastOutput;
-    // Cache inspection is non-critical. Do not hold the ready state hostage to it.
     refreshCacheStatus(tier).catch((error) => console.warn("K2-X cache status refresh failed:", error));
     showMessage(config.label + " activated. AI inference runs on this device.");
   } catch (error) {
-    await releaseEngine();
-    setStatus(error.message || "Could not load the model.", true);
-    setProgress(0, "Model activation failed: " + (error.message || "Unknown error."));
-    showMessage(error.message || "Could not load the local model.", true);
+    if (attempt === modelLoadGeneration) {
+      await releaseEngine();
+      if (error?.name !== "AbortError") {
+        setStatus(error.message || "Could not load the model.", true);
+        setProgress(0, "Model activation failed: " + (error.message || "Unknown error."));
+        showMessage(error.message || "Could not load the local model.", true);
+      }
+    } else {
+      try { modelWorker?.terminate(); } catch (_) {}
+    }
   } finally {
-    loading = false;
-    $("localAiLoad").disabled = false;
-    $("localAiUnload").disabled = !engine;
-    $("localAiRun").disabled = !engine || generating;
-    // Update the badge after clearing loading; otherwise it stays stuck on "Finalising model…".
-    setStatus(activeTier ? MODEL_TIERS[activeTier].label + " active · ready" : "Local AI is not loaded.");
-    syncKillButton();
+    if (attempt === modelLoadGeneration) {
+      if (modelLoadHeartbeatTimer) clearInterval(modelLoadHeartbeatTimer);
+      modelLoadHeartbeatTimer = null;
+      loading = false;
+      $("localAiLoad").disabled = !localRuntimeAvailable();
+      $("localAiUnload").disabled = !engine;
+      $("localAiRun").disabled = !engine || generating;
+      $("localAiRun").textContent = engine ? "Run local AI" : "Checking available AI…";
+      setStatus(activeTier ? MODEL_TIERS[activeTier].label + " active · ready" : "Local AI is not loaded.");
+      if (!engine) refreshRunAvailability();
+      syncKillButton();
+    }
   }
 }
 
@@ -812,7 +917,21 @@ async function createDocumentInternal({
 
   let content = "# " + title + "\n\n" + sections.map((section, index) => "## " + section + "\n\n" + written[index]).join("\n\n");
   content = stripReferenceTail(content);
-  const mainContentIssues = draftQualityIssues(content);
+  let longWordCountIssues = [];
+  let longWordCountVerified = false;
+  if (targetWords && targetWords > SHORT_DOCUMENT_MAX_WORDS) {
+    const reconciled = reconcileWordCount(content, targetWords);
+    if (reconciled.status === "ok") {
+      content = "# " + title + "\n\n" + reconciled.text;
+      longWordCountVerified = true;
+    } else {
+      longWordCountIssues.push(
+        "The main body contains " + reconciled.wordCount + " words; exactly " + targetWords +
+        " were requested. The draft was preserved without adding meaningless filler."
+      );
+    }
+  }
+  const mainContentIssues = draftQualityIssues(content, targetWords && targetWords > SHORT_DOCUMENT_MAX_WORDS && !longWordCountVerified ? null : targetWords);
   if (mainContentIssues.some((issue) => /placeholder|repeats a paragraph|too short/i.test(issue))) {
     throw new Error("K2-X rejected an incomplete or repetitive draft before export. " + mainContentIssues.join(" "));
   }
@@ -832,7 +951,14 @@ async function createDocumentInternal({
   }
 
   content += referenceList(researchSources);
-  report("Local document is complete. Review it before saving or exporting.", 99, true);
+  if (longWordCountIssues.length) {
+    qualityReport += "\\n\\nWORD COUNT NOT MET: " + longWordCountIssues.join(" ");
+  } else if (longWordCountVerified) {
+    qualityReport += "\\n\\nWord count verified: exactly " + targetWords + " main-body words. The title and references are excluded.";
+  }
+  report(longWordCountIssues.length
+    ? "Draft preserved · " + countDocumentWords(content) + " of " + targetWords + " requested words. Review before export."
+    : "Local document is complete. Review it before saving or exporting.", 99, true);
   return {
     title,
     content,
@@ -844,7 +970,10 @@ async function createDocumentInternal({
     sources: researchSources,
     sourceCount: researchSources.length,
     wordCount: countDocumentWords(content),
-    targetWords: null,
+    targetWords: targetWords || null,
+    status: longWordCountIssues.length ? "incomplete" : (targetWords && targetWords > SHORT_DOCUMENT_MAX_WORDS ? "complete" : "draft"),
+    incomplete: longWordCountIssues.length > 0,
+    issues: longWordCountIssues,
     researchNotice: research.notice || "",
     researchedAt: research.researchedAt || null
   };
@@ -977,8 +1106,127 @@ function buildTask() {
   return { mode, instruction, currentDoc, secondDoc };
 }
 
+function waitForRemotePoll(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(cancellationError());
+    const timer = setTimeout(done, ms);
+    function done() {
+      signal?.removeEventListener("abort", abort);
+      resolve();
+    }
+    function abort() {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
+      reject(cancellationError());
+    }
+    signal?.addEventListener("abort", abort, { once: true });
+  });
+}
+
+async function runServerFallbackTask(task) {
+  const signal = activeOperation?.controller?.signal;
+  const api = window.K2XApp?.api;
+  if (!api) throw new Error("The server-side document service is unavailable.");
+  const health = await api("/api/health", { signal });
+  if (!health?.ai?.ready) {
+    throw new Error(
+      "This browser cannot run local WebGPU models, and no server-side AI provider is configured. Configure Gemini or Groq on the K2-X server, or use a browser with supported WebGPU."
+    );
+  }
+
+  let endpoint;
+  let payload;
+  if (task.mode === "create") {
+    const brief = parseDocumentBrief(task.instruction, "");
+    payload = {
+      topic: brief.subject || task.instruction,
+      instructions: brief.instructions,
+      documentType: $("docType").value,
+      audience: $("docAudience").value,
+      depth: $("docLength").value,
+      format: $("docFormat").value,
+      targetWords: brief.targetWords,
+      useInternet: $("localAiUseInternet")?.checked !== false,
+    };
+    endpoint = "/api/documents/generate";
+  } else if (task.mode === "edit") {
+    payload = {
+      documentId: $("docId")?.value || null,
+      title: $("docTitle")?.value || "Edited document",
+      newTitle: $("docTitle")?.value || "Edited document",
+      sourceName: "K2-X server-assisted edit",
+      format: $("docFormat")?.value || "markdown",
+      content: task.currentDoc,
+      instructions: task.instruction,
+      mode: $("editMode")?.value || "preserve",
+    };
+    endpoint = "/api/document/edit";
+  } else if (task.mode === "analyze" || task.mode === "ask") {
+    payload = {
+      content: task.currentDoc,
+      question: task.instruction,
+      title: $("docTitle")?.value || "Document analysis",
+    };
+    endpoint = "/api/document/analyze";
+  } else if (task.mode === "compare") {
+    payload = {
+      documentA: task.currentDoc,
+      documentB: task.secondDoc,
+      titleA: $("docTitle")?.value || "Document A",
+      titleB: "Comparison document",
+      focus: task.instruction,
+    };
+    endpoint = "/api/document/compare";
+  } else {
+    throw new Error("This operation is not supported by the server-side document engine.");
+  }
+
+  // Receive the job identifier even if the user presses Kill during queueing;
+  // the finally block can then cancel the server operation instead of orphaning it.
+  const queued = await api(endpoint, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  if (!queued?.jobId) throw new Error("The server did not return a document job identifier.");
+  activeServerJobId = queued.jobId;
+  if (typeof task.onProgress === "function") task.onProgress("Queued on the K2-X server…");
+
+  try {
+    while (true) {
+      if (signal?.aborted) throw cancellationError();
+      await waitForRemotePoll(1100, signal);
+      const job = await api("/api/jobs/" + encodeURIComponent(queued.jobId), { signal });
+      const percent = Number(job.progress);
+      const message = (Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) + "% · " : "") + (job.step || job.status || "Working on the server…");
+      $("localAiOutputStatus").textContent = message;
+      if (job.status === "completed") {
+        const output = String(job.document?.content || "");
+        if (!output.trim()) throw new Error("The server job completed but returned no document content.");
+        return {
+          content: output,
+          incomplete: Boolean(job.result?.incomplete),
+          qualityReport: String(job.result?.qualityReport || ""),
+          targetWords: Number(job.result?.targetWords) || null,
+          wordCount: Number(job.result?.wordCount) || null,
+        };
+      }
+      if (job.status === "failed") throw new Error(job.error || "Server-side document generation failed.");
+      if (job.status === "cancelled") throw cancellationError();
+    }
+  } finally {
+    if (signal?.aborted && activeServerJobId) {
+      const jobId = activeServerJobId;
+      api("/api/jobs/" + encodeURIComponent(jobId) + "/cancel", {
+        method: "POST",
+        body: JSON.stringify({})
+      }).catch((error) => console.warn("K2-X server job cancellation retry failed:", error));
+    }
+    activeServerJobId = null;
+  }
+}
+
 async function runLocalTask() {
-  if (!isReady() || generating) return showMessage("Activate a local AI model first.", true);
+  if (generating) return showMessage("A K2-X operation is already running.", true);
   let task;
   try { task = buildTask(); } catch (error) { return showMessage(error.message, true); }
 
@@ -994,8 +1242,16 @@ async function runLocalTask() {
 
   try {
     let output = "";
+    let usedServerFallback = false;
     const progress = (update) => { $("localAiOutputStatus").textContent = typeof update === "string" ? update : (update?.message || "Working locally…"); };
-    if (task.mode === "create") {
+    if (!isReady()) {
+      usedServerFallback = true;
+      const remoteResult = await runCancellableOperation(() => runServerFallbackTask(task));
+      output = remoteResult.content;
+      $("localAiOutputStatus").textContent = remoteResult.incomplete
+        ? "Draft saved, but exact word count was not achieved. Actual: " + remoteResult.wordCount + (remoteResult.targetWords ? " / " + remoteResult.targetWords : "") + ". Review and revise before export."
+        : "Completed through the configured K2-X server provider. Inference was not run locally on this device.";
+    } else if (task.mode === "create") {
       const result = await createDocument({
         topic: task.instruction, documentType: $("docType").value,
         audience: $("docAudience").value, depth: $("docLength").value,
@@ -1012,15 +1268,44 @@ async function runLocalTask() {
     }
     lastOutput = output;
     $("localAiOutput").value = output;
-    $("localAiOutputStatus").textContent = "Completed with " + MODEL_TIERS[activeTier].label + ". Inference ran locally.";
+    if (!usedServerFallback) {
+      $("localAiOutputStatus").textContent = "Completed with " + MODEL_TIERS[activeTier].label + ". Inference ran locally.";
+    }
     $("localAiUse").disabled = false;
     $("localAiSave").disabled = false;
-  } catch (error) {
-    $("localAiOutputStatus").textContent = error.message || "Local document operation failed.";
-    showMessage(error.message || "Local document operation failed.", true);
+  } catch (initialError) {
+    let error = initialError;
+    if (error?.name !== "AbortError") {
+      try {
+        $("localAiOutputStatus").textContent = "Local inference encountered an error. Checking the server-side fallback…";
+        usedServerFallback = true;
+        const remoteResult = await runCancellableOperation(() => runServerFallbackTask(task));
+        output = remoteResult.content;
+        lastOutput = output;
+        $("localAiOutput").value = output;
+        $("localAiOutputStatus").textContent = remoteResult.incomplete
+          ? "Server draft saved, but exact word count was not achieved. Actual: " + remoteResult.wordCount + (remoteResult.targetWords ? " / " + remoteResult.targetWords : "") + ". Review before export."
+          : "Completed using the configured K2-X server provider after local inference failed. Inference was not run locally.";
+        $("localAiUse").disabled = false;
+        $("localAiSave").disabled = false;
+        error = null;
+      } catch (fallbackError) {
+        error = fallbackError;
+      }
+    }
+    if (error) {
+      $("localAiOutputStatus").textContent = error.message || "Document operation failed.";
+      showMessage(error.message || "Document operation failed.", true);
+    }
   } finally {
     generating = false;
-    $("localAiRun").disabled = !engine;
+    if (engine) {
+      $("localAiRun").disabled = false;
+      $("localAiRun").textContent = "Run local AI";
+    } else {
+      refreshRunAvailability();
+    }
+    syncKillButton();
   }
 }
 
@@ -1099,6 +1384,7 @@ async function unloadSelectedModel() {
   $("localAiUnload").disabled = true;
   $("localAiRun").disabled = true;
   showMessage("Model unloaded from memory. Its cached files can be reused in this browser.");
+  refreshRunAvailability();
 }
 
 async function initialiseLocalAI() {
@@ -1128,6 +1414,7 @@ async function initialiseLocalAI() {
   await requestPersistentStorage();
   await refreshCacheStatus($("localAiTier").value);
   inspectDevice();
+  await refreshRunAvailability();
 }
 
 window.K2XLocalAI = Object.freeze({

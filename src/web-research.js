@@ -18,25 +18,30 @@ function textFromHtml(value = "") {
     .trim();
 }
 
-async function fetchJson(url) {
+function requestSignal(parentSignal) {
+  const timeoutSignal = AbortSignal.timeout(12000);
+  return parentSignal ? AbortSignal.any([parentSignal, timeoutSignal]) : timeoutSignal;
+}
+
+async function fetchJson(url, parentSignal) {
   const response = await fetch(url, {
     headers: {
       Accept: "application/json",
       "User-Agent": "K2-X-Document-Research/1.0 (document research; contact via project repository)"
     },
-    signal: AbortSignal.timeout(12000)
+    signal: requestSignal(parentSignal)
   });
   if (!response.ok) throw new Error("Research source returned HTTP " + response.status);
   return response.json();
 }
 
-async function fetchHtml(url) {
+async function fetchHtml(url, parentSignal) {
   const response = await fetch(url, {
     headers: {
       Accept: "text/html",
       "User-Agent": "Mozilla/5.0 (compatible; K2-X-Document-Research/1.0; +https://github.com/K-21O2O9/K2-X)"
     },
-    signal: AbortSignal.timeout(12000)
+    signal: requestSignal(parentSignal)
   });
   if (!response.ok) throw new Error("Web search returned HTTP " + response.status);
   return response.text();
@@ -165,7 +170,8 @@ function duckSources(data) {
   return out;
 }
 
-export async function researchWeb(query, { limit = 8 } = {}) {
+export async function researchWeb(query, { limit = 8, signal } = {}) {
+  if (signal?.aborted) throw signal.reason || new DOMException("Research cancelled.", "AbortError");
   const cleanQuery = String(query || "").replace(/\s+/g, " ").trim().slice(0, 400);
   if (cleanQuery.length < 3) throw new Error("Enter a more specific research subject.");
   const cacheKey = cleanQuery.toLowerCase();
@@ -176,14 +182,15 @@ export async function researchWeb(query, { limit = 8 } = {}) {
 
   const encoded = encodeURIComponent(cleanQuery);
   const endpoints = [
-    fetchJson("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + encoded + "&format=json&utf8=1&srlimit=4"),
-    fetchJson("https://api.crossref.org/works?query.bibliographic=" + encoded + "&rows=5&sort=published&order=desc&select=DOI,title,author,published,issued,publisher,URL,container-title,abstract"),
-    fetchJson("https://api.openalex.org/works?search=" + encoded + "&sort=publication_date:desc&per-page=5&select=id,doi,title,publication_year,authorships,primary_location,abstract_inverted_index"),
-    fetchJson("https://api.duckduckgo.com/?q=" + encoded + "&format=json&no_redirect=1&no_html=1"),
-    fetchHtml("https://html.duckduckgo.com/html/?q=" + encoded)
+    fetchJson("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + encoded + "&format=json&utf8=1&srlimit=4", signal),
+    fetchJson("https://api.crossref.org/works?query.bibliographic=" + encoded + "&rows=5&sort=published&order=desc&select=DOI,title,author,published,issued,publisher,URL,container-title,abstract", signal),
+    fetchJson("https://api.openalex.org/works?search=" + encoded + "&sort=publication_date:desc&per-page=5&select=id,doi,title,publication_year,authorships,primary_location,abstract_inverted_index", signal),
+    fetchJson("https://api.duckduckgo.com/?q=" + encoded + "&format=json&no_redirect=1&no_html=1", signal),
+    fetchHtml("https://html.duckduckgo.com/html/?q=" + encoded, signal)
   ];
 
   const results = await Promise.allSettled(endpoints);
+  if (signal?.aborted) throw signal.reason || new DOMException("Research cancelled.", "AbortError");
   const sources = [];
   const failures = [];
   if (results[0].status === "fulfilled") {

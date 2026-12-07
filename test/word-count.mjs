@@ -67,7 +67,7 @@ assert.ok(reconciled.text.length > 0);
 assert.match(reconciled.text, /[.!?]$/);
 console.log('  ✓ 172-word draft reconciled to exactly 30 words');
 
-for (const length of [25, 50, 100, 300, 650]) {
+for (const length of [25, 50, 100, 300, 650, 1000, 2500, 5000]) {
   const draft = bodyOf(Math.round(length * 1.6));
   const result = reconcileWordCount(draft, length);
   assert.equal(result.status, 'ok', 'reconcile ' + length + ' failed');
@@ -88,5 +88,15 @@ const markdown = 'Pikachu is **an Electric-type** Pokémon with a lightning-shap
 const cut = trimToWordCount(markdown, 5);
 assert.equal(cut.wordCount, 5);
 assert.equal((cut.text.match(/\*\*/g) || []).length % 2, 0, 'unbalanced emphasis left after trimming');
+
+// 8. Exact reconciliation scales to the supported long-document request range.
+for (const length of [1000, 2500, 5000]) {
+  const draft = bodyOf(length + 120);
+  const result = reconcileWordCount('# Long report\n\n' + draft + '\n\n## References\n\n[1] Source record.', length);
+  assert.equal(result.status, 'ok');
+  assert.equal(countWords(result.text), length);
+  assert.match(result.references, /References/);
+  console.log('  ✓ long document reconciled to exactly ' + length + ' body words; references preserved');
+}
 
 console.log('All word-count tests passed.');

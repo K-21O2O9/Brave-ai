@@ -33,7 +33,7 @@ import { answerQuestion } from './answers.js';
 import { fetchRepoDocs } from './github.js';
 import { seed } from './seed.js';
 import { aiStatus } from './ai.js';
-import { generateDocument, editDocument } from './document-engine.js';
+import { generateDocument, editDocument, analyzeDocument, compareDocuments } from './document-engine.js';
 import { sendPdf, sendDocx, extractDocument } from './document-io.js';
 import { understandRequest } from './intent.js';
 import { search } from './retrieval.js';
@@ -45,6 +45,7 @@ const ACCESS_KEY = String(process.env.K2X_ACCESS_KEY || '').trim();
 
 export async function createApp() {
   const app = express();
+  const jobControllers = new Map();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '25mb' }));
 
@@ -98,7 +99,12 @@ export async function createApp() {
       const query = String(req.body?.query || '').trim();
       if (!query) return res.status(400).json({ error: 'A research subject is required.' });
       if (query.length > 400) return res.status(400).json({ error: 'Research subject is too long (400 characters maximum).' });
-      const result = await researchWeb(query, { limit: req.body?.limit || 8 });
+      const controller = new AbortController();
+      req.on('aborted', () => controller.abort(new DOMException('Research request cancelled.', 'AbortError')));
+      res.on('close', () => {
+        if (!res.writableEnded) controller.abort(new DOMException('Research request cancelled.', 'AbortError'));
+      });
+      const result = await researchWeb(query, { limit: req.body?.limit || 8, signal: controller.signal });
       res.setHeader('Cache-Control', 'private, max-age=60');
       res.json(result);
     } catch (error) {
@@ -116,6 +122,10 @@ export async function createApp() {
       const topic = String(req.body?.topic || '').trim();
       if (!topic) return res.status(400).json({ error: 'Describe the subject of the document.' });
       if (topic.length > 3000) return res.status(400).json({ error: 'The document brief is too long (3,000 characters maximum).' });
+      const requestedWords = req.body?.targetWords == null ? null : Number(req.body.targetWords);
+      if (requestedWords != null && (!Number.isInteger(requestedWords) || requestedWords < 25 || requestedWords > 5000)) {
+        return res.status(400).json({ error: 'Exact word counts must be whole numbers between 25 and 5,000.' });
+      }
       const job = await createDocumentJob('generation');
       const db = req.app.locals.db;
       const body = {
@@ -125,20 +135,35 @@ export async function createApp() {
         depth: req.body?.depth || 'standard',
         format: req.body?.format || 'pdf',
         instructions: req.body?.instructions || '',
+        targetWords: req.body?.targetWords != null && Number.isInteger(Number(req.body.targetWords)) ? Number(req.body.targetWords) : null,
+        useInternet: req.body?.useInternet === true,
       };
+      const controller = new AbortController();
+      jobControllers.set(String(job.id), controller);
       res.status(202).json({ jobId: job.id, status: job.status, progress: job.progress, step: job.step });
       setImmediate(async () => {
         try {
           await updateDocumentJob(job.id, { status: 'running', progress: 3, step: 'Searching connected knowledge' });
           const matches = await search(db, body.topic, { limit: 14 });
-          const relevant = matches.filter((item) => item.coverage >= 0.14 && item.confidence >= 0.14).slice(0, 8);
+          const relevant = matches.filter((item) => item.coverage >= 0.14 && item.confidence >= 0.14).slice(0, 5);
+          const webResearch = body.useInternet
+            ? await researchWeb(body.topic, { limit: 8, signal: controller.signal })
+            : { sources: [], sourceCount: 0 };
+          const onlineSources = (webResearch.sources || []).slice(0, 5).map((source) => ({
+            title: source.title, source: source.source, authors: source.authors || '',
+            year: source.year || '', url: source.url, text: source.snippet || '',
+          }));
+          const knowledgeSources = relevant.map((item) => ({
+            title: item.title, source: item.source, text: String(item.text || '').slice(0, 6500),
+          }));
           const result = await generateDocument({
             ...body,
-            sources: relevant.map((item) => ({
-              title: item.title, source: item.source, text: String(item.text || '').slice(0, 6500),
-            })),
+            sources: [...onlineSources, ...knowledgeSources],
+            targetWords: body.targetWords,
+            signal: controller.signal,
             onProgress: ({ progress, step }) => updateDocumentJob(job.id, { status: 'running', progress, step }),
           });
+          if (controller.signal.aborted) throw controller.signal.reason || new DOMException('Operation cancelled.', 'AbortError');
           await updateDocumentJob(job.id, { status: 'running', progress: 96, step: 'Saving finished document' });
           const saved = await saveDocument({
             title: result.title, content: result.content, format: result.format,
@@ -150,6 +175,7 @@ export async function createApp() {
               title: result.title, format: result.format, provider: result.provider,
               model: result.model, outline: result.outline, qualityReport: result.qualityReport,
               sourceCount: result.sourceCount, wordCount: result.wordCount,
+              targetWords: result.targetWords || null, incomplete: result.status === 'incomplete', issues: result.issues || [],
               sources: relevant.map((item, index) => ({
                 n: index + 1, chunkId: item.chunkId, title: item.title, source: item.source,
                 relevance: Math.round(item.confidence * 100),
@@ -157,7 +183,14 @@ export async function createApp() {
             },
           });
         } catch (error) {
-          await updateDocumentJob(job.id, { status: 'failed', step: 'Document generation failed', error: error.message || 'Document generation failed.' });
+          const cancelled = controller.signal.aborted || error?.name === 'AbortError';
+          await updateDocumentJob(job.id, {
+            status: cancelled ? 'cancelled' : 'failed',
+            step: cancelled ? 'Generation cancelled' : 'Document generation failed',
+            error: cancelled ? 'Stopped by user.' : (error.message || 'Document generation failed.'),
+          });
+        } finally {
+          jobControllers.delete(String(job.id));
         }
       });
     } catch (error) {
@@ -170,6 +203,17 @@ export async function createApp() {
     if (!job) return res.status(404).json({ error: 'Document job not found.' });
     const document = job.document_id ? await getDocument(job.document_id) : null;
     res.json({ ...job, document });
+  });
+
+  app.post('/api/jobs/:id/cancel', async (req, res) => {
+    const job = await getDocumentJob(req.params.id);
+    if (!job) return res.status(404).json({ error: 'Document job not found.' });
+    const controller = jobControllers.get(String(job.id));
+    if (!controller || ['completed', 'failed', 'cancelled'].includes(job.status)) {
+      return res.status(409).json({ cancelled: false, status: job.status, message: 'This job is no longer running on this server instance.' });
+    }
+    controller.abort(new DOMException('Stopped by user.', 'AbortError'));
+    res.json({ cancelled: true, status: 'cancelling' });
   });
 
   app.post('/api/documents/import', async (req, res) => {
@@ -202,6 +246,8 @@ export async function createApp() {
       if (!instructions.trim()) return res.status(400).json({ error: 'Describe the changes K2-X should make.' });
       if (content.length > 150000) return res.status(400).json({ error: 'Document exceeds the 150,000 character limit.' });
       const job = await createDocumentJob('editing');
+      const controller = new AbortController();
+      jobControllers.set(String(job.id), controller);
       const documentOptions = {
         documentId: req.body?.documentId || null,
         title,
@@ -214,8 +260,10 @@ export async function createApp() {
         try {
           const result = await editDocument({
             content, instructions, title, mode: req.body?.mode || 'preserve',
+            signal: controller.signal,
             onProgress: ({ progress, step }) => updateDocumentJob(job.id, { status: 'running', progress, step }),
           });
+          if (controller.signal.aborted) throw controller.signal.reason || new DOMException('Operation cancelled.', 'AbortError');
           await updateDocumentJob(job.id, { status: 'running', progress: 96, step: 'Saving revised document and version history' });
           const saved = await saveDocument({
             id: documentOptions.documentId, title: documentOptions.newTitle,
@@ -231,11 +279,106 @@ export async function createApp() {
             },
           });
         } catch (error) {
-          await updateDocumentJob(job.id, { status: 'failed', step: 'Document editing failed', error: error.message || 'Document editing failed.' });
+          const cancelled = controller.signal.aborted || error?.name === 'AbortError';
+          await updateDocumentJob(job.id, {
+            status: cancelled ? 'cancelled' : 'failed',
+            step: cancelled ? 'Editing cancelled' : 'Document editing failed',
+            error: cancelled ? 'Stopped by user.' : (error.message || 'Document editing failed.'),
+          });
+        } finally {
+          jobControllers.delete(String(job.id));
         }
       });
     } catch (error) {
       res.status(500).json({ error: error.message || 'Could not queue document editing.' });
+    }
+  });
+
+  app.post('/api/document/analyze', async (req, res) => {
+    try {
+      const content = String(req.body?.content || '');
+      const question = String(req.body?.question || '').trim();
+      const title = String(req.body?.title || 'Document analysis').slice(0, 140);
+      if (!content.trim()) return res.status(400).json({ error: 'Document content is required.' });
+      if (content.length > 150000) return res.status(400).json({ error: 'Document exceeds the 150,000 character limit.' });
+      if (!question) return res.status(400).json({ error: 'Describe what K2-X should analyse.' });
+      const job = await createDocumentJob('analysis');
+      const controller = new AbortController();
+      jobControllers.set(String(job.id), controller);
+      res.status(202).json({ jobId: job.id, status: job.status, progress: job.progress, step: job.step });
+      setImmediate(async () => {
+        try {
+          const result = await analyzeDocument({
+            content, question, title, signal: controller.signal,
+            onProgress: ({ progress, step }) => updateDocumentJob(job.id, { status: 'running', progress, step }),
+          });
+          if (controller.signal.aborted) throw controller.signal.reason || new DOMException('Operation cancelled.', 'AbortError');
+          const saved = await saveDocument({
+            title: result.title, content: result.content, format: 'markdown',
+            sourceName: 'K2-X document analysis', note: 'AI document analysis',
+          });
+          await updateDocumentJob(job.id, {
+            status: 'completed', progress: 100, step: 'Analysis report ready', documentId: saved.id,
+            result: { title: result.title, truncated: result.truncated },
+          });
+        } catch (error) {
+          const cancelled = controller.signal.aborted || error?.name === 'AbortError';
+          await updateDocumentJob(job.id, {
+            status: cancelled ? 'cancelled' : 'failed',
+            step: cancelled ? 'Analysis cancelled' : 'Document analysis failed',
+            error: cancelled ? 'Stopped by user.' : (error.message || 'Document analysis failed.'),
+          });
+        } finally {
+          jobControllers.delete(String(job.id));
+        }
+      });
+    } catch (error) {
+      res.status(500).json({ error: error.message || 'Could not queue document analysis.' });
+    }
+  });
+
+  app.post('/api/document/compare', async (req, res) => {
+    try {
+      const documentA = String(req.body?.documentA || '');
+      const documentB = String(req.body?.documentB || '');
+      const focus = String(req.body?.focus || 'Compare the two documents.');
+      if (!documentA.trim() || !documentB.trim()) return res.status(400).json({ error: 'Both documents are required for comparison.' });
+      if (documentA.length > 150000 || documentB.length > 150000) return res.status(400).json({ error: 'Each document must be 150,000 characters or smaller.' });
+      const job = await createDocumentJob('comparison');
+      const controller = new AbortController();
+      jobControllers.set(String(job.id), controller);
+      res.status(202).json({ jobId: job.id, status: job.status, progress: job.progress, step: job.step });
+      setImmediate(async () => {
+        try {
+          const result = await compareDocuments({
+            documentA, documentB,
+            titleA: String(req.body?.titleA || 'Document A'),
+            titleB: String(req.body?.titleB || 'Document B'),
+            focus, signal: controller.signal,
+            onProgress: ({ progress, step }) => updateDocumentJob(job.id, { status: 'running', progress, step }),
+          });
+          if (controller.signal.aborted) throw controller.signal.reason || new DOMException('Operation cancelled.', 'AbortError');
+          const saved = await saveDocument({
+            title: result.title, content: result.content, format: 'markdown',
+            sourceName: 'K2-X document comparison', note: 'AI document comparison',
+          });
+          await updateDocumentJob(job.id, {
+            status: 'completed', progress: 100, step: 'Comparison report ready', documentId: saved.id,
+            result: { title: result.title, truncated: result.truncated },
+          });
+        } catch (error) {
+          const cancelled = controller.signal.aborted || error?.name === 'AbortError';
+          await updateDocumentJob(job.id, {
+            status: cancelled ? 'cancelled' : 'failed',
+            step: cancelled ? 'Comparison cancelled' : 'Document comparison failed',
+            error: cancelled ? 'Stopped by user.' : (error.message || 'Document comparison failed.'),
+          });
+        } finally {
+          jobControllers.delete(String(job.id));
+        }
+      });
+    } catch (error) {
+      res.status(500).json({ error: error.message || 'Could not queue document comparison.' });
     }
   });
 
