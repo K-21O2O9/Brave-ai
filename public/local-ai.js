@@ -373,22 +373,23 @@ async function refreshRunAvailability() {
 }
 
 async function releaseEngine() {
-  if (engine) {
-    try {
-      if (typeof engine.unload === "function") await engine.unload();
-    } catch (error) {
-      console.warn("K2-X model unload warning:", error);
-    }
-  }
+  // Detach references before terminating. A stale unload completion must never
+  // clear a newer worker, transfer port or engine created by a subsequent load.
+  const previousWorker = worker;
+  const previousPort = progressPort;
   engine = null;
   activeTier = null;
-  activeTransfers.clear();
-  if (progressPort) {
-    try { progressPort.close(); } catch (_) {}
-  }
-  progressPort = null;
-  if (worker) worker.terminate();
   worker = null;
+  progressPort = null;
+  activeTransfers.clear();
+  if (previousPort) {
+    try { previousPort.close(); } catch (_) {}
+  }
+  // The model runs inside this dedicated worker. Terminating it releases its
+  // WebGPU allocations without waiting on a worker RPC that may already be stale.
+  if (previousWorker) {
+    try { previousWorker.terminate(); } catch (_) {}
+  }
 }
 
 async function loadSelectedModel() {
