@@ -173,7 +173,6 @@ async function generateFromBrief(event) {
         const message = typeof update === 'string' ? update : (update?.message || 'Generating document…');
         const percent = typeof update === 'object' && Number.isFinite(update?.progress) ? Math.max(0, Math.min(99, update.progress)) : null;
         $('#docStatus').textContent = message;
-        button.textContent = message.length > 42 ? message.slice(0, 39) + '…' : message;
         if (progressLabel) progressLabel.textContent = message;
         if (percent !== null && progress) {
           progress.value = percent;
