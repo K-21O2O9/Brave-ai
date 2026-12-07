@@ -396,3 +396,6 @@ $('#historyClear').addEventListener('click',async()=>{
 checkHealth();
 loadDocuments();
 setInterval(checkHealth,45000);
+
+// Public UI bridge for optional browser-side modules (local AI).
+window.K2XApp = Object.freeze({ api, toast, setCurrentDocument, updatePreview, showTab });
