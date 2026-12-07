@@ -581,7 +581,7 @@ function countDocumentWords(markdown) {
 }
 
 function cleanDocumentDraft(output, fallbackTitle) {
-  let value = String(output || "").replace(/```(?:markdown|md|text)?\\s*/gi, "").replace(/```/g, "").trim();
+  let value = String(output || "").replace(/```(?:markdown|md|text)?\s*/gi, "").replace(/```/g, "").trim();
   value = stripReferenceTail(value);
   value = value.replace(/^\s*(?:here(?:'s| is)\s+(?:the\s+)?(?:report|document)\s*:?\s*|certainly[,:]?\s*)/i, "");
   const lines = value.split("\n");
@@ -607,7 +607,7 @@ function cleanDocumentDraft(output, fallbackTitle) {
 }
 
 function cleanSectionDraft(output, expectedHeading) {
-  const value = stripReferenceTail(String(output || "").replace(/```(?:markdown|md|text)?\\s*/gi, "").replace(/```/g, ""));
+  const value = stripReferenceTail(String(output || "").replace(/```(?:markdown|md|text)?\s*/gi, "").replace(/```/g, ""));
   const expected = String(expectedHeading || "").trim().toLowerCase();
   const seen = new Set();
   const lines = value.split("\n").filter((line) => {
