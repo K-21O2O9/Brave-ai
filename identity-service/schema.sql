@@ -50,7 +50,14 @@ END;
 CREATE TABLE IF NOT EXISTS rate_limits (rate_key TEXT PRIMARY KEY,hit_count INTEGER NOT NULL,reset_at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_rate_limits_reset ON rate_limits(reset_at);
 CREATE TABLE IF NOT EXISTS platform_settings (setting_key TEXT PRIMARY KEY,setting_value TEXT NOT NULL,updated_at INTEGER NOT NULL);
-INSERT OR IGNORE INTO platform_settings(setting_key,setting_value,updated_at) VALUES('platform_capacity_bytes','0',unixepoch()),('last_cleanup_at','0',unixepoch()),('last_cleanup_result','pending',unixepoch());
+INSERT OR IGNORE INTO platform_settings(setting_key,setting_value,updated_at) VALUES('platform_capacity_bytes','419430400',unixepoch()),('last_cleanup_at','0',unixepoch()),('last_cleanup_result','pending',unixepoch());
+UPDATE platform_settings SET setting_value='419430400',updated_at=unixepoch() WHERE setting_key='platform_capacity_bytes' AND CAST(setting_value AS INTEGER)=0;
+CREATE TRIGGER IF NOT EXISTS storage_platform_capacity_guard BEFORE INSERT ON storage_files
+WHEN NEW.status='uploading'
+ AND COALESCE((SELECT CAST(setting_value AS INTEGER) FROM platform_settings WHERE setting_key='platform_capacity_bytes'),0)>0
+ AND COALESCE((SELECT SUM(size_bytes) FROM storage_files WHERE status IN ('active','uploading')),0)+NEW.size_bytes >
+     (SELECT CAST(setting_value AS INTEGER) FROM platform_settings WHERE setting_key='platform_capacity_bytes')
+BEGIN SELECT RAISE(ABORT,'PLATFORM_STORAGE_LIMIT_EXCEEDED'); END;
 CREATE TABLE IF NOT EXISTS cleanup_runs (
  id TEXT PRIMARY KEY,started_at INTEGER NOT NULL,finished_at INTEGER,deleted_count INTEGER NOT NULL DEFAULT 0,
  failed_count INTEGER NOT NULL DEFAULT 0,status TEXT NOT NULL CHECK(status IN ('running','completed','partial','failed'))
