@@ -53,6 +53,8 @@ Then:
 
 After administrator access is confirmed, remove `ADMIN_BOOTSTRAP_SECRET` from Worker secrets. The pinned administrator record remains in D1; normal administrator actions do not require the bootstrap secret.
 
+If the owner later loses the password, temporarily add a new strong `ADMIN_BOOTSTRAP_SECRET`, use **Create account** with the designated owner email and the new password to securely recover the already-pinned owner account, then remove the secret again. The recovery flow cannot change the pinned administrator user ID.
+
 The administrator console is available at `/admin`. It supports:
 - Searching and paging through accounts.
 - Editing a user's storage allocation, in MiB.
