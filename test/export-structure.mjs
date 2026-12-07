@@ -1,11 +1,42 @@
 import assert from 'node:assert/strict';
 import { PassThrough } from 'node:stream';
 import { once } from 'node:events';
+import { inflateRawSync } from 'node:zlib';
 import { sendPdf as sendProfessionalPdf, sendDocx } from '../src/document-io.js';
 import { sendPdf } from '../src/documents.js';
 import { countDocumentWords, splitDocumentStructure } from '../public/engine/word-count.js';
 
 const { PDFParse } = await import('pdf-parse');
+
+function readZipEntry(zip, wantedName) {
+  let end = -1;
+  for (let i = zip.length - 22; i >= Math.max(0, zip.length - 65557); i--) {
+    if (zip.readUInt32LE(i) === 0x06054b50) { end = i; break; }
+  }
+  assert.notEqual(end, -1, 'DOCX ZIP end record must exist');
+  const entries = zip.readUInt16LE(end + 10);
+  let offset = zip.readUInt32LE(end + 16);
+  for (let index = 0; index < entries; index++) {
+    assert.equal(zip.readUInt32LE(offset), 0x02014b50, 'valid ZIP central directory entry');
+    const method = zip.readUInt16LE(offset + 10);
+    const compressedSize = zip.readUInt32LE(offset + 20);
+    const nameLength = zip.readUInt16LE(offset + 28);
+    const extraLength = zip.readUInt16LE(offset + 30);
+    const commentLength = zip.readUInt16LE(offset + 32);
+    const localOffset = zip.readUInt32LE(offset + 42);
+    const name = zip.subarray(offset + 46, offset + 46 + nameLength).toString('utf8');
+    if (name === wantedName) {
+      assert.equal(zip.readUInt32LE(localOffset), 0x04034b50, 'valid ZIP local file header');
+      const localNameLength = zip.readUInt16LE(localOffset + 26);
+      const localExtraLength = zip.readUInt16LE(localOffset + 28);
+      const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+      const compressed = zip.subarray(dataStart, dataStart + compressedSize);
+      return (method === 8 ? inflateRawSync(compressed) : compressed).toString('utf8');
+    }
+    offset += 46 + nameLength + extraLength + commentLength;
+  }
+  throw new Error('DOCX entry not found: ' + wantedName);
+}
 
 async function renderPdf(send, { title, content }) {
   const stream = new PassThrough();
@@ -72,5 +103,22 @@ await sendDocx(docxResponse, { title: 'K2-X DOCX test', content: '# Heading\n\nA
 assert.equal(docxResponse.statusCode, 200);
 assert.equal(docxResponse.body.subarray(0, 2).toString(), 'PK');
 console.log('  ✓ DOCX export intact');
+
+// F. All supported reference heading variants begin on a separate final DOCX page.
+const referenceDocxResponse = {
+  status(code) { this.statusCode = code; return this; },
+  setHeader() { return this; },
+  send(buffer) { this.body = buffer; return this; },
+};
+await sendDocx(referenceDocxResponse, {
+  title: 'Pikachu',
+  content: '# Pikachu\\n\\n' + BODY + '\\n\\n## References and source notes\\n\\n[1] Pokémon official website — https://www.pokemon.com/',
+});
+const documentXml = readZipEntry(referenceDocxResponse.body, 'word/document.xml');
+const pageBreakPosition = documentXml.indexOf('pageBreakBefore');
+const referenceHeadingPosition = documentXml.indexOf('References and source notes');
+assert.ok(pageBreakPosition >= 0, 'DOCX must include a page break before the reference block');
+assert.ok(referenceHeadingPosition > pageBreakPosition, 'reference heading must follow the explicit page break');
+console.log('  ✓ DOCX references begin on a dedicated final page, including extended heading variants');
 
 console.log('All export-structure tests passed.');
