@@ -1043,8 +1043,95 @@ function buildTask() {
   return { mode, instruction, currentDoc, secondDoc };
 }
 
+function waitForRemotePoll(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(cancellationError());
+    const timer = setTimeout(done, ms);
+    function done() {
+      signal?.removeEventListener("abort", abort);
+      resolve();
+    }
+    function abort() {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
+      reject(cancellationError());
+    }
+    signal?.addEventListener("abort", abort, { once: true });
+  });
+}
+
+async function runServerFallbackTask(task) {
+  const signal = activeOperation?.controller?.signal;
+  const api = window.K2XApp?.api;
+  if (!api) throw new Error("The server-side document service is unavailable.");
+  const health = await api("/api/health", { signal });
+  if (!health?.ai?.ready) {
+    throw new Error(
+      "This browser cannot run local WebGPU models, and no server-side AI provider is configured. Configure Gemini or Groq on the K2-X server, or use a browser with supported WebGPU."
+    );
+  }
+
+  let endpoint;
+  let payload;
+  if (task.mode === "create") {
+    const brief = parseDocumentBrief(task.instruction, "");
+    payload = {
+      topic: task.instruction,
+      documentType: $("docType").value,
+      audience: $("docAudience").value,
+      depth: $("docLength").value,
+      format: $("docFormat").value,
+      targetWords: brief.targetWords,
+    };
+    endpoint = "/api/documents/generate";
+  } else if (task.mode === "edit") {
+    payload = {
+      documentId: $("docId")?.value || null,
+      title: $("docTitle")?.value || "Edited document",
+      newTitle: $("docTitle")?.value || "Edited document",
+      sourceName: "K2-X server-assisted edit",
+      format: $("docFormat")?.value || "markdown",
+      content: task.currentDoc,
+      instructions: task.instruction,
+      mode: $("editMode")?.value || "preserve",
+    };
+    endpoint = "/api/document/edit";
+  } else {
+    throw new Error("Without WebGPU, server fallback currently supports document creation and editing. Analysis and comparison require a local model.");
+  }
+
+  const queued = await api(endpoint, {
+    method: "POST",
+    signal,
+    body: JSON.stringify(payload),
+  });
+  if (!queued?.jobId) throw new Error("The server did not return a document job identifier.");
+  activeServerJobId = queued.jobId;
+  if (typeof task.onProgress === "function") task.onProgress("Queued on the K2-X server…");
+
+  try {
+    while (true) {
+      if (signal?.aborted) throw cancellationError();
+      await waitForRemotePoll(1100, signal);
+      const job = await api("/api/jobs/" + encodeURIComponent(queued.jobId), { signal });
+      const percent = Number(job.progress);
+      const message = (Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) + "% · " : "") + (job.step || job.status || "Working on the server…");
+      $("localAiOutputStatus").textContent = message;
+      if (job.status === "completed") {
+        const output = String(job.document?.content || "");
+        if (!output.trim()) throw new Error("The server job completed but returned no document content.");
+        return output;
+      }
+      if (job.status === "failed") throw new Error(job.error || "Server-side document generation failed.");
+      if (job.status === "cancelled") throw cancellationError();
+    }
+  } finally {
+    activeServerJobId = null;
+  }
+}
+
 async function runLocalTask() {
-  if (!isReady() || generating) return showMessage("Activate a local AI model first.", true);
+  if (generating) return showMessage("A K2-X operation is already running.", true);
   let task;
   try { task = buildTask(); } catch (error) { return showMessage(error.message, true); }
 
@@ -1061,7 +1148,10 @@ async function runLocalTask() {
   try {
     let output = "";
     const progress = (update) => { $("localAiOutputStatus").textContent = typeof update === "string" ? update : (update?.message || "Working locally…"); };
-    if (task.mode === "create") {
+    if (!isReady()) {
+      output = await runCancellableOperation(() => runServerFallbackTask(task));
+      $("localAiOutputStatus").textContent = "Completed through the configured K2-X server provider. Inference was not run locally on this device.";
+    } else if (task.mode === "create") {
       const result = await createDocument({
         topic: task.instruction, documentType: $("docType").value,
         audience: $("docAudience").value, depth: $("docLength").value,
@@ -1087,6 +1177,7 @@ async function runLocalTask() {
   } finally {
     generating = false;
     $("localAiRun").disabled = !engine;
+    syncKillButton();
   }
 }
 
