@@ -150,9 +150,9 @@ export async function sendDocx(res, { title = 'K2-X Document', content = '' }) {
         children.push(new Paragraph({ text: '' }));
         continue;
       }
-      const heading = /^(#{1,3})\\s+(.+)$/.exec(value);
-      const bullet = /^[-*+]\\s+(.+)$/.exec(value);
-      const numbered = /^\\d+[.)]\\s+(.+)$/.exec(value);
+      const heading = /^(#{1,3})\s+(.+)$/.exec(value);
+      const bullet = /^[-*+]\s+(.+)$/.exec(value);
+      const numbered = /^\d+[.)]\s+(.+)$/.exec(value);
       const pageBreakBefore = firstReferenceParagraph;
       firstReferenceParagraph = false;
       if (heading) {
