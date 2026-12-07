@@ -46,9 +46,25 @@ function setStatus(message, bad = false) {
 }
 
 function setProgress(value, message) {
+  const raw = Number(value);
+  const percent = Number.isFinite(raw)
+    ? Math.round(Math.max(0, Math.min(100, raw <= 1 ? raw * 100 : raw)))
+    : 0;
   const bar = $("localAiProgress");
-  if (bar) bar.value = Math.max(0, Math.min(100, Number(value) || 0));
+  const percentLabel = $("localAiProgressPercent");
+  const stageLabel = $("localAiProgressLabel");
+  if (bar) {
+    bar.value = percent;
+    bar.setAttribute("aria-valuenow", String(percent));
+  }
+  if (percentLabel) percentLabel.textContent = percent + "%";
+  if (stageLabel) stageLabel.textContent = message || "Preparing model…";
   if (message) setStatus(message);
+  const badge = $("localAiBadge");
+  if (badge && loading) {
+    badge.textContent = percent >= 100 ? "Finalising model…" : "Downloading · " + percent + "%";
+    badge.classList.remove("is-error");
+  }
 }
 
 function showMessage(message, bad = false) {
@@ -138,8 +154,9 @@ async function loadSelectedModel() {
     engine = await CreateWebWorkerMLCEngine(worker, config.modelId, {
       appConfig,
       initProgressCallback: (report) => {
-        const percent = Number.isFinite(Number(report.progress)) ? Number(report.progress) * 100 : 0;
-        setProgress(percent, report.text || "Downloading and loading " + config.label + "…");
+        // WebLLM reports initialization progress from 0 to 1 and a live stage description.
+        // The displayed percentage is the library's real progress value, not a timer estimate.
+        setProgress(report.progress, report.text || "Downloading and preparing " + config.label + "…");
       }
     });
 
@@ -153,7 +170,7 @@ async function loadSelectedModel() {
   } catch (error) {
     await releaseEngine();
     setStatus(error.message || "Could not load the model.", true);
-    $("localAiProgress").value = 0;
+    setProgress(0, "Model loading stopped. " + (error.message || "Could not load the local model."));
     showMessage(error.message || "Could not load the local model.", true);
   } finally {
     loading = false;
@@ -330,7 +347,7 @@ function downloadOutput() {
 async function unloadSelectedModel() {
   if (loading || generating) return;
   await releaseEngine();
-  $("localAiProgress").value = 0;
+  setProgress(0, "Model unloaded from memory. Cached files are kept in this browser.");
   $("localAiUnload").disabled = true;
   $("localAiRun").disabled = true;
   setStatus("Model unloaded from memory. Its downloaded files remain cached in this browser for next time.");
@@ -352,6 +369,7 @@ function initialiseLocalAI() {
   $("localAiSave").addEventListener("click", saveOutputToLibrary);
   $("localAiDownload").addEventListener("click", downloadOutput);
   $("localAiTierDescription").textContent = MODEL_TIERS[$("localAiTier").value].description + " These figures are GPU-memory estimates, not total phone RAM.";
+  setProgress(0, "Waiting for you to activate a model. The first activation downloads model files; later visits may use the browser cache.");
   inspectDevice();
 }
 
