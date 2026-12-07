@@ -1,5 +1,5 @@
 import { generateWithAI } from './ai.js';
-import { countDocumentWords } from '../public/engine/word-count.js';
+import { countDocumentWords, reconcileWordCount } from '../public/engine/word-count.js';
 import { runShortDocumentPipeline, MAX_CORRECTION_ATTEMPTS } from '../public/engine/document-pipeline.js';
 
 const DEPTH = {
@@ -210,21 +210,40 @@ export async function generateDocument({
   const referenceBlock = selectedSources.length
     ? `\n\n## References and source notes\n\n${selectedSources.map((source, index) => formatReference(source, index)).join('\n')}`
     : '';
-  const content = `# ${title}\n\n${written.join('\n\n')}${referenceBlock}`;
+  let content = `# ${title}\n\n${written.join('\n\n')}${referenceBlock}`;
+  const requestedLongCount = Number(targetWords);
+  let exactCountStatus = 'not-requested';
+  const wordCountIssues = [];
+  if (Number.isInteger(requestedLongCount) && requestedLongCount >= 651 && requestedLongCount <= 5000) {
+    const reconciliation = reconcileWordCount(content, requestedLongCount);
+    if (reconciliation.status === 'ok') {
+      content = `# ${title}\n\n${reconciliation.text}${reconciliation.references ? '\\n\\n' + reconciliation.references : ''}`;
+      exactCountStatus = 'verified';
+    } else {
+      exactCountStatus = 'unmet';
+      wordCountIssues.push(
+        'The generated main body contains ' + reconciliation.wordCount +
+        ' words; exactly ' + requestedLongCount + ' were requested. The draft was not padded with invented text.'
+      );
+    }
+  }
 
   await onProgress({ progress: 86, step: 'Running editorial quality review' });
   const review = await runStage(
-    `Evaluate this completed document against the brief. Do not rewrite it. Return a concise Markdown quality report with: completeness, structure, clarity, technical depth, internal consistency, unsupported claims that require verification, and any obvious omissions. Be candid; do not claim external fact-checking.\n\nBRIEF\n${brief}\n\nDOCUMENT\n${content.slice(0, 16000)}`,
+    `Evaluate this completed document against the brief. Do not rewrite it. Return a concise Markdown quality report with: completeness, structure, clarity, technical depth, internal consistency, unsupported claims that require verification, and any obvious omissions. Be candid; do not claim external fact-checking.\n\nBRIEF\n${brief}\n\nDOCUMENT\n${content.slice(0, 16000)}\n\nWORD COUNT VALIDATION\n${requestedLongCount >= 651 && requestedLongCount <= 5000 ? 'Requested exactly ' + requestedLongCount + ' main-body words. Actual: ' + countDocumentWords(content) + '. ' + (exactCountStatus === 'verified' ? 'Exact count was reconciled and verified.' : wordCountIssues.join(' ')) : 'No exact word count was requested.'}`,
     { system: 'You are an independent senior editorial reviewer. Evaluate the supplied text only. Do not infer that citations or factual claims are verified unless the source material is present.', maxOutputTokens: 1300, temperature: 0.1, signal }
   );
 
   await onProgress({ progress: 94, step: 'Finalising document content' });
   return {
     title, content, format, provider, model, outline,
-    qualityReport: review.text,
+    qualityReport: [review.text, ...wordCountIssues].filter(Boolean).join('\\n\\n'),
     sourceCount: selectedSources.length,
     reviewStatus: 'editorial-review-completed; external-verification-not-performed',
     wordCount: countDocumentWords(content),
+    targetWords: requestedLongCount >= 651 && requestedLongCount <= 5000 ? requestedLongCount : null,
+    status: wordCountIssues.length ? 'incomplete' : 'complete',
+    issues: wordCountIssues,
   };
 }
 
