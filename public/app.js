@@ -592,6 +592,9 @@ $('#localAiReferenceUpload').addEventListener('change', async (event) => {
   const status = $('#localAiReferenceStatus');
   const file = event.target.files?.[0];
   if (!file) return;
+  const runButton = $('#localAiRun');
+  const wasRunDisabled = runButton.disabled;
+  runButton.disabled = true;
   try {
     status.textContent = 'Extracting ' + file.name + '…';
     const [item] = await extractAttachmentFiles([file], (message) => { status.textContent = message; }, 1);
@@ -603,6 +606,7 @@ $('#localAiReferenceUpload').addEventListener('change', async (event) => {
     toast(error.message, true);
   } finally {
     event.target.value = '';
+    runButton.disabled = wasRunDisabled;
   }
 });
 $('#localAiAttachCurrent').addEventListener('click', () => {
