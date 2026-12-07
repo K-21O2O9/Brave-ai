@@ -998,3 +998,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 #localAiKill{background:#170b10!important;border:1px solid #DC143C!important;color:#FF718A!important}
 #localAiKill:disabled{opacity:.45;cursor:not-allowed}
 #localAiKill:not(:disabled){box-shadow:0 0 0 1px rgba(220,20,60,.14)}
+
+/* Generation controls remain together on small screens. */
+.generation-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.55rem;margin-top:1rem;align-items:stretch}
+.generation-actions #createBtn{width:100%;min-height:46px;margin:0}
+.generation-actions #docKillBtn{min-width:88px;min-height:46px;margin:0}
+@media(max-width:420px){.generation-actions{grid-template-columns:minmax(0,1fr) 88px}}
