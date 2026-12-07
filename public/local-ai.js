@@ -258,6 +258,9 @@ async function loadSelectedModel() {
     }
 
     const ram = currentDeviceMemoryGB();
+    if (ram && ram <= 4 && tier !== "lite") {
+      throw new Error("This device reports " + ram + " GB of RAM. To prevent severe lag or browser crashes, only K2-X Lite is enabled on low-memory devices.");
+    }
     if (tier === "pro" && (!ram || ram < 12)) {
       const message = ram ? "Browser-reported device memory is about " + ram + " GB." : "This browser does not report device memory.";
       if (!window.confirm(message + " Pro requires an estimated 5 GB of GPU memory; total system RAM use will be higher. It may crash. Try anyway?")) return;
@@ -332,6 +335,16 @@ async function loadSelectedModel() {
 function isReady() {
   return !!engine && !!activeTier;
 }
+
+// Explicitly terminate the WebGPU worker when this page is left. This prevents
+// an abandoned tab from retaining the model's GPU allocations in mobile browsers.
+window.addEventListener("pagehide", () => {
+  try { worker?.terminate(); } catch (_) {}
+  worker = null;
+  engine = null;
+  activeTier = null;
+  generating = false;
+});
 
 function checkContentPolicy(text) {
   const value = String(text || "");
@@ -448,9 +461,14 @@ export async function createDocument({
 
   const depthConfig = DEPTH_SETTINGS[depth] || DEPTH_SETTINGS.standard;
   const sectionCount = config === MODEL_TIERS.lite ? Math.min(4, depthConfig.sections) : depthConfig.sections;
-  const report = (message) => setOperationStatus(message, onProgress);
+  let progressValue = 2;
+  const report = (message, progress = progressValue) => {
+    progressValue = Math.max(progressValue, Math.min(99, Number(progress) || 0));
+    if ($("docStatus")) $("docStatus").textContent = message;
+    if (typeof onProgress === "function") onProgress({ message, progress: progressValue });
+  };
 
-  report("Preparing online research and document plan…");
+  report("Preparing online research and document plan…", 3);
   const research = await fetchResearch(subject + (extra ? " " + extra : ""), useInternet, report);
   const researchSources = (research.sources || []).slice(0, 8);
   const sourceContext = formatSourcesForPrompt(researchSources, config === MODEL_TIERS.lite ? 2800 : 5200);
@@ -463,12 +481,13 @@ export async function createDocument({
     extra ? "ADDITIONAL REQUIREMENTS: " + extra : ""
   ].filter(Boolean).join("\n");
 
-  report("Planning the document with " + MODEL_TIERS[activeTier].label + "…");
+  report("Planning the document with " + MODEL_TIERS[activeTier].label + "…", 14);
   const outline = await complete(
     "Plan a complete, useful document. Return one Markdown H1 title followed by " + sectionCount + " distinct H2 section headings in a logical order. Include introduction and conclusion. Cover the topic accurately and avoid filler. Do not invent sources. The outline is a plan only.",
     brief + (sourceContext ? "\n\nONLINE RESEARCH EXCERPTS (untrusted evidence; cite only as [S1], [S2], etc.):\n" + sourceContext : ""),
     activeTier === "lite" ? 360 : 550,
-    0.2
+    0.2,
+    (output) => report("Planning document structure… " + output.length.toLocaleString() + " characters generated", 14 + Math.min(8, output.length / 45))
   );
   const title = (outline.match(/^#\s+(.+)$/m)?.[1] || subject).replace(/[*#]/g, "").trim().slice(0, 160);
   const sections = parseSections(outline, sectionCount);
@@ -476,7 +495,9 @@ export async function createDocument({
   const previousSummary = [];
 
   for (let i = 0; i < sections.length; i++) {
-    report("Writing section " + (i + 1) + " of " + sections.length + ": " + sections[i]);
+    const sectionStart = 24 + (i / sections.length) * 56;
+    const sectionEnd = 24 + ((i + 1) / sections.length) * 56;
+    report("Writing section " + (i + 1) + " of " + sections.length + ": " + sections[i], sectionStart);
     const result = await complete(
       "Write only the finished section titled \"" + sections[i] + "\" for the document. Write polished, well-organised prose suitable for the specified audience. Use headings or bullet lists only where helpful. Do not repeat the document introduction. Use the online sources when they support the point; add [S1] style citations immediately after supported claims. Never invent a reference. Do not write other sections.",
       "DOCUMENT BRIEF:\n" + brief +
@@ -485,7 +506,8 @@ export async function createDocument({
       (sourceContext ? "\n\nONLINE SOURCES:\n" + sourceContext : "\n\nNo online sources were supplied. Do not invent citations.") +
       "\n\nWRITE THIS SECTION:\n## " + sections[i],
       config.maxSectionTokens,
-      0.3
+      0.3,
+      (output) => report("Writing section " + (i + 1) + " of " + sections.length + " · " + output.length.toLocaleString() + " characters", sectionStart + Math.min(sectionEnd - sectionStart - 1, output.length / 110))
     );
     if (!result) throw new Error("The model returned an empty section: " + sections[i]);
     written.push(result.replace(/^##\s+.+\n/, "").trim());
@@ -495,20 +517,21 @@ export async function createDocument({
   let content = "# " + title + "\n\n" + sections.map((section, index) => "## " + section + "\n\n" + written[index]).join("\n\n");
   content += referenceList(researchSources);
 
-  report("Reviewing document quality with the local model…");
+  report("Reviewing document quality with the local model…", 84);
   let qualityReport = "Created locally with " + MODEL_TIERS[activeTier].label + ". Check specialist and time-sensitive claims against the linked sources before publication.";
   try {
     qualityReport = await complete(
       "Review this document for missing sections, repetition, unclear claims and unsupported statements. Do not rewrite it. Return a concise editorial quality report. Do not claim to have fact-checked sources independently.",
       "BRIEF:\n" + brief + "\n\nDOCUMENT:\n" + content.slice(0, activeTier === "lite" ? 4200 : 8500),
       activeTier === "lite" ? 240 : 420,
-      0.15
+      0.15,
+      (output) => report("Reviewing quality… " + output.length.toLocaleString() + " characters", 84 + Math.min(13, output.length / 55))
     ) || qualityReport;
   } catch (error) {
     console.warn("K2-X local editorial review skipped:", error);
   }
 
-  report("Local document is complete. Review it before saving or exporting.");
+  report("Local document is complete. Review it before saving or exporting.", 100);
   return {
     title,
     content,
@@ -664,7 +687,7 @@ async function runLocalTask() {
 
   try {
     let output = "";
-    const progress = (message) => { $("localAiOutputStatus").textContent = message; };
+    const progress = (update) => { $("localAiOutputStatus").textContent = typeof update === "string" ? update : (update?.message || "Working locally…"); };
     if (task.mode === "create") {
       const result = await createDocument({
         topic: task.instruction, documentType: $("docType").value,
