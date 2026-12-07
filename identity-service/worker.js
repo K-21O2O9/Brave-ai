@@ -7,6 +7,8 @@ const VERIFY_TTL = 30 * 60;
 const RESET_TTL = 30 * 60;
 const FILE_TTL = 7 * 24 * 60 * 60;
 const USER_QUOTA = 50 * 1024 * 1024;
+// D1 limits each BLOB/row to 2,000,000 bytes. Keep each stored chunk safely below it.
+const D1_CHUNK_SIZE = 1_500_000;
 const MAX_UPLOAD = USER_QUOTA;
 const PASSWORD_ITERATIONS = 310000;
 const encoder = new TextEncoder();
@@ -185,7 +187,7 @@ function html(content, status = 200) {
 }
 function serviceState(env) {
   const database = Boolean(env.DB);
-  const files = Boolean(env.FILES);
+  const files = database;
   const email = Boolean(env.EMAIL && env.MAIL_FROM);
   return {
     identity: database ? "operational" : "unavailable",
@@ -262,7 +264,7 @@ async function publicStats(env) {
         label: configuredCapacity > 0 ? "Configured platform limit" : "Provider-managed; no platform-wide cap configured"
       }
     },
-    storageProvider: env.FILES ? "Cloudflare R2 connected" : "Cloudflare R2 setup required",
+    storageProvider: env.DB ? "Cloudflare D1 chunked storage connected" : "Cloudflare D1 unavailable",
     emailProvider: env.EMAIL && env.MAIL_FROM ? "Email delivery connected" : "Email sender setup required",
     service: serviceState(env),
     cleanup: {
@@ -441,6 +443,7 @@ async function handleStorage(path, request, env) {
   if (!path.startsWith("/api/storage/")) return null;
   const session = await getSession(request, env);
   if (!session) return json(request, env, { error: "Sign in to access shared storage." }, 401);
+
   if (path === "/api/storage/files" && request.method === "GET") {
     const result = await env.DB.prepare(
       "SELECT id,app_id,file_name,content_type,size_bytes,created_at,expires_at " +
@@ -460,105 +463,192 @@ async function handleStorage(path, request, env) {
         usedBytes: Number(account?.used_bytes || 0),
         remainingBytes: Math.max(0, Number(account?.quota_bytes || USER_QUOTA) - Number(account?.used_bytes || 0))
       },
-      fileStorageAvailable: Boolean(env.FILES)
+      fileStorageAvailable: Boolean(env.DB),
+      storageProvider: "d1-chunks"
     });
   }
 
-  if (path === "/api/storage/upload" && request.method === "POST") {
-    if (!env.FILES) return json(request, env, { error: "Shared file storage is not enabled on the Cloudflare account yet.", code: "R2_NOT_CONFIGURED" }, 503);
+  if (path === "/api/storage/upload/begin" && request.method === "POST") {
     const app = appId(request);
     if (!app) return json(request, env, { error: "The requesting application is not recognized." }, 400);
-    const length = Number(request.headers.get("Content-Length") || 0);
-    if (length > MAX_UPLOAD) return json(request, env, { error: "A file cannot exceed 50 MiB." }, 413);
-    let rawFileName = request.headers.get("X-File-Name") || "file";
-    try { rawFileName = decodeURIComponent(rawFileName); } catch { return json(request, env, { error: "The file name is invalid." }, 400); }
-    const fileName = cleanFileName(rawFileName);
-    const extension = fileName.includes(".") ? fileName.split(".").pop().toLowerCase() : "";
-    if (!ALLOWED_EXTENSIONS.has(extension)) return json(request, env, { error: "This file type is not supported for shared storage." }, 415);
-    const contentType = MIME_BY_EXTENSION[extension];
-    let data;
-    try {
-      data = await readBodyLimited(request, MAX_UPLOAD);
-    } catch (error) {
-      if (String(error.message || error).includes("UPLOAD_TOO_LARGE")) {
-        return json(request, env, { error: "A file cannot exceed 50 MiB." }, 413);
-      }
-      throw error;
+    const body = await request.json().catch(() => ({}));
+    const sizeBytes = Number(body.sizeBytes);
+    if (!Number.isSafeInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > MAX_UPLOAD) {
+      return json(request, env, { error: "Choose a file between 1 byte and 50 MiB." }, 413);
     }
-    if (!data.byteLength) return json(request, env, { error: "The file is empty." }, 400);
+    const fileName = cleanFileName(body.fileName);
+    const extension = fileName.includes(".") ? fileName.split(".").pop().toLowerCase() : "";
+    if (!ALLOWED_EXTENSIONS.has(extension)) {
+      return json(request, env, { error: "This file type is not supported for shared storage." }, 415);
+    }
+    const contentType = MIME_BY_EXTENSION[extension];
     const id = crypto.randomUUID();
     const created = nowSeconds();
     const expires = created + FILE_TTL;
-    const objectKey = "users/" + session.user_id + "/" + app + "/" + id;
+    const objectKey = "d1-chunks/" + id;
     try {
       await env.DB.prepare(
         "INSERT INTO storage_files(id,user_id,app_id,object_key,file_name,content_type,size_bytes,status,created_at,expires_at) " +
         "VALUES(?,?,?,?,?,?,?,'uploading',?,?)"
-      ).bind(id, session.user_id, app, objectKey, fileName, contentType, data.byteLength, created, expires).run();
+      ).bind(id, session.user_id, app, objectKey, fileName, contentType, sizeBytes, created, expires).run();
     } catch (error) {
       if (String(error.message || error).includes("STORAGE_QUOTA_EXCEEDED")) {
-        return json(request, env, { error: "Your shared 50 MiB storage allocation is full. Delete or let an expired file clear before uploading more." }, 409);
+        return json(request, env, { error: "Your shared 50 MiB storage allocation is full. Delete a file or wait for an expired file to clear." }, 409);
       }
       return json(request, env, { error: "A storage reservation could not be created." }, 500);
     }
-    try {
-      await env.FILES.put(objectKey, data, {
-        httpMetadata: { contentType, contentDisposition: "attachment" },
-        customMetadata: { userId: session.user_id, appId: app, fileId: id }
-      });
-      const activated = await env.DB.prepare(
-        "UPDATE storage_files SET status='active' WHERE id=? AND user_id=? AND status='uploading'"
-      ).bind(id, session.user_id).run();
-      if (!activated.meta || activated.meta.changes !== 1) throw new Error("Upload metadata could not be finalized.");
-      return json(request, env, { ok: true, file: { id, app_id: app, file_name: fileName, content_type: contentType, size_bytes: data.byteLength, created_at: created, expires_at: expires } }, 201);
-    } catch (error) {
-      // Release the reservation only after R2 confirms the object is gone.
-      // If deletion itself fails, leave the row in "uploading" so scheduled
-      // cleanup can retry without falsely returning quota to the account.
-      try {
-        await env.FILES.delete(objectKey);
-        await env.DB.prepare("UPDATE storage_files SET status='failed',deleted_at=? WHERE id=? AND status='uploading'")
-          .bind(nowSeconds(), id).run();
-        return json(request, env, { error: "The file could not be stored. The reservation has been released." }, 502);
-      } catch {
-        return json(request, env, { error: "The upload could not be finalized. Its storage reservation remains held while cleanup safely retries." }, 502);
+    return json(request, env, {
+      ok: true,
+      upload: {
+        id,
+        chunkSizeBytes: D1_CHUNK_SIZE,
+        chunkCount: Math.ceil(sizeBytes / D1_CHUNK_SIZE),
+        sizeBytes,
+        expiresAt: expires
       }
+    }, 201);
+  }
+
+  const chunkMatch = /^\/api\/storage\/upload\/([0-9a-f-]{36})\/chunks\/(\d+)$/i.exec(path);
+  if (chunkMatch && request.method === "PUT") {
+    const uploadId = chunkMatch[1];
+    const chunkIndex = Number(chunkMatch[2]);
+    if (!Number.isSafeInteger(chunkIndex) || chunkIndex < 0) return json(request, env, { error: "Invalid upload chunk." }, 400);
+    const file = await env.DB.prepare(
+      "SELECT id,size_bytes,status,created_at FROM storage_files WHERE id=? AND user_id=? LIMIT 1"
+    ).bind(uploadId, session.user_id).first();
+    if (!file || file.status !== "uploading" || Number(file.created_at) < nowSeconds() - 1800) {
+      return json(request, env, { error: "This upload is no longer active. Start the upload again." }, 409);
     }
+    const chunkCount = Math.ceil(Number(file.size_bytes) / D1_CHUNK_SIZE);
+    if (chunkIndex >= chunkCount) return json(request, env, { error: "Invalid upload chunk number." }, 400);
+    const expectedSize = chunkIndex === chunkCount - 1
+      ? Number(file.size_bytes) - D1_CHUNK_SIZE * (chunkCount - 1)
+      : D1_CHUNK_SIZE;
+    const declaredLength = Number(request.headers.get("Content-Length") || 0);
+    if (declaredLength > D1_CHUNK_SIZE) return json(request, env, { error: "An upload chunk is too large." }, 413);
+    let data;
+    try {
+      data = await readBodyLimited(request, D1_CHUNK_SIZE);
+    } catch (error) {
+      if (String(error.message || error).includes("UPLOAD_TOO_LARGE")) {
+        return json(request, env, { error: "An upload chunk is too large." }, 413);
+      }
+      throw error;
+    }
+    if (data.byteLength !== expectedSize) return json(request, env, { error: "The upload chunk length is invalid. Retry this chunk." }, 400);
+    await env.DB.prepare(
+      "INSERT INTO storage_upload_chunks(file_id,chunk_index,chunk_data,size_bytes,created_at) VALUES(?,?,?,?,?) " +
+      "ON CONFLICT(file_id,chunk_index) DO UPDATE SET chunk_data=excluded.chunk_data,size_bytes=excluded.size_bytes,created_at=excluded.created_at"
+    ).bind(uploadId, chunkIndex, data, data.byteLength, nowSeconds()).run();
+    return json(request, env, { ok: true, chunkIndex, receivedBytes: data.byteLength });
+  }
+
+  const completeMatch = /^\/api\/storage\/upload\/([0-9a-f-]{36})\/complete$/i.exec(path);
+  if (completeMatch && request.method === "POST") {
+    const uploadId = completeMatch[1];
+    const file = await env.DB.prepare(
+      "SELECT id,size_bytes,status,created_at FROM storage_files WHERE id=? AND user_id=? LIMIT 1"
+    ).bind(uploadId, session.user_id).first();
+    if (!file) return json(request, env, { error: "Upload not found." }, 404);
+    if (file.status === "active") return json(request, env, { ok: true, alreadyComplete: true });
+    if (file.status !== "uploading" || Number(file.created_at) < nowSeconds() - 1800) {
+      return json(request, env, { error: "This upload has expired. Start again." }, 409);
+    }
+    const stats = await env.DB.prepare(
+      "SELECT COUNT(*) AS chunk_count,COALESCE(SUM(size_bytes),0) AS total_bytes,MIN(chunk_index) AS first_index,MAX(chunk_index) AS last_index " +
+      "FROM storage_upload_chunks WHERE file_id=?"
+    ).bind(uploadId).first();
+    const expectedCount = Math.ceil(Number(file.size_bytes) / D1_CHUNK_SIZE);
+    if (Number(stats?.chunk_count || 0) !== expectedCount ||
+        Number(stats?.total_bytes || 0) !== Number(file.size_bytes) ||
+        Number(stats?.first_index) !== 0 ||
+        Number(stats?.last_index) !== expectedCount - 1) {
+      return json(request, env, { error: "The upload is incomplete. Retry any missing chunks, then finish again." }, 409);
+    }
+    const activated = await env.DB.prepare(
+      "UPDATE storage_files SET status='active' WHERE id=? AND user_id=? AND status='uploading'"
+    ).bind(uploadId, session.user_id).run();
+    if (!activated.meta || activated.meta.changes !== 1) {
+      return json(request, env, { error: "The upload could not be finalized. Refresh your file list." }, 409);
+    }
+    return json(request, env, { ok: true, file: { id: uploadId, size_bytes: Number(file.size_bytes) } }, 201);
+  }
+
+  const cancelMatch = /^\/api\/storage\/upload\/([0-9a-f-]{36})$/i.exec(path);
+  if (cancelMatch && request.method === "DELETE") {
+    const uploadId = cancelMatch[1];
+    const file = await env.DB.prepare(
+      "SELECT id,status FROM storage_files WHERE id=? AND user_id=? LIMIT 1"
+    ).bind(uploadId, session.user_id).first();
+    if (!file) return json(request, env, { ok: true });
+    if (file.status !== "uploading") return json(request, env, { error: "This upload has already been finalized." }, 409);
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM storage_upload_chunks WHERE file_id=?").bind(uploadId),
+      env.DB.prepare("UPDATE storage_files SET status='failed',deleted_at=? WHERE id=? AND user_id=? AND status='uploading'")
+        .bind(nowSeconds(), uploadId, session.user_id)
+    ]);
+    return json(request, env, { ok: true, canceled: true });
   }
 
   const downloadMatch = /^\/api\/storage\/download\/([0-9a-f-]{36})$/i.exec(path);
   if (downloadMatch && request.method === "GET") {
-    if (!env.FILES) return json(request, env, { error: "Shared file storage is not enabled yet." }, 503);
     const file = await env.DB.prepare(
-      "SELECT id,object_key,file_name,content_type,size_bytes FROM storage_files " +
+      "SELECT id,file_name,content_type,size_bytes FROM storage_files " +
       "WHERE id=? AND user_id=? AND status='active' AND expires_at>? LIMIT 1"
     ).bind(downloadMatch[1], session.user_id, nowSeconds()).first();
     if (!file) return json(request, env, { error: "File not found or expired." }, 404);
-    const object = await env.FILES.get(file.object_key);
-    if (!object) return json(request, env, { error: "The stored file is temporarily unavailable." }, 503);
-    const safeName = encodeURIComponent(file.file_name).replace(/['()]/g, escapeURIComponentChar);
-    const headers = new Headers({
-      ...corsHeaders(request, env),
-      "Content-Type": file.content_type,
-      "Content-Disposition": "attachment; filename*=UTF-8''" + safeName,
-      "Content-Length": String(file.size_bytes),
-      "Cache-Control": "private, no-store",
-      "X-Content-Type-Options": "nosniff"
+    const chunkCount = Math.ceil(Number(file.size_bytes) / D1_CHUNK_SIZE);
+    let nextChunk = 0;
+    const body = new ReadableStream({
+      async pull(controller) {
+        if (nextChunk >= chunkCount) {
+          controller.close();
+          return;
+        }
+        try {
+          const row = await env.DB.prepare(
+            "SELECT chunk_data FROM storage_upload_chunks WHERE file_id=? AND chunk_index=? LIMIT 1"
+          ).bind(file.id, nextChunk).first();
+          if (!row || row.chunk_data == null) throw new Error("A stored file chunk is missing.");
+          const bytes = row.chunk_data instanceof ArrayBuffer
+            ? new Uint8Array(row.chunk_data)
+            : ArrayBuffer.isView(row.chunk_data)
+              ? new Uint8Array(row.chunk_data.buffer, row.chunk_data.byteOffset, row.chunk_data.byteLength)
+              : Uint8Array.from(row.chunk_data);
+          controller.enqueue(bytes);
+          nextChunk += 1;
+        } catch (error) {
+          controller.error(error);
+        }
+      }
     });
-    return new Response(object.body, { status: 200, headers });
+    const safeName = encodeURIComponent(file.file_name).replace(/['()]/g, escapeURIComponentChar);
+    return new Response(body, {
+      status: 200,
+      headers: {
+        ...corsHeaders(request, env),
+        "Content-Type": file.content_type,
+        "Content-Disposition": "attachment; filename*=UTF-8''" + safeName,
+        "Content-Length": String(file.size_bytes),
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff"
+      }
+    });
   }
 
   const deleteMatch = /^\/api\/storage\/files\/([0-9a-f-]{36})$/i.exec(path);
   if (deleteMatch && request.method === "DELETE") {
-    if (!env.FILES) return json(request, env, { error: "Shared file storage is not enabled yet." }, 503);
     const file = await env.DB.prepare(
-      "SELECT id,object_key FROM storage_files WHERE id=? AND user_id=? AND status='active' LIMIT 1"
+      "SELECT id FROM storage_files WHERE id=? AND user_id=? AND status='active' LIMIT 1"
     ).bind(deleteMatch[1], session.user_id).first();
     if (!file) return json(request, env, { error: "File not found." }, 404);
     try {
-      await env.FILES.delete(file.object_key);
-      await env.DB.prepare("UPDATE storage_files SET status='deleted',deleted_at=? WHERE id=? AND user_id=? AND status='active'")
-        .bind(nowSeconds(), file.id, session.user_id).run();
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM storage_upload_chunks WHERE file_id=?").bind(file.id),
+        env.DB.prepare("UPDATE storage_files SET status='deleted',deleted_at=? WHERE id=? AND user_id=? AND status='active'")
+          .bind(nowSeconds(), file.id, session.user_id)
+      ]);
       return json(request, env, { ok: true });
     } catch {
       return json(request, env, { error: "The file could not be deleted. Its storage allocation remains reserved until deletion is confirmed." }, 502);
@@ -591,37 +681,34 @@ async function runCleanup(env) {
   await env.DB.prepare("INSERT INTO cleanup_runs(id,started_at,status) VALUES(?,?,'running')").bind(runId, started).run();
   let deleted = 0;
   let failed = 0;
-  if (!env.FILES) {
-    await env.DB.batch([
-      env.DB.prepare("UPDATE platform_settings SET setting_value='blocked-r2-not-configured',updated_at=? WHERE setting_key='last_cleanup_result'").bind(started),
-      env.DB.prepare("UPDATE cleanup_runs SET finished_at=?,status='failed' WHERE id=?").bind(nowSeconds(), runId)
-    ]);
-    return { deleted, failed, blocked: "R2_NOT_CONFIGURED" };
-  }
 
+  // Release abandoned reservations only after their chunk rows are removed in the same D1 transaction.
   const staleUploads = await env.DB.prepare(
-    "SELECT id,object_key FROM storage_files WHERE status='uploading' AND created_at<=? ORDER BY created_at LIMIT 100"
-  ).bind(started - 600).all();
+    "SELECT id FROM storage_files WHERE status='uploading' AND created_at<=? ORDER BY created_at LIMIT 100"
+  ).bind(started - 1800).all();
   for (const file of staleUploads.results || []) {
     try {
-      await env.FILES.delete(file.object_key);
-      await env.DB.prepare("UPDATE storage_files SET status='failed',deleted_at=? WHERE id=? AND status='uploading'")
-        .bind(nowSeconds(), file.id).run();
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM storage_upload_chunks WHERE file_id=?").bind(file.id),
+        env.DB.prepare("UPDATE storage_files SET status='failed',deleted_at=? WHERE id=? AND status='uploading'")
+          .bind(nowSeconds(), file.id)
+      ]);
     } catch {
       failed += 1;
     }
   }
 
   const due = await env.DB.prepare(
-    "SELECT id,object_key,user_id FROM storage_files WHERE status='active' AND expires_at<=? ORDER BY expires_at LIMIT 100"
+    "SELECT id,user_id FROM storage_files WHERE status='active' AND expires_at<=? ORDER BY expires_at LIMIT 100"
   ).bind(started).all();
   for (const file of due.results || []) {
     try {
-      await env.FILES.delete(file.object_key);
-      const result = await env.DB.prepare(
-        "UPDATE storage_files SET status='expired',deleted_at=? WHERE id=? AND status='active'"
-      ).bind(nowSeconds(), file.id).run();
-      if (result.meta && result.meta.changes === 1) deleted += 1;
+      const results = await env.DB.batch([
+        env.DB.prepare("DELETE FROM storage_upload_chunks WHERE file_id=?").bind(file.id),
+        env.DB.prepare("UPDATE storage_files SET status='expired',deleted_at=? WHERE id=? AND status='active'")
+          .bind(nowSeconds(), file.id)
+      ]);
+      if (results[1]?.meta?.changes === 1) deleted += 1;
     } catch {
       failed += 1;
     }
@@ -661,7 +748,6 @@ async function runCleanup(env) {
   ]);
   return { deleted, failed, warningCandidates: (warningDue.results || []).length };
 }
-
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
