@@ -703,13 +703,15 @@ function useOutputInEditor() {
   const output = $("localAiOutput").value.trim();
   if (!output) return;
   const title = titleFromOutput(output);
-  $("docId").value = "";
-  $("docTitle").value = title;
-  $("docContent").value = output;
-  $("docContent").dispatchEvent(new Event("input", { bubbles: true }));
+  window.K2XApp?.setCurrentDocument?.({
+    title,
+    content: output,
+    format: $("docFormat")?.value || "markdown",
+    sourceName: "K2-X Local AI",
+    localDraft: true
+  });
   $("docBadge").textContent = "LOCAL DRAFT · UNSAVED";
   $("docStatus").textContent = "Generated locally. Save changes to store a library copy, or export without uploading.";
-  $("editorHeading").textContent = "Local draft: " + title;
   window.K2XApp?.showTab?.("create");
   window.scrollTo({ top: $("docContent").getBoundingClientRect().top + window.scrollY - 90, behavior: "smooth" });
   showMessage("Local AI result placed in the editor.");
