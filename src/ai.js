@@ -23,14 +23,17 @@ function createRequestSignal(parentSignal) {
   };
 }
 
-function providers() {
-  const preferred = String(process.env.AI_PROVIDER || 'auto').toLowerCase();
+function providers(providerOverride = null) {
+  const override = String(providerOverride || '').toLowerCase();
+  const forced = ['cloudflare', 'gemini', 'groq'].includes(override);
+  const preferred = forced ? override : String(process.env.AI_PROVIDER || 'auto').toLowerCase();
   const available = [];
   if (process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN) {
     available.push({ name: 'Cloudflare Workers AI', model: process.env.CLOUDFLARE_AI_MODEL || '@cf/zai-org/glm-4.7-flash', preferred: preferred === 'cloudflare' });
   }
   if (process.env.GEMINI_API_KEY) available.push({ name: 'Gemini', model: process.env.GEMINI_MODEL || 'gemini-3.8-flash', preferred: preferred === 'gemini' });
   if (process.env.GROQ_API_KEY) available.push({ name: 'Groq', model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b', preferred: preferred === 'groq' });
+  if (forced) return available.filter((provider) => provider.preferred);
   if (['cloudflare', 'gemini', 'groq'].includes(preferred)) {
     return [...available.filter((p) => p.preferred), ...available.filter((p) => !p.preferred)];
   }
@@ -151,9 +154,10 @@ async function callGroq(provider, system, prompt, options = {}) {
 export async function generateWithAI({
   question, context = [], history = '', mode = 'answer', title = '',
   maxOutputTokens = 2200, temperature = 0.3, systemExtra = '', signal,
+  providerChoice = 'auto',
 }) {
-  const available = providers();
-  if (!available.length) return { text: null, provider: null, error: 'No generative model is configured.' };
+  const available = providers(providerChoice === 'auto' ? null : providerChoice);
+  if (!available.length) return { text: null, provider: null, error: providerChoice === 'auto' ? 'No generative model is configured.' : 'The selected AI provider is not configured or available.' };
 
   const strictProject = /\b(my|our)\s+(repo|repository|project|code|website|app)|\b(in|inside)\s+(K2-X|Docu-Blend|Bloodbound|TITAN)|\b(this|the)\s+(repository|codebase|code|project)\b/i.test(question);
   const compactHistory = String(history || '').slice(-2200);
