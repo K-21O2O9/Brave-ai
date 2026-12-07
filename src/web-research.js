@@ -30,6 +30,40 @@ async function fetchJson(url) {
   return response.json();
 }
 
+async function fetchHtml(url) {
+  const response = await fetch(url, {
+    headers: {
+      Accept: "text/html",
+      "User-Agent": "Mozilla/5.0 (compatible; K2-X-Document-Research/1.0; +https://github.com/K-21O2O9/K2-X)"
+    },
+    signal: AbortSignal.timeout(12000)
+  });
+  if (!response.ok) throw new Error("Web search returned HTTP " + response.status);
+  return response.text();
+}
+
+function duckHtmlSources(markup) {
+  const links = [...String(markup || "").matchAll(/<a[^>]*class=["'][^"']*result__a[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
+  const snippets = [...String(markup || "").matchAll(/<(?:a|div)[^>]*class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|div)>/gi)];
+  return links.slice(0, 8).map((match, index) => {
+    let url = textFromHtml(match[1]);
+    try {
+      const parsed = new URL(url, "https://duckduckgo.com");
+      const redirect = parsed.searchParams.get("uddg");
+      if (redirect) url = redirect;
+      else url = parsed.href;
+    } catch (_) {}
+    return {
+      id: "duck-web-" + index,
+      title: textFromHtml(match[2]).slice(0, 180),
+      source: "Web search",
+      type: "web",
+      snippet: textFromHtml(snippets[index]?.[1] || "").slice(0, 1100),
+      url
+    };
+  }).filter((item) => item.title && item.snippet && /^https?:\/\//i.test(item.url));
+}
+
 function wikipediaSource(item) {
   const title = textFromHtml(item.title);
   return {
@@ -143,9 +177,10 @@ export async function researchWeb(query, { limit = 8 } = {}) {
   const encoded = encodeURIComponent(cleanQuery);
   const endpoints = [
     fetchJson("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + encoded + "&format=json&utf8=1&srlimit=4"),
-    fetchJson("https://api.crossref.org/works?query.bibliographic=" + encoded + "&rows=5&select=DOI,title,author,published,issued,publisher,URL,container-title,abstract"),
-    fetchJson("https://api.openalex.org/works?search=" + encoded + "&per-page=5&select=id,doi,title,publication_year,authorships,primary_location,abstract_inverted_index"),
-    fetchJson("https://api.duckduckgo.com/?q=" + encoded + "&format=json&no_redirect=1&no_html=1")
+    fetchJson("https://api.crossref.org/works?query.bibliographic=" + encoded + "&rows=5&sort=published&order=desc&select=DOI,title,author,published,issued,publisher,URL,container-title,abstract"),
+    fetchJson("https://api.openalex.org/works?search=" + encoded + "&sort=publication_date:desc&per-page=5&select=id,doi,title,publication_year,authorships,primary_location,abstract_inverted_index"),
+    fetchJson("https://api.duckduckgo.com/?q=" + encoded + "&format=json&no_redirect=1&no_html=1"),
+    fetchHtml("https://html.duckduckgo.com/html/?q=" + encoded)
   ];
 
   const results = await Promise.allSettled(endpoints);
@@ -160,7 +195,9 @@ export async function researchWeb(query, { limit = 8 } = {}) {
   if (results[2].status === "fulfilled") sources.push(...openAlexSources(results[2].value));
   else failures.push("OpenAlex: " + results[2].reason.message);
   if (results[3].status === "fulfilled") sources.push(...duckSources(results[3].value));
-  else failures.push("DuckDuckGo: " + results[3].reason.message);
+  else failures.push("DuckDuckGo instant answers: " + results[3].reason.message);
+  if (results[4].status === "fulfilled") sources.push(...duckHtmlSources(results[4].value));
+  else failures.push("Web search: " + results[4].reason.message);
 
   const seen = new Set();
   const unique = sources.filter((source) => {
