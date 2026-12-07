@@ -51,6 +51,10 @@ jobs:
         run: node --check public/engine/device-capabilities.js
       - name: Syntax check test/device-capabilities.mjs
         run: node --check test/device-capabilities.mjs
+      - name: Syntax check test/cloudflare-ai.mjs
+        run: node --check test/cloudflare-ai.mjs
+      - name: Cloudflare Workers AI provider tests
+        run: node test/cloudflare-ai.mjs
       - name: Syntax check test/intent.mjs
         run: node --check test/intent.mjs
       - name: Syntax check test/smoke.mjs
