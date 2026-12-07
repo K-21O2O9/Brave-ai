@@ -246,7 +246,7 @@ async function saveCurrentDocument(silent = false) {
   const id = $('#docId').value;
   const title = $('#docTitle').value.trim() || 'Untitled document';
   const content = $('#docContent').value;
-  const format = state.currentDocument?.format || 'markdown';
+  const format = state.currentDocument?.format || $('#docFormat').value || 'markdown';
   if (!content.trim()) throw new Error('There is no document content to save.');
 
   let result;
@@ -260,9 +260,15 @@ async function saveCurrentDocument(silent = false) {
       method: 'POST',
       body: JSON.stringify({ filename: safeName + '.md', mimeType: 'text/markdown', base64: dataUrl })
     });
+    if (format !== 'markdown' && result.documentId) {
+      result = await api('/api/documents/' + encodeURIComponent(result.documentId), {
+        method: 'PATCH',
+        body: JSON.stringify({ title, content, format })
+      });
+    }
     setCurrentDocument(result);
     $('#docStatus').textContent = 'Saved to your K2-X document library.';
-    $('#docBadge').textContent = 'MARKDOWN · SAVED';
+    $('#docBadge').textContent = (result.format || format).toUpperCase() + ' · SAVED';
   } else {
     result = await api('/api/documents/' + encodeURIComponent(id), {
       method: 'PATCH',
