@@ -1004,3 +1004,65 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .generation-actions #createBtn{width:100%;min-height:46px;margin:0}
 .generation-actions #docKillBtn{min-width:88px;min-height:46px;margin:0}
 @media(max-width:420px){.generation-actions{grid-template-columns:minmax(0,1fr) 88px}}
+
+
+/* Generation controls: compact, aligned and reliable on narrow screens. */
+.generation-actions{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:stretch;
+  gap:.65rem;
+  margin-top:.85rem;
+}
+.generation-actions #createBtn{
+  min-width:0;
+  min-height:48px;
+  width:100%;
+  margin:0;
+  line-height:1.3;
+  white-space:normal;
+}
+.generation-actions .kill-ai-button{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:.45rem;
+  min-width:112px;
+  min-height:48px;
+  margin:0;
+  padding:.65rem .9rem;
+  border:1px solid rgba(220,20,60,.58);
+  border-radius:12px;
+  background:#160b10;
+  color:#ff718a;
+  font:600 .82rem/1.2 inherit;
+  letter-spacing:.01em;
+  box-shadow:none;
+  white-space:nowrap;
+  -webkit-tap-highlight-color:transparent;
+}
+.kill-ai-icon{font-size:.72rem;line-height:1;color:#ff3158}
+.generation-actions .kill-ai-button:hover:not(:disabled){
+  background:#2a0d18;
+  border-color:#dc143c;
+}
+.generation-actions .kill-ai-button:active:not(:disabled){background:#3a1020}
+.generation-actions .kill-ai-button:disabled{
+  opacity:.42;
+  cursor:not-allowed;
+  border-color:#542331;
+  color:#a77b86;
+}
+.generation-actions .kill-ai-button:focus-visible{
+  outline:2px solid #ff718a;
+  outline-offset:3px;
+}
+@media(max-width:420px){
+  .generation-actions{grid-template-columns:minmax(0,1fr) 104px;gap:.5rem}
+  .generation-actions .kill-ai-button{min-width:0;padding:.6rem .45rem;font-size:.76rem}
+}
+@media(prefers-reduced-motion:reduce){
+  .local-ai-progress::-webkit-progress-value{transition:none}
+  .local-ai-progress.is-indeterminate::-webkit-progress-bar,
+  .local-ai-progress.is-indeterminate::-moz-progress-bar{animation:none}
+}
