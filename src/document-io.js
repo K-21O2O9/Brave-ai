@@ -21,9 +21,12 @@ function splitReferenceBlock(content) {
   const index = lines.findIndex((line) =>
     /^\s*#{1,3}\s+(?:references|bibliography|works cited|source list|sources)\s*$/i.test(line)
   );
-  return index < 0
-    ? { mainLines: lines, referenceLines: [] }
-    : { mainLines: lines.slice(0, index), referenceLines: lines.slice(index) };
+  if (index < 0) return { mainLines: lines, referenceLines: [] };
+  const mainLines = lines.slice(0, index);
+  while (mainLines.length && !mainLines[mainLines.length - 1].trim()) mainLines.pop();
+  const referenceLines = lines.slice(index);
+  while (referenceLines.length && !referenceLines[0].trim()) referenceLines.shift();
+  return { mainLines, referenceLines };
 }
 
 function normaliseHeading(value) {
@@ -114,16 +117,13 @@ export function sendPdf(res, { title = 'K2-X Document', content = '' }) {
   for (let i = range.start; i < range.start + range.count; i++) {
     doc.switchToPage(i);
     const page = doc.page;
-    const originalBottomMargin = page.margins.bottom;
-    // Footer drawing is intentionally allowed inside the page's lower margin.
-    // Leaving the content margin active makes PDFKit create a new page for each footer.
-    page.margins.bottom = 0;
-    const y = page.height - 38;
+    // Keep footer text inside PDFKit's content boundary. The former y=height-38
+    // placed it below the 62pt bottom margin and could create a new page per footer.
+    const y = page.height - page.margins.bottom - 16;
     doc.moveTo(62, y - 9).lineTo(533, y - 9).lineWidth(0.5).strokeColor('#E6DCE0').stroke();
     doc.font('Helvetica').fontSize(8).fillColor('#887C82');
     doc.text('Made by K210209 Studios', 62, y, { lineBreak: false });
     doc.text('Page ' + (i + 1) + ' of ' + range.count, 450, y, { width: 83, align: 'right', lineBreak: false });
-    page.margins.bottom = originalBottomMargin;
   }
   doc.end();
 }
