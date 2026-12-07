@@ -477,13 +477,14 @@ function setOperationStatus(message, onProgress) {
 }
 
 async function fetchResearch(query, enabled = true, onProgress = null) {
+  const signal = activeOperation?.controller?.signal;
   if (!enabled) return { sources: [], notice: "Online research was turned off." };
   if (!window.K2XApp?.api) return { sources: [], notice: "Online research service is unavailable." };
   if (typeof onProgress === "function") onProgress("Researching online sources…");
   try {
     const result = await window.K2XApp.api("/api/research", {
       method: "POST",
-      signal: activeOperation?.controller?.signal,
+      signal,
       body: JSON.stringify({ query: String(query || "").replace(/\s+/g, " ").trim().slice(0, 400), limit: 8 })
     });
     if (typeof onProgress === "function") {
@@ -493,7 +494,7 @@ async function fetchResearch(query, enabled = true, onProgress = null) {
     }
     return result;
   } catch (error) {
-    if (activeOperation?.controller?.signal?.aborted) throw cancellationError();
+    if (signal?.aborted) throw cancellationError();
     if (typeof onProgress === "function") onProgress("Online research unavailable: " + error.message + " Continuing with the local model only.");
     return { sources: [], notice: error.message, partial: true };
   }
