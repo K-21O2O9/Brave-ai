@@ -130,3 +130,8 @@ The local model does not make network requests itself. K2-X's server retrieves q
 ### Local document imports
 
 PDF.js extracts selectable PDF text and Mammoth extracts DOCX text inside the browser. TXT, Markdown, CSV, JSON and HTML are read locally. Opening a file does not upload it to the K2-X server. The browser-local model receives the extracted text directly. Saving to the library is an explicit upload action. Scanned/image-only PDFs still require OCR, which is not included.
+
+
+### Emergency stop
+
+The Workspace provides a **Kill AI** control beside the model controls and the document-generation form. It aborts an active research request, model-generation stream, or PDF export; terminates the WebLLM worker to release WebGPU memory; and deactivates the loaded model. It does not delete the cached model files or the document draft already in the editor.
