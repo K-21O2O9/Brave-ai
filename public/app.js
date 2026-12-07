@@ -189,18 +189,94 @@ function readFileAsDataUrl(file) {
     reader.onerror = () => reject(new Error('Could not read the selected file.')); reader.readAsDataURL(file);
   });
 }
-$('#docUpload').addEventListener('change',async (event) => {
-  const file = event.target.files?.[0]; if (!file) return;
-  if (file.size > 12 * 1024 * 1024) { toast('Files must be 12 MB or smaller.',true); event.target.value=''; return; }
-  $('#docImportStatus').textContent = 'Reading and extracting document text…';
+let pdfJsPromise;
+let mammothPromise;
+
+async function extractPdfLocally(file, report) {
+  if (!pdfJsPromise) {
+    pdfJsPromise = import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs');
+  }
+  const pdfjs = await pdfJsPromise;
+  pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+  const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+  const pages = [];
+  let characters = 0;
+  const limit = 150000;
+  for (let pageNumber = 1; pageNumber <= pdf.numPages && characters < limit; pageNumber++) {
+    if (typeof report === 'function') report('Extracting PDF text · page ' + pageNumber + ' of ' + pdf.numPages + '…');
+    const page = await pdf.getPage(pageNumber);
+    const content = await page.getTextContent();
+    const text = content.items.map((item) => typeof item.str === 'string' ? item.str : '').filter(Boolean).join(' ');
+    pages.push('## Page ' + pageNumber + '\n\n' + text);
+    characters += text.length;
+  }
+  const text = pages.join('\n\n');
+  return { text: text.slice(0, limit), truncated: characters > limit || pdf.numPages > pages.length, pages: pdf.numPages };
+}
+
+async function extractDocxLocally(file, report) {
+  if (!mammothPromise) mammothPromise = import('https://esm.sh/mammoth@1.9.0?bundle');
+  if (typeof report === 'function') report('Loading the DOCX text extractor…');
+  const module = await mammothPromise;
+  const mammoth = module.default || module;
+  const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+  return { text: String(result.value || '').slice(0, 150000), truncated: String(result.value || '').length > 150000 };
+}
+
+async function extractPlainTextLocally(file) {
+  let text = await file.text();
+  const extension = (file.name.split('.').pop() || '').toLowerCase();
+  if (extension === 'html' || extension === 'htm' || file.type === 'text/html') {
+    const parsed = new DOMParser().parseFromString(text, 'text/html');
+    parsed.querySelectorAll('script,style,noscript').forEach((node) => node.remove());
+    text = parsed.body?.textContent || parsed.documentElement?.textContent || '';
+  }
+  return { text: text.slice(0, 150000), truncated: text.length > 150000 };
+}
+
+async function extractDocumentLocally(file, report) {
+  const extension = (file.name.split('.').pop() || '').toLowerCase();
+  if (extension === 'pdf' || file.type === 'application/pdf') return extractPdfLocally(file, report);
+  if (extension === 'docx' || file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return extractDocxLocally(file, report);
+  return extractPlainTextLocally(file);
+}
+
+$('#docUpload').addEventListener('change', async (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  if (file.size > 12 * 1024 * 1024) {
+    toast('Files must be 12 MB or smaller.', true);
+    event.target.value = '';
+    return;
+  }
+  $('#docImportStatus').textContent = 'Extracting document text locally…';
   try {
-    const dataUrl = await readFileAsDataUrl(file);
-    const result = await api('/api/documents/import',{method:'POST',body:JSON.stringify({filename:file.name,mimeType:file.type,base64:dataUrl})});
-    setCurrentDocument(result);
-    $('#docImportStatus').textContent = result.characters.toLocaleString() + ' characters imported from ' + file.name + (result.truncated ? ' · text limit reached' : '');
-    toast('Document imported. You can now edit it.');
-  } catch (error) { $('#docImportStatus').textContent=error.message; toast(error.message,true); }
-  finally { event.target.value=''; }
+    const result = await extractDocumentLocally(file, (message) => {
+      $('#docImportStatus').textContent = message;
+    });
+    if (!result.text.trim()) {
+      throw new Error('No selectable text was found. Scanned or image-only PDFs need OCR, which is not enabled yet.');
+    }
+    const title = file.name.replace(/\.[^.]+$/, '').slice(0, 140) || 'Imported document';
+    setCurrentDocument({
+      title,
+      content: result.text,
+      format: 'markdown',
+      sourceName: 'Local import: ' + file.name,
+      localDraft: true
+    });
+    $('#docBadge').textContent = 'LOCAL IMPORT · UNSAVED';
+    $('#docImportStatus').textContent =
+      result.text.length.toLocaleString() + ' characters extracted on this device from ' + file.name +
+      (result.truncated ? ' · text shortened to 150,000 characters' : '') +
+      '. The original file has not been uploaded.';
+    toast('Document extracted locally. Activate a model to analyse or edit it.');
+  } catch (error) {
+    $('#docImportStatus').textContent = error.message;
+    toast(error.message, true);
+  } finally {
+    event.target.value = '';
+  }
 });
 $('#editForm').addEventListener('submit', async (event) => {
   event.preventDefault();
