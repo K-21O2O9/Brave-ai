@@ -59,7 +59,7 @@ async function callCloudflare(provider, system, prompt, options = {}) {
 
   const url = 'https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(accountId) + '/ai/v1/chat/completions';
   const request = createRequestSignal(options.signal);
-  const isGlm47Flash = /@cf\\/zai-org\\/glm-4\\.7-flash/i.test(provider.model);
+  const isGlm47Flash = String(provider.model || '').toLowerCase().includes('@cf/zai-org/glm-4.7-flash');
   const requestedBudget = Math.max(512, Math.min(Number(options.maxOutputTokens) || 5000, 8192));
   // GLM-4.7-Flash enables reasoning by default. Small document jobs can spend
   // their entire output budget reasoning and return no user-facing text.
