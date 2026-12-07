@@ -122,6 +122,10 @@ export async function createApp() {
       const topic = String(req.body?.topic || '').trim();
       if (!topic) return res.status(400).json({ error: 'Describe the subject of the document.' });
       if (topic.length > 3000) return res.status(400).json({ error: 'The document brief is too long (3,000 characters maximum).' });
+      const requestedWords = req.body?.targetWords == null ? null : Number(req.body.targetWords);
+      if (requestedWords != null && (!Number.isInteger(requestedWords) || requestedWords < 25 || requestedWords > 5000)) {
+        return res.status(400).json({ error: 'Exact word counts must be whole numbers between 25 and 5,000.' });
+      }
       const job = await createDocumentJob('generation');
       const db = req.app.locals.db;
       const body = {
