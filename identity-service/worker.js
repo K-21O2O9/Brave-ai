@@ -104,6 +104,33 @@ function normalizeEmail(value) {
 function validEmail(value) {
   return value.length <= 320 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value);
 }
+async function readBodyLimited(request, maximum) {
+  if (!request.body) return new Uint8Array();
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maximum) {
+        await reader.cancel("Upload exceeds configured limit").catch(() => {});
+        throw new Error("UPLOAD_TOO_LARGE");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const output = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    output.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return output;
+}
 function cleanFileName(value) {
   const name = String(value || "file").replace(/[\\/\u0000-\u001f\u007f]/g, "_").trim();
   return name.slice(0, 180) || "file";
@@ -449,8 +476,16 @@ async function handleStorage(path, request, env) {
     const extension = fileName.includes(".") ? fileName.split(".").pop().toLowerCase() : "";
     if (!ALLOWED_EXTENSIONS.has(extension)) return json(request, env, { error: "This file type is not supported for shared storage." }, 415);
     const contentType = MIME_BY_EXTENSION[extension];
-    const data = await request.arrayBuffer();
-    if (!data.byteLength || data.byteLength > MAX_UPLOAD) return json(request, env, { error: "The file is empty or exceeds the 50 MiB limit." }, 413);
+    let data;
+    try {
+      data = await readBodyLimited(request, MAX_UPLOAD);
+    } catch (error) {
+      if (String(error.message || error).includes("UPLOAD_TOO_LARGE")) {
+        return json(request, env, { error: "A file cannot exceed 50 MiB." }, 413);
+      }
+      throw error;
+    }
+    if (!data.byteLength) return json(request, env, { error: "The file is empty." }, 400);
     const id = crypto.randomUUID();
     const created = nowSeconds();
     const expires = created + FILE_TTL;
@@ -477,10 +512,17 @@ async function handleStorage(path, request, env) {
       if (!activated.meta || activated.meta.changes !== 1) throw new Error("Upload metadata could not be finalized.");
       return json(request, env, { ok: true, file: { id, app_id: app, file_name: fileName, content_type: contentType, size_bytes: data.byteLength, created_at: created, expires_at: expires } }, 201);
     } catch (error) {
-      await env.FILES.delete(objectKey).catch(() => {});
-      await env.DB.prepare("UPDATE storage_files SET status='failed',deleted_at=? WHERE id=? AND status='uploading'")
-        .bind(nowSeconds(), id).run().catch(() => {});
-      return json(request, env, { error: "The file could not be stored. Your available quota has been released." }, 502);
+      // Release the reservation only after R2 confirms the object is gone.
+      // If deletion itself fails, leave the row in "uploading" so scheduled
+      // cleanup can retry without falsely returning quota to the account.
+      try {
+        await env.FILES.delete(objectKey);
+        await env.DB.prepare("UPDATE storage_files SET status='failed',deleted_at=? WHERE id=? AND status='uploading'")
+          .bind(nowSeconds(), id).run();
+        return json(request, env, { error: "The file could not be stored. The reservation has been released." }, 502);
+      } catch {
+        return json(request, env, { error: "The upload could not be finalized. Its storage reservation remains held while cleanup safely retries." }, 502);
+      }
     }
   }
 
@@ -555,6 +597,19 @@ async function runCleanup(env) {
       env.DB.prepare("UPDATE cleanup_runs SET finished_at=?,status='failed' WHERE id=?").bind(nowSeconds(), runId)
     ]);
     return { deleted, failed, blocked: "R2_NOT_CONFIGURED" };
+  }
+
+  const staleUploads = await env.DB.prepare(
+    "SELECT id,object_key FROM storage_files WHERE status='uploading' AND created_at<=? ORDER BY created_at LIMIT 100"
+  ).bind(started - 600).all();
+  for (const file of staleUploads.results || []) {
+    try {
+      await env.FILES.delete(file.object_key);
+      await env.DB.prepare("UPDATE storage_files SET status='failed',deleted_at=? WHERE id=? AND status='uploading'")
+        .bind(nowSeconds(), file.id).run();
+    } catch {
+      failed += 1;
+    }
   }
 
   const due = await env.DB.prepare(
