@@ -77,7 +77,7 @@ The Workspace lets each user choose the inference location:
 | This device | Lite, Standard or Pro WebLLM model | In the user's browser on the device's WebGPU hardware |
 | Cloudflare | Configured Cloudflare Workers AI model; default `@cf/zai-org/glm-4.7-flash` | On Cloudflare through the K2-X Render server |
 
-The selected connection controls document creation, editing and document analysis. In **This device** mode, a local model must be loaded and activated; K2-X does not silently switch to a server provider when local inference is unavailable or fails. In **Cloudflare** mode, the server receives an explicit provider choice and calls Cloudflare only; a Cloudflare error is shown instead of silently switching to Gemini or Groq. Cloudflare credentials remain on Render.
+The selected connection controls document creation, editing, analysis and comparison. In **This device** mode, a local model must be loaded and activated; K2-X does not silently switch to a server provider when local inference is unavailable or fails. In **Cloudflare** mode, the server receives an explicit provider choice and calls Cloudflare only; a Cloudflare error is shown instead of silently switching to Gemini or Groq. Cloudflare credentials remain on Render.
 
 The local model tier selector is separate from the connection selector. Changing the connection to Cloudflare releases the active WebLLM worker and its GPU allocations. Changing back to This device requires the user to activate the selected local model again. The selection is remembered in that browser's local storage.
 
