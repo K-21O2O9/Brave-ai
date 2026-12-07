@@ -894,3 +894,13 @@ button.danger{border-color:#475569!important;color:#cbd5e1!important}
  .card{padding:.75rem}
  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+.confidence.high,.confidence.low,.icon-btn.on{color:#FF718A!important;border-color:#5A1428!important}
+.source .path{color:#FF718A!important}
+.markdown-preview{background:#111116!important;color:#F5F5F5!important;border-color:#451323!important}
+.markdown-preview h1,.markdown-preview h2,.markdown-preview h3{color:#FF718A!important}
+.markdown-preview blockquote{border-left-color:#DC143C!important;color:#D4D4D8!important}
+.markdown-preview code,.markdown-preview pre{background:#0B0B0F!important;color:#F5F5F5!important}
+.markdown-preview th,.markdown-preview td{border-color:#451323!important}
+.toast.bad{background:#171116!important;border-color:#5A1428!important}
