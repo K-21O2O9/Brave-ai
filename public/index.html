@@ -64,7 +64,12 @@
           </div>
         </div>
         <p class="muted tiny" id="localAiTierDescription"></p>
-        <progress id="localAiProgress" class="local-ai-progress" max="100" value="0"></progress>
+        <div class="local-ai-progress-head">
+          <span id="localAiProgressLabel">Waiting for model activation</span>
+          <strong id="localAiProgressPercent">0%</strong>
+        </div>
+        <progress id="localAiProgress" class="local-ai-progress" max="100" value="0" aria-label="Model download and initialization progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></progress>
+        <p class="muted tiny local-ai-progress-help">The percentage is reported by WebLLM while it downloads or loads model files and prepares the GPU. If this model is already cached, loading may finish quickly.</p>
         <p class="muted small local-ai-status" id="localAiStatus" aria-live="polite">Checking this browser for WebGPU…</p>
         <div class="local-ai-task">
           <div class="local-ai-task-grid">
