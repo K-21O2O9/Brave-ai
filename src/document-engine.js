@@ -225,6 +225,7 @@ export async function generateDocument({
   const wordCountIssues = [];
   if (Number.isInteger(requestedLongCount) && requestedLongCount >= 651 && requestedLongCount <= 5000) {
     let reconciliation = reconcileWordCount(content, requestedLongCount);
+    let bestExpandedBody = null;
     if (reconciliation.status !== 'ok' && reconciliation.wordCount < requestedLongCount) {
       await onProgress({ progress: 82, step: 'Expanding the main body toward the requested exact word count' });
       const structure = splitDocumentStructure(content);
@@ -244,6 +245,7 @@ export async function generateDocument({
         if (candidate.status === 'ok') {
           reconciliation = candidate;
         } else if (candidate.wordCount > reconciliation.wordCount) {
+          bestExpandedBody = candidate.text;
           reconciliation = candidate;
         }
       } catch (error) {
@@ -260,10 +262,7 @@ export async function generateDocument({
         'The generated main body contains ' + reconciliation.wordCount +
         ' words; exactly ' + requestedLongCount + ' were requested. The draft was preserved without meaningless filler.'
       );
-      const structure = splitDocumentStructure(content);
-      if (reconciliation.wordCount > structure.body && reconciliation.text) {
-        content = `# ${title}\n\n${reconciliation.text}${referenceBlock}`;
-      }
+      if (bestExpandedBody) content = `# ${title}\n\n${bestExpandedBody}${referenceBlock}`;
     }
   }
 
