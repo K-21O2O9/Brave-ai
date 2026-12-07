@@ -24,7 +24,7 @@ The shared account panel exposes administration only to the verified account lis
 Both applications consume Supabase Auth URL-fragment tokens, clear those credentials from browser history, support email verification redirects, and provide password-reset completion. SMTP delivery and production redirect allow-list configuration remain dashboard tasks.
 
 ## Expiry
-The `studio-expire-files` Edge Function removes expired objects and then their database reservations. A pg_cron job invokes it daily. Verify function secrets and cron execution logs before relying on automated cleanup in production.
+The `studio-expire-files` Edge Function removes expired objects and then their database reservations. A pg_cron job invokes it daily using a random token stored in Supabase Vault; the function validates only its SHA-256 hash stored in a private table. The token itself is not stored in GitHub.
 
 ## Migrations
 Production schema migrations are stored in `supabase/migrations/`. Keep these files synchronized between the two repositories; apply each migration only once to the shared Supabase project.
