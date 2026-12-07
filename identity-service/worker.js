@@ -244,7 +244,8 @@ async function publicStats(env) {
     env.DB.prepare("SELECT COUNT(*) AS count FROM users").first(),
     env.DB.prepare("SELECT COUNT(*) AS count FROM users WHERE email_verified=1 AND status='active'").first(),
     env.DB.prepare(
-      "SELECT COUNT(*) AS count,COALESCE(SUM(size_bytes),0) AS bytes FROM storage_files WHERE status='active'"
+      "SELECT COUNT(CASE WHEN status='active' THEN 1 END) AS count,COALESCE(SUM(size_bytes),0) AS bytes " +
+      "FROM storage_files WHERE status IN ('active','uploading')"
     ).first(),
     env.DB.prepare("SELECT setting_value FROM platform_settings WHERE setting_key='platform_capacity_bytes'").first(),
     env.DB.prepare("SELECT setting_value FROM platform_settings WHERE setting_key='last_cleanup_at'").first(),
@@ -494,6 +495,9 @@ async function handleStorage(path, request, env) {
     } catch (error) {
       if (String(error.message || error).includes("STORAGE_QUOTA_EXCEEDED")) {
         return json(request, env, { error: "Your shared 50 MiB storage allocation is full. Delete a file or wait for an expired file to clear." }, 409);
+      }
+      if (String(error.message || error).includes("PLATFORM_STORAGE_LIMIT_EXCEEDED")) {
+        return json(request, env, { error: "The Studio's current free storage pool is full. Existing files are safe; please try again after older files expire or are deleted." }, 507);
       }
       return json(request, env, { error: "A storage reservation could not be created." }, 500);
     }
