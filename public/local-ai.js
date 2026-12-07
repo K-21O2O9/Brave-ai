@@ -1203,8 +1203,10 @@ async function runLocalTask() {
 
   try {
     let output = "";
+    let usedServerFallback = false;
     const progress = (update) => { $("localAiOutputStatus").textContent = typeof update === "string" ? update : (update?.message || "Working locally…"); };
     if (!isReady()) {
+      usedServerFallback = true;
       output = await runCancellableOperation(() => runServerFallbackTask(task));
       $("localAiOutputStatus").textContent = "Completed through the configured K2-X server provider. Inference was not run locally on this device.";
     } else if (task.mode === "create") {
@@ -1224,7 +1226,9 @@ async function runLocalTask() {
     }
     lastOutput = output;
     $("localAiOutput").value = output;
-    $("localAiOutputStatus").textContent = "Completed with " + MODEL_TIERS[activeTier].label + ". Inference ran locally.";
+    $("localAiOutputStatus").textContent = usedServerFallback
+      ? "Completed through the configured K2-X server provider. Inference was not run locally on this device."
+      : "Completed with " + MODEL_TIERS[activeTier].label + ". Inference ran locally.";
     $("localAiUse").disabled = false;
     $("localAiSave").disabled = false;
   } catch (initialError) {
@@ -1232,6 +1236,7 @@ async function runLocalTask() {
     if (error?.name !== "AbortError") {
       try {
         $("localAiOutputStatus").textContent = "Local inference encountered an error. Checking the server-side fallback…";
+        usedServerFallback = true;
         output = await runCancellableOperation(() => runServerFallbackTask(task));
         lastOutput = output;
         $("localAiOutput").value = output;
