@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import { Document, Packer, Paragraph, TextRun, HeadingLevel, Footer, AlignmentType } from 'docx';
+import { REFERENCE_HEADING_PATTERN } from '../public/engine/word-count.js';
 
 const MAX_CONTENT = 150000;
 
@@ -18,9 +19,7 @@ function markdownLines(markdown) {
 
 function splitReferenceBlock(content) {
   const lines = markdownLines(content);
-  const index = lines.findIndex((line) =>
-    /^\s*#{1,3}\s+(?:references?|bibliography|works cited|source list|sources?|source notes|references and source notes)\s*:?\s*$/i.test(line)
-  );
+  const index = lines.findIndex((line) => REFERENCE_HEADING_PATTERN.test(line));
   if (index < 0) return { mainLines: lines, referenceLines: [] };
   const mainLines = lines.slice(0, index);
   while (mainLines.length && !mainLines[mainLines.length - 1].trim()) mainLines.pop();
