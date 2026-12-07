@@ -363,29 +363,45 @@ async function handleAuth(path, request, env, url) {
   }
 
   if (path === "/api/auth/resend" && request.method === "POST") {
-    if (!env.EMAIL || !env.MAIL_FROM) return json(request, env, { error: "Email verification is not configured yet.", code: "EMAIL_NOT_CONFIGURED" }, 503);
-    if (!(await rateLimit(request, env, "resend", 4, 900))) return json(request, env, { error: "Please wait before requesting another email." }, 429);
-    const body = await request.json().catch(() => ({}));
-    const email = normalizeEmail(body.email);
-    const user = await env.DB.prepare("SELECT id,email,email_verified,status FROM users WHERE email=? COLLATE NOCASE LIMIT 1").bind(email).first();
-    if (user && !user.email_verified && user.status === "active") {
-      await env.DB.prepare("UPDATE email_tokens SET used_at=? WHERE user_id=? AND purpose='verify' AND used_at IS NULL").bind(nowSeconds(), user.id).run();
-      await issueEmailToken(env, user, "verify", url.origin);
-    }
-    return json(request, env, { ok: true, message: "When an unverified account exists, a new verification email will be sent." });
+    return json(request, env, { error: "Email verification is disabled. Your account is ready as soon as it is created.", code: "EMAIL_VERIFICATION_DISABLED" }, 410);
   }
 
   if (path === "/api/auth/forgot" && request.method === "POST") {
-    if (!env.EMAIL || !env.MAIL_FROM) return json(request, env, { error: "Email delivery is not configured yet.", code: "EMAIL_NOT_CONFIGURED" }, 503);
-    if (!(await rateLimit(request, env, "forgot", 4, 900))) return json(request, env, { error: "Please wait before requesting another reset email." }, 429);
+    return json(request, env, { error: "Email password recovery is disabled. Contact the Studio administrator for a manual password reset.", code: "EMAIL_RECOVERY_DISABLED" }, 410);
+  }
+
+  if (path === "/api/auth/admin-claim" && request.method === "POST") {
+    const session = await getSession(request, env);
+    if (!session) return json(request, env, { error: "Sign in with the administrator email first." }, 401);
+    if (normalizeEmail(session.email) !== ADMIN_EMAIL) return json(request, env, { error: "This account is not eligible to become the administrator." }, 403);
+    if (!env.ADMIN_BOOTSTRAP_SECRET) return json(request, env, { error: "Set the ADMIN_BOOTSTRAP_SECRET Worker secret first." }, 503);
+    if (!(await rateLimit(request, env, "admin-claim", 3, 900))) return json(request, env, { error: "Too many setup attempts. Try again later." }, 429);
     const body = await request.json().catch(() => ({}));
-    const email = normalizeEmail(body.email);
-    const user = await env.DB.prepare("SELECT id,email,email_verified,status FROM users WHERE email=? COLLATE NOCASE LIMIT 1").bind(email).first();
-    if (user && user.email_verified && user.status === "active") {
-      await env.DB.prepare("UPDATE email_tokens SET used_at=? WHERE user_id=? AND purpose='reset' AND used_at IS NULL").bind(nowSeconds(), user.id).run();
-      await issueEmailToken(env, user, "reset", url.origin);
-    }
-    return json(request, env, { ok: true, message: "When an eligible account exists, password reset instructions will be sent." });
+    if (!safeEqual(String(body.adminBootstrapKey || ""), env.ADMIN_BOOTSTRAP_SECRET)) return json(request, env, { error: "The administrator setup key is incorrect." }, 403);
+    const claimed = await env.DB.prepare("SELECT setting_value FROM platform_settings WHERE setting_key='admin_user_id'").first();
+    if (claimed?.setting_value && claimed.setting_value !== session.user_id) return json(request, env, { error: "An administrator account has already been claimed." }, 409);
+    await env.DB.prepare("INSERT OR IGNORE INTO platform_settings(setting_key,setting_value,updated_at) VALUES('admin_user_id',?,?)").bind(session.user_id, nowSeconds()).run();
+    const confirmed = await env.DB.prepare("SELECT setting_value FROM platform_settings WHERE setting_key='admin_user_id'").first();
+    if (confirmed?.setting_value !== session.user_id) return json(request, env, { error: "The administrator account could not be claimed." }, 409);
+    return json(request, env, { ok: true, isAdmin: true, message: "Administrator access is now active." });
+  }
+
+  if (path === "/api/auth/change-password" && request.method === "POST") {
+    const session = await getSession(request, env);
+    if (!session) return json(request, env, { error: "Sign in to change your password." }, 401);
+    if (!(await rateLimit(request, env, "change-password", 5, 900))) return json(request, env, { error: "Too many password-change attempts. Try again later." }, 429);
+    const body = await request.json().catch(() => ({}));
+    const currentPassword = String(body.currentPassword || "");
+    const newPassword = String(body.newPassword || "");
+    if (newPassword.length < 12 || newPassword.length > 128) return json(request, env, { error: "Use a new password between 12 and 128 characters." }, 400);
+    const user = await env.DB.prepare("SELECT password_hash FROM users WHERE id=? AND status='active' LIMIT 1").bind(session.user_id).first();
+    if (!user || !(await verifyPassword(currentPassword, user.password_hash))) return json(request, env, { error: "Your current password is incorrect." }, 401);
+    const hash = await hashPassword(newPassword);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET password_hash=? WHERE id=?").bind(hash, session.user_id),
+      env.DB.prepare("DELETE FROM user_sessions WHERE user_id=? AND id<>?").bind(session.user_id, session.session_id)
+    ]);
+    return json(request, env, { ok: true, message: "Password changed. Other signed-in sessions have been signed out." });
   }
 
   if (path === "/api/auth/reset" && request.method === "POST") {
@@ -440,11 +456,11 @@ async function handleAuth(path, request, env, url) {
     const session = await getSession(request, env);
     if (!session) return json(request, env, { error: "Sign in to continue." }, 401);
     return json(request, env, {
-      user: { id: session.user_id, email: session.email },
+      user: { id: session.user_id, email: session.email, isAdmin: Boolean(session.is_admin) },
       storage: {
-        quotaBytes: Number(session.quota_bytes || USER_QUOTA),
+        quotaBytes: Number(session.quota_bytes ?? USER_QUOTA),
         usedBytes: Number(session.used_bytes || 0),
-        remainingBytes: Math.max(0, Number(session.quota_bytes || USER_QUOTA) - Number(session.used_bytes || 0))
+        remainingBytes: Math.max(0, Number(session.quota_bytes ?? USER_QUOTA) - Number(session.used_bytes || 0))
       },
       expiresAt: session.expires_at
     });
