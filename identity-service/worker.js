@@ -14,7 +14,7 @@ const decoder = new TextDecoder();
 
 const ALLOWED_ORIGINS = new Set([
   "https://k2-x.onrender.com",
-  "https://page-craft-pro.onrender.com",
+  "https://docu-blend-studio.onrender.com",
   "http://localhost:3000",
   "http://127.0.0.1:3000"
 ]);
