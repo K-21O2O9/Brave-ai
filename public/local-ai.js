@@ -1,7 +1,7 @@
 import {
   CreateWebWorkerMLCEngine,
   prebuiltAppConfig
-} from "https://esm.run/@mlc-ai/web-llm";
+} from "https://esm.run/@mlc-ai/web-llm@0.2.89";
 
 const MODEL_TIERS = {
   lite: {
@@ -34,6 +34,8 @@ let activeTier = null;
 let loading = false;
 let generating = false;
 let lastOutput = "";
+let progressPort = null;
+const activeTransfers = new Map();
 
 function setStatus(message, bad = false) {
   const status = $("localAiStatus");
@@ -47,13 +49,16 @@ function setStatus(message, bad = false) {
 
 function setProgress(value, message) {
   const raw = Number(value);
-  const percent = Number.isFinite(raw)
-    ? Math.round(Math.max(0, Math.min(100, raw <= 1 ? raw * 100 : raw)))
+  let percent = Number.isFinite(raw)
+    ? Math.max(0, Math.min(100, raw <= 1 ? raw * 100 : raw))
     : 0;
+  // Never round a real, non-zero download fraction down to 0%.
+  percent = percent > 0 && percent < 1 ? 1 : Math.round(percent);
   const bar = $("localAiProgress");
   const percentLabel = $("localAiProgressPercent");
   const stageLabel = $("localAiProgressLabel");
   if (bar) {
+    bar.max = 100;
     bar.value = percent;
     bar.setAttribute("aria-valuenow", String(percent));
   }
@@ -62,8 +67,59 @@ function setProgress(value, message) {
   if (message) setStatus(message);
   const badge = $("localAiBadge");
   if (badge && loading) {
-    badge.textContent = percent >= 100 ? "Finalising model…" : "Downloading · " + percent + "%";
+    badge.textContent = percent >= 100 ? "Finalising model…" : "Loading · " + percent + "%";
     badge.classList.remove("is-error");
+  }
+}
+
+function formatBytes(value) {
+  const bytes = Math.max(0, Number(value) || 0);
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+}
+
+function setIndeterminateProgress(message) {
+  const bar = $("localAiProgress");
+  if (bar) {
+    bar.removeAttribute("value");
+    bar.setAttribute("aria-valuetext", "Download in progress; exact file size unavailable");
+  }
+  const percentLabel = $("localAiProgressPercent");
+  const stageLabel = $("localAiProgressLabel");
+  if (percentLabel) percentLabel.textContent = "LIVE";
+  if (stageLabel) stageLabel.textContent = message;
+  setStatus(message);
+}
+
+function handleNetworkProgress(report) {
+  if (!report || !report.kind) return;
+  if (report.kind === "fetch-start") {
+    activeTransfers.set(report.id, { resource: report.resource, loaded: 0, total: report.total || 0 });
+    const total = report.total ? " · " + formatBytes(report.total) : " · file size unavailable";
+    setIndeterminateProgress("Connecting to " + report.resource + total);
+    return;
+  }
+  if (report.kind === "fetch-progress") {
+    activeTransfers.set(report.id, report);
+    const suffix = report.total
+      ? formatBytes(report.loaded) + " / " + formatBytes(report.total)
+      : formatBytes(report.loaded) + " received";
+    const message = "Downloading " + report.resource + " · " + suffix;
+    if (report.total > 0) {
+      const fraction = report.loaded / report.total;
+      setProgress(fraction, message);
+    } else {
+      setIndeterminateProgress(message);
+    }
+    return;
+  }
+  if (report.kind === "fetch-complete") {
+    activeTransfers.delete(report.id);
+    setProgress(100, "Received " + report.resource + " · " + formatBytes(report.loaded) + ". Preparing the model…");
+    return;
+  }
+  if (report.kind === "fetch-error") {
+    setStatus("Download error for " + (report.resource || "model file") + ": " + (report.message || "Network request failed."), true);
   }
 }
 
@@ -98,6 +154,11 @@ async function releaseEngine() {
   }
   engine = null;
   activeTier = null;
+  activeTransfers.clear();
+  if (progressPort) {
+    try { progressPort.close(); } catch (_) {}
+  }
+  progressPort = null;
   if (worker) worker.terminate();
   worker = null;
 }
@@ -116,7 +177,7 @@ async function loadSelectedModel() {
   $("localAiLoad").disabled = true;
   $("localAiUnload").disabled = true;
   $("localAiRun").disabled = true;
-  $("localAiProgress").value = 0;
+  setProgress(0, "Starting " + config.label + "…");
 
   try {
     if (activeTier === tier && engine) {
@@ -150,15 +211,49 @@ async function loadSelectedModel() {
     setProgress(0, "Preparing " + config.label + "…");
     worker = new Worker("/local-ai.worker.js", { type: "module", name: "K2XLocalAI" });
 
+    // A separate MessageChannel carries byte-level network progress without
+    // interfering with WebLLM's own worker protocol.
+    if (typeof MessageChannel !== "undefined") {
+      const channel = new MessageChannel();
+      progressPort = channel.port1;
+      progressPort.onmessage = (event) => handleNetworkProgress(event.data);
+      progressPort.start?.();
+      worker.postMessage({ kind: "K2X_ATTACH_PROGRESS_PORT" }, [channel.port2]);
+    }
+
     const appConfig = { ...prebuiltAppConfig, cacheBackend: "cache" };
-    engine = await CreateWebWorkerMLCEngine(worker, config.modelId, {
-      appConfig,
-      initProgressCallback: (report) => {
-        // WebLLM reports initialization progress from 0 to 1 and a live stage description.
-        // The displayed percentage is the library's real progress value, not a timer estimate.
-        setProgress(report.progress, report.text || "Downloading and preparing " + config.label + "…");
-      }
+    let workerErrorHandler;
+    let workerMessageErrorHandler;
+    const workerFailure = new Promise((_, reject) => {
+      workerErrorHandler = (event) => reject(new Error(
+        event.message || "The local AI worker crashed. Reload K2-X and try again."
+      ));
+      workerMessageErrorHandler = () => reject(new Error(
+        "The local AI worker sent an invalid message. Reload K2-X and try again."
+      ));
     });
+    worker.addEventListener("error", workerErrorHandler, { once: true });
+    worker.addEventListener("messageerror", workerMessageErrorHandler, { once: true });
+
+    try {
+      setIndeterminateProgress("Starting WebLLM and checking cached model files…");
+      const loadPromise = CreateWebWorkerMLCEngine(worker, config.modelId, {
+        appConfig,
+        initProgressCallback: (report) => {
+          // WebLLM's own initialization callback reports tensor/GPU loading.
+          // While a network transfer is active, keep the byte-level transfer visible.
+          if (activeTransfers.size === 0) {
+            setProgress(report.progress, report.text || "Preparing " + config.label + "…");
+          } else if (report.text) {
+            setStatus(report.text);
+          }
+        }
+      });
+      engine = await Promise.race([loadPromise, workerFailure]);
+    } finally {
+      worker.removeEventListener("error", workerErrorHandler);
+      worker.removeEventListener("messageerror", workerMessageErrorHandler);
+    }
 
     activeTier = tier;
     setProgress(100, config.label + " is ready. Its model files are cached in this browser.");
