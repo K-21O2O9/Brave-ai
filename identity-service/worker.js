@@ -467,6 +467,129 @@ async function handleAuth(path, request, env, url) {
   }
   return null;
 }
+async function handleAdmin(path, request, env) {
+  if (!path.startsWith("/api/admin/")) return null;
+  const session = await getSession(request, env);
+  if (!session) return json(request, env, { error: "Sign in to use the Admin Console." }, 401);
+  if (!session.is_admin) return json(request, env, { error: "Administrator access is required." }, 403);
+  if (!(await rateLimit(request, env, "admin", 60, 60))) return json(request, env, { error: "Too many administrator requests. Slow down and try again." }, 429);
+
+  if (path === "/api/admin/summary" && request.method === "GET") {
+    const [users, storage, capacity] = await Promise.all([
+      env.DB.prepare("SELECT COUNT(*) AS total,COUNT(CASE WHEN status='active' THEN 1 END) AS active,COUNT(CASE WHEN status='disabled' THEN 1 END) AS disabled FROM users").first(),
+      env.DB.prepare("SELECT COUNT(CASE WHEN status='active' THEN 1 END) AS active_files,COALESCE(SUM(size_bytes),0) AS stored_bytes FROM storage_files WHERE status IN ('active','uploading')").first(),
+      env.DB.prepare("SELECT setting_value FROM platform_settings WHERE setting_key='platform_capacity_bytes'").first()
+    ]);
+    const cap = Number(capacity?.setting_value || DEFAULT_PLATFORM_CAPACITY);
+    const stored = Number(storage?.stored_bytes || 0);
+    return json(request, env, {
+      users: { total: Number(users?.total || 0), active: Number(users?.active || 0), disabled: Number(users?.disabled || 0) },
+      storage: { activeFiles: Number(storage?.active_files || 0), storedBytes: stored, capacityBytes: cap, remainingBytes: Math.max(0, cap - stored) }
+    });
+  }
+
+  if (path === "/api/admin/users" && request.method === "GET") {
+    const url = new URL(request.url);
+    const query = String(url.searchParams.get("q") || "").trim().slice(0, 120).toLowerCase();
+    const page = Math.max(1, Math.min(1000, Number(url.searchParams.get("page") || 1) || 1));
+    const limit = 100;
+    const result = await env.DB.prepare(
+      "SELECT u.id,u.email,u.status,u.created_at,a.quota_bytes,a.used_bytes," +
+      "(SELECT COUNT(*) FROM storage_files f WHERE f.user_id=u.id AND f.status='active') AS active_files " +
+      "FROM users u LEFT JOIN storage_accounts a ON a.user_id=u.id " +
+      "WHERE (?='' OR lower(u.email) LIKE ?) ORDER BY u.created_at DESC LIMIT ? OFFSET ?"
+    ).bind(query, "%" + query + "%", limit, (page - 1) * limit).all();
+    const rows = (result.results || []).map((row) => ({
+      id: row.id,
+      email: row.email,
+      status: row.status,
+      createdAt: Number(row.created_at || 0),
+      quotaBytes: Number(row.quota_bytes || 0),
+      usedBytes: Number(row.used_bytes || 0),
+      activeFiles: Number(row.active_files || 0),
+      isAdmin: normalizeEmail(row.email) === ADMIN_EMAIL && row.id === session.user_id
+    }));
+    return json(request, env, { users: rows, page, pageSize: limit, hasMore: rows.length === limit });
+  }
+
+  const quotaMatch = /^\/api\/admin\/users\/([0-9a-f-]{36})\/quota$/i.exec(path);
+  if (quotaMatch && request.method === "PATCH") {
+    const body = await request.json().catch(() => ({}));
+    const quotaBytes = Number(body.quotaBytes);
+    if (!Number.isSafeInteger(quotaBytes) || quotaBytes < 0) return json(request, env, { error: "Enter a valid storage limit in bytes." }, 400);
+    const capacity = await env.DB.prepare("SELECT setting_value FROM platform_settings WHERE setting_key='platform_capacity_bytes'").first();
+    const maxQuota = Number(capacity?.setting_value || DEFAULT_PLATFORM_CAPACITY);
+    if (quotaBytes > maxQuota) return json(request, env, { error: "A user's limit cannot exceed the configured platform storage capacity." }, 400);
+    const account = await env.DB.prepare("SELECT u.id,a.used_bytes FROM users u JOIN storage_accounts a ON a.user_id=u.id WHERE u.id=? LIMIT 1").bind(quotaMatch[1]).first();
+    if (!account) return json(request, env, { error: "Account not found." }, 404);
+    if (Number(account.used_bytes || 0) > quotaBytes) return json(request, env, { error: "The new limit is below the user's current usage. Reset or delete files first." }, 409);
+    await env.DB.prepare("UPDATE storage_accounts SET quota_bytes=?,updated_at=? WHERE user_id=?").bind(quotaBytes, nowSeconds(), account.id).run();
+    return json(request, env, { ok: true, quotaBytes, usedBytes: Number(account.used_bytes || 0) });
+  }
+
+  const resetMatch = /^\/api\/admin\/users\/([0-9a-f-]{36})\/storage\/reset$/i.exec(path);
+  if (resetMatch && request.method === "POST") {
+    const target = await env.DB.prepare("SELECT id FROM users WHERE id=? LIMIT 1").bind(resetMatch[1]).first();
+    if (!target) return json(request, env, { error: "Account not found." }, 404);
+    const now = nowSeconds();
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM storage_upload_chunks WHERE file_id IN (SELECT id FROM storage_files WHERE user_id=?)").bind(target.id),
+      env.DB.prepare("UPDATE storage_files SET status='deleted',deleted_at=? WHERE user_id=? AND status IN ('active','uploading')").bind(now, target.id)
+    ]);
+    const account = await env.DB.prepare("SELECT quota_bytes,used_bytes FROM storage_accounts WHERE user_id=?").bind(target.id).first();
+    return json(request, env, { ok: true, storage: {
+      quotaBytes: Number(account?.quota_bytes || 0),
+      usedBytes: Number(account?.used_bytes || 0),
+      remainingBytes: Math.max(0, Number(account?.quota_bytes || 0) - Number(account?.used_bytes || 0))
+    }});
+  }
+
+  const statusMatch = /^\/api\/admin\/users\/([0-9a-f-]{36})\/status$/i.exec(path);
+  if (statusMatch && request.method === "PATCH") {
+    const body = await request.json().catch(() => ({}));
+    const status = String(body.status || "");
+    if (!["active", "disabled"].includes(status)) return json(request, env, { error: "Choose active or disabled." }, 400);
+    const target = await env.DB.prepare("SELECT id,email FROM users WHERE id=? LIMIT 1").bind(statusMatch[1]).first();
+    if (!target) return json(request, env, { error: "Account not found." }, 404);
+    if (target.id === session.user_id || normalizeEmail(target.email) === ADMIN_EMAIL) return json(request, env, { error: "The administrator account cannot be disabled." }, 403);
+    await env.DB.prepare("UPDATE users SET status=? WHERE id=?").bind(status, target.id).run();
+    if (status === "disabled") await env.DB.prepare("DELETE FROM user_sessions WHERE user_id=?").bind(target.id).run();
+    return json(request, env, { ok: true, status });
+  }
+
+  const passwordMatch = /^\/api\/admin\/users\/([0-9a-f-]{36})\/password-reset$/i.exec(path);
+  if (passwordMatch && request.method === "POST") {
+    const target = await env.DB.prepare("SELECT id,email FROM users WHERE id=? LIMIT 1").bind(passwordMatch[1]).first();
+    if (!target) return json(request, env, { error: "Account not found." }, 404);
+    if (target.id === session.user_id || normalizeEmail(target.email) === ADMIN_EMAIL) return json(request, env, { error: "The administrator password cannot be reset from this control." }, 403);
+    const temporaryPassword = "K2x-" + randomToken(24);
+    const passwordHash = await hashPassword(temporaryPassword);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET password_hash=? WHERE id=?").bind(passwordHash, target.id),
+      env.DB.prepare("DELETE FROM user_sessions WHERE user_id=?").bind(target.id)
+    ]);
+    return json(request, env, {
+      ok: true,
+      temporaryPassword,
+      message: "Temporary password generated. Copy it now and share it with the account owner through a private channel."
+    });
+  }
+
+  const deleteMatch = /^\/api\/admin\/users\/([0-9a-f-]{36})$/i.exec(path);
+  if (deleteMatch && request.method === "DELETE") {
+    const target = await env.DB.prepare("SELECT id,email FROM users WHERE id=? LIMIT 1").bind(deleteMatch[1]).first();
+    if (!target) return json(request, env, { error: "Account not found." }, 404);
+    if (target.id === session.user_id || normalizeEmail(target.email) === ADMIN_EMAIL) return json(request, env, { error: "The administrator account cannot be deleted." }, 403);
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM storage_upload_chunks WHERE file_id IN (SELECT id FROM storage_files WHERE user_id=?)").bind(target.id),
+      env.DB.prepare("DELETE FROM users WHERE id=?").bind(target.id)
+    ]);
+    return json(request, env, { ok: true, deleted: true });
+  }
+
+  return json(request, env, { error: "Administrator endpoint not found." }, 404);
+}
+
 async function handleStorage(path, request, env) {
   if (!path.startsWith("/api/storage/")) return null;
   const session = await getSession(request, env);
@@ -803,6 +926,7 @@ export default {
         const token = escapeHtml(url.searchParams.get("token") || "");
         return html(resetHtml.replace("{{RESET_TOKEN}}", token));
       }
+      if (path === "/admin" && request.method === "GET") return html(adminHtml);
       if (path === "/verify" && request.method === "GET") return await handleVerification(request, env, url);
       if (path === "/api/health" && request.method === "GET") {
         return json(request, env, { ok: Boolean(env.DB), name: "K2-X Identity", version: "1.0.0", service: serviceState(env), time: new Date().toISOString() });
@@ -814,6 +938,7 @@ export default {
         const result = await handleAuth(path, request, env, url);
         if (result) return result;
       }
+      if (path.startsWith("/api/admin/")) return await handleAdmin(path, request, env);
       if (path.startsWith("/api/storage/")) return await handleStorage(path, request, env);
       return json(request, env, { error: "Not found." }, 404);
     } catch (error) {
