@@ -65,10 +65,14 @@ function showTab(name) {
 $$('.tab').forEach((tab) => tab.addEventListener('click', () => showTab(tab.dataset.tab)));
 async function checkHealth() {
   try {
-    const data = await api('/api/health'); $('#dot').className = 'dot ok';
-    const provider = data.ai?.ready ? data.ai.provider + (data.ai.fallback ? ' + fallback' : '') : 'AI not configured';
-    $('#statusText').textContent = (data.locked ? 'locked · ' : '') + provider;
-  } catch { $('#dot').className = 'dot err'; $('#statusText').textContent = 'offline'; }
+    const data = await api('/api/health');
+    $('#dot').className = 'dot ok';
+    const localReady = window.K2XLocalAI?.isReady?.();
+    $('#statusText').textContent = (data.locked ? 'locked · ' : '') + (localReady ? 'local document AI active' : 'local document AI · activate a model');
+  } catch {
+    $('#dot').className = 'dot err';
+    $('#statusText').textContent = 'document services offline';
+  }
 }
 
 /* Document workspace */
@@ -78,10 +82,12 @@ function setCurrentDocument(data) {
   $('#docTitle').value = data?.title || ''; $('#docContent').value = data?.content || '';
   $('#charCount').textContent = (data?.content || '').length.toLocaleString() + ' characters';
   $('#docPreview').innerHTML = data?.content ? renderMarkdown(data.content) : '<p class="muted">The document preview will appear here.</p>';
-  $('#docBadge').textContent = data ? (data.format || 'markdown').toUpperCase() + ' · Saved' : 'No document open';
+  $('#docBadge').textContent = data ? (data.localDraft ? 'LOCAL DRAFT · UNSAVED' : (data.format || 'markdown').toUpperCase() + ' · Saved') : 'No document open';
   if (data?.format && $('#docExportFormat').querySelector('option[value="' + data.format + '"]')) $('#docExportFormat').value = data.format;
-  $('#docStatus').textContent = data ? (data.sourceName || data.source_name || 'K2-X document') + ' · ID ' + (data.documentId || data.id || '') : 'Generate a document or import an existing file to begin.';
-  $('#editorHeading').textContent = data ? 'Editing: ' + (data.title || 'Untitled document') : 'Document editor';
+  $('#docStatus').textContent = data
+    ? (data.localDraft ? 'Created by the local K2-X model. Save changes to store a library copy, or export without uploading.' : (data.sourceName || data.source_name || 'K2-X document') + ' · ID ' + (data.documentId || data.id || ''))
+    : 'Generate a document or import an existing file to begin.';
+  $('#editorHeading').textContent = data ? (data.localDraft ? 'Local draft: ' : 'Editing: ') + (data.title || 'Untitled document') : 'Document editor';
   $('#docChanges').hidden = true; $('#docQuality').hidden = true; $('#docHistory').hidden = true; $('#comparePanel').hidden = true;
 }
 function updatePreview() {
@@ -133,25 +139,48 @@ async function waitForDocumentJob(jobId, onUpdate) {
 }
 
 async function generateFromBrief(event) {
-  event.preventDefault(); const topic = $('#docTopic').value.trim();
-  if (!topic) return toast('Describe the document you need.',true);
-  const button = $('#createBtn'); button.disabled = true; button.textContent = 'Planning and producing document…';
-  $('#docStatus').textContent = 'K2-X is planning sections, drafting content and performing an editorial review.'; showTab('create');
+  event.preventDefault();
+  const topic = $('#docTopic').value.trim();
+  if (!topic) return toast('Describe the document you need.', true);
+  if (!window.K2XLocalAI?.isReady?.()) return toast('Activate a Lite, Standard or Pro local model before creating documents.', true);
+
+  const button = $('#createBtn');
+  button.disabled = true;
+  button.textContent = 'Creating with local AI…';
+  $('#docStatus').textContent = 'The selected model will plan, write and review this document on your device.';
+  showTab('create');
+
   try {
-    const queued = await api('/api/documents/generate',{method:'POST',body:JSON.stringify({
-      topic,documentType:$('#docType').value,audience:$('#docAudience').value,depth:$('#docLength').value,
-      format:$('#docFormat').value,instructions:$('#docRequirements').value.trim(),
-    })});
-    const job = await waitForDocumentJob(queued.jobId, (progress) => {
-      $('#docStatus').textContent = (progress.step || 'Working') + ' · ' + progress.progress + '%';
-      button.textContent = (progress.step || 'Producing document') + ' · ' + progress.progress + '%';
+    const result = await window.K2XLocalAI.createDocument({
+      topic,
+      documentType: $('#docType').value,
+      audience: $('#docAudience').value,
+      depth: $('#docLength').value,
+      format: $('#docFormat').value,
+      instructions: $('#docRequirements').value.trim(),
+      useInternet: $('#docUseInternet')?.checked !== false,
+      onProgress: (message) => {
+        $('#docStatus').textContent = message;
+        button.textContent = message.length > 42 ? message.slice(0, 39) + '…' : message;
+      }
     });
-    const result = { ...job.result, ...job.document, documentId: job.document.id, sources: job.result.sources || [] };
-    setCurrentDocument(result); $('#docBadge').textContent = result.format.toUpperCase() + ' · Generated';
-    showQuality(result.qualityReport,'Generated with ' + result.provider + ' · ' + result.wordCount.toLocaleString() + ' words · ' + result.sourceCount + ' relevant knowledge excerpts');
-    toast('Document created and saved to your library.');
-  } catch (error) { $('#docStatus').textContent = error.message; toast(error.message,true); }
-  finally { button.disabled = false; button.innerHTML = 'Generate complete document <span aria-hidden="true">→</span>'; }
+
+    setCurrentDocument({
+      title: result.title, content: result.content, format: result.format,
+      sourceName: 'K2-X Local AI', localDraft: true
+    });
+    $('#docBadge').textContent = 'LOCAL DRAFT · UNSAVED';
+    $('#docStatus').textContent = 'Created with ' + (window.K2XLocalAI.activeTier || 'local AI') + '. ' +
+      result.wordCount.toLocaleString() + ' words · ' + result.sourceCount + ' online sources. Save or export when ready.';
+    showQuality(result.qualityReport, 'Generated on this device · ' + result.sourceCount + ' research sources retrieved · ' + (result.researchNotice || ''));
+    toast('Document created by the local K2-X model. Review before use.');
+  } catch (error) {
+    $('#docStatus').textContent = error.message;
+    toast(error.message, true);
+  } finally {
+    button.disabled = false;
+    button.innerHTML = 'Create with local AI <span aria-hidden="true">→</span>';
+  }
 }
 $('#createForm').addEventListener('submit',generateFromBrief);
 function readFileAsDataUrl(file) {
@@ -173,38 +202,78 @@ $('#docUpload').addEventListener('change',async (event) => {
   } catch (error) { $('#docImportStatus').textContent=error.message; toast(error.message,true); }
   finally { event.target.value=''; }
 });
-$('#editForm').addEventListener('submit',async (event) => {
-  event.preventDefault(); const original=$('#docContent').value; const instructions=$('#editInstructions').value.trim();
-  if (!original.trim()) return toast('Open or create a document before editing.',true);
-  if (!instructions) return toast('Describe the changes you want K2-X to make.',true);
-  const button=$('#editBtn'); button.disabled=true; button.textContent='Editing document…';
+$('#editForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const original = $('#docContent').value;
+  const instructions = $('#editInstructions').value.trim();
+  if (!original.trim()) return toast('Open or create a document before editing.', true);
+  if (!instructions) return toast('Describe the changes you want K2-X to make.', true);
+  if (!window.K2XLocalAI?.isReady?.()) return toast('Activate a local AI model before editing.', true);
+
+  const button = $('#editBtn');
+  button.disabled = true;
+  button.textContent = 'Editing locally…';
   try {
-    const queued=await api('/api/document/edit',{method:'POST',body:JSON.stringify({
-      documentId:$('#docId').value || undefined,title:$('#docTitle').value || 'Edited document',
-      newTitle:$('#docTitle').value || 'Edited document',content:original,instructions,mode:$('#editMode').value,
-      format:state.currentDocument?.format || 'markdown',sourceName:state.currentDocument?.source_name || state.currentDocument?.sourceName || '',
-    })});
-    const job=await waitForDocumentJob(queued.jobId,(progress)=>{
-      $('#docStatus').textContent=(progress.step || 'Editing document')+' · '+progress.progress+'%';
-      button.textContent=(progress.step || 'Editing document')+' · '+progress.progress+'%';
+    const result = await window.K2XLocalAI.editDocument({
+      content: original,
+      instructions,
+      mode: $('#editMode').value,
+      useInternet: $('#docUseInternet')?.checked !== false,
+      onProgress: (message) => {
+        $('#docStatus').textContent = message;
+        button.textContent = message.length > 32 ? message.slice(0, 29) + '…' : message;
+      }
     });
-    const result={...job.result,...job.document,documentId:job.document.id};
-    setCurrentDocument(result); $('#docBadge').textContent=(result.format || 'markdown').toUpperCase() + ' · Revised';
-    $('#docStatus').textContent=result.summary + ' · Version saved'; state.pendingChanges=result.changes || [];
-    renderPendingChanges(); showComparison(original,result.content);
-    showQuality(result.summary,result.changeScope + ' · ' + result.changedSections + ' of ' + result.totalSections + ' sections changed');
-    toast('Edits applied. Review each changed section before exporting.'); $('#editInstructions').value='';
-  } catch (error) { toast(error.message,true); }
-  finally { button.disabled=false; button.textContent='Apply AI edits'; }
+
+    $('#docContent').value = result.content;
+    updatePreview();
+    state.pendingChanges = result.changes || [];
+    renderPendingChanges();
+    showComparison(original, result.content);
+    showQuality(result.summary, 'Edited locally with ' + (window.K2XLocalAI.activeTier || 'K2-X Local AI') + ' · ' + result.changedSections + ' of ' + result.totalSections + ' parts changed.');
+    $('#docBadge').textContent = 'LOCAL REVISION · UNSAVED';
+    $('#docStatus').textContent = result.summary + ' Save changes to keep this revision in your library.';
+    $('#editInstructions').value = '';
+    toast('Local AI edits are ready. Review the changes before saving.');
+  } catch (error) {
+    toast(error.message, true);
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Apply AI edits';
+  }
 });
-async function saveCurrentDocument(silent=false) {
-  const id=$('#docId').value; if (!id) throw new Error('This document has not been saved yet.');
-  const result=await api('/api/documents/' + encodeURIComponent(id),{method:'PATCH',body:JSON.stringify({
-    title:$('#docTitle').value.trim() || 'Untitled document',content:$('#docContent').value,format:state.currentDocument?.format || 'markdown',
-  })});
-  state.currentDocument=result; $('#docStatus').textContent='Saved · Updated ' + new Date(Number(result.updated_at)).toLocaleString();
-  $('#docBadge').textContent=(result.format || 'markdown').toUpperCase() + ' · Saved';
-  if (!silent) toast('Document saved. Previous version retained in history.'); return result;
+async function saveCurrentDocument(silent = false) {
+  const id = $('#docId').value;
+  const title = $('#docTitle').value.trim() || 'Untitled document';
+  const content = $('#docContent').value;
+  const format = state.currentDocument?.format || 'markdown';
+  if (!content.trim()) throw new Error('There is no document content to save.');
+
+  let result;
+  if (!id) {
+    const safeName = title.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 80) || 'k2x-document';
+    const bytes = new TextEncoder().encode(content);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    const dataUrl = 'data:text/markdown;base64,' + btoa(binary);
+    result = await api('/api/documents/import', {
+      method: 'POST',
+      body: JSON.stringify({ filename: safeName + '.md', mimeType: 'text/markdown', base64: dataUrl })
+    });
+    setCurrentDocument(result);
+    $('#docStatus').textContent = 'Saved to your K2-X document library.';
+    $('#docBadge').textContent = 'MARKDOWN · SAVED';
+  } else {
+    result = await api('/api/documents/' + encodeURIComponent(id), {
+      method: 'PATCH',
+      body: JSON.stringify({ title, content, format })
+    });
+    state.currentDocument = result;
+    $('#docStatus').textContent = 'Saved · Updated ' + new Date(Number(result.updated_at)).toLocaleString();
+    $('#docBadge').textContent = (result.format || 'markdown').toUpperCase() + ' · Saved';
+  }
+  if (!silent) toast('Document saved to the K2-X library.');
+  return result;
 }
 $('#saveDocBtn').addEventListener('click',async()=>{try{await saveCurrentDocument();}catch(error){toast(error.message,true);}});
 async function exportCurrentDocument() {
@@ -276,18 +345,41 @@ function appendToolMessage(text,role='bot'){
   const el=document.createElement('div');el.className='msg '+role;const bubble=document.createElement('div');bubble.className='bubble';
   bubble.textContent=text;el.appendChild(bubble);$('#chat').appendChild(el);window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});
 }
-async function ask(question){
-  const text=String(question||'').trim();if(!text||state.busy)return;
-  state.busy=true;$('#sendBtn').disabled=true;$('#question').value='';
-  const welcome=$('#chat .welcome');if(welcome)welcome.remove();appendToolMessage(text,'user');
-  const waiting=document.createElement('div');waiting.className='msg bot';waiting.textContent='Searching relevant K2-X knowledge…';$('#chat').appendChild(waiting);
-  try{
-    const data=await api('/api/ask',{method:'POST',body:JSON.stringify({question:text,history:true})});waiting.remove();
-    if(data.document&&data.content){setCurrentDocument(data);showTab('create');showQuality(data.qualityReport,'Created from a Tools query · '+(data.provider||'AI'));toast('Document generated and saved in the Workspace.');}
-    else{appendToolMessage(data.answer||'No response returned.');if(data.sources?.length)appendToolMessage('Sources: '+data.sources.map((source)=>source.title+' ('+source.source+')').join('; '));}
-    state.lastAnswer=data;
-  }catch(error){waiting.remove();appendToolMessage('Request failed: '+error.message);}
-  finally{state.busy=false;$('#sendBtn').disabled=false;}
+async function ask(question) {
+  const text = String(question || '').trim();
+  if (!text || state.busy) return;
+  if (!window.K2XLocalAI?.isReady?.()) return toast('Activate a local model in the Workspace first.', true);
+  const documentText = $('#docContent').value.trim();
+  if (!documentText) return toast('Open a document first. K2-X Tools analyses documents; it is not a general chat bot.', true);
+
+  state.busy = true;
+  $('#sendBtn').disabled = true;
+  $('#question').value = '';
+  const welcome = $('#chat .welcome');
+  if (welcome) welcome.remove();
+  appendToolMessage(text, 'user');
+  const waiting = document.createElement('div');
+  waiting.className = 'msg bot';
+  waiting.textContent = 'The local model is analysing the open document…';
+  $('#chat').appendChild(waiting);
+
+  try {
+    const answer = await window.K2XLocalAI.analyzeDocument({
+      content: documentText,
+      question: text,
+      useInternet: $('#docUseInternet')?.checked !== false,
+      onProgress: (message) => { waiting.textContent = message; }
+    });
+    waiting.remove();
+    appendToolMessage(answer || 'The local model did not return an analysis.');
+    state.lastAnswer = { answer, ai: true, provider: 'K2-X Local AI', model: window.K2XLocalAI.activeTier };
+  } catch (error) {
+    waiting.remove();
+    appendToolMessage('Document analysis failed: ' + error.message);
+  } finally {
+    state.busy = false;
+    $('#sendBtn').disabled = false;
+  }
 }
 $('#askForm').addEventListener('submit',(event)=>{event.preventDefault();ask($('#question').value);});
 $('#question').addEventListener('keydown',(event)=>{if(event.key==='Enter'&&!event.shiftKey&&window.innerWidth>720){event.preventDefault();ask($('#question').value);}});
