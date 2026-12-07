@@ -1,5 +1,5 @@
 import { generateWithAI } from './ai.js';
-import { countDocumentWords, reconcileWordCount } from '../public/engine/word-count.js';
+import { countDocumentWords, reconcileWordCount, splitDocumentStructure } from '../public/engine/word-count.js';
 import { runShortDocumentPipeline, MAX_CORRECTION_ATTEMPTS } from '../public/engine/document-pipeline.js';
 
 const DEPTH = {
@@ -103,7 +103,16 @@ export async function generateDocument({
 }) {
   const subject = cleanText(topic, 1200);
   if (!subject) throw new Error('Describe the subject of the document.');
-  const level = DEPTH[String(depth).toLowerCase()] || DEPTH.standard;
+  const baseLevel = DEPTH[String(depth).toLowerCase()] || DEPTH.standard;
+  const requestedForDepth = Number(targetWords);
+  const level = Number.isInteger(requestedForDepth) && requestedForDepth > 650 && requestedForDepth <= 5000
+    ? {
+        ...baseLevel,
+        sections: Math.max(baseLevel.sections, Math.min(16, Math.ceil(requestedForDepth / 350))),
+        words: Math.max(baseLevel.words, requestedForDepth),
+        tokens: Math.max(baseLevel.tokens, Math.min(9000, Math.ceil(requestedForDepth * 1.45))),
+      }
+    : baseLevel;
   const selectedSources = compactSources(sources);
   const context = sourceBlock(selectedSources);
   const sourceIndex = selectedSources.map((source, index) => formatReference(source, index)).join('\n') || 'No connected source excerpts were supplied.';
@@ -215,16 +224,46 @@ export async function generateDocument({
   let exactCountStatus = 'not-requested';
   const wordCountIssues = [];
   if (Number.isInteger(requestedLongCount) && requestedLongCount >= 651 && requestedLongCount <= 5000) {
-    const reconciliation = reconcileWordCount(content, requestedLongCount);
+    let reconciliation = reconcileWordCount(content, requestedLongCount);
+    if (reconciliation.status !== 'ok' && reconciliation.wordCount < requestedLongCount) {
+      await onProgress({ progress: 82, step: 'Expanding the main body toward the requested exact word count' });
+      const structure = splitDocumentStructure(content);
+      const missing = requestedLongCount - reconciliation.wordCount;
+      try {
+        const expansion = await runStage(
+          `Revise and expand the document body to exactly ${requestedLongCount} words under the K2-X counting rules. The current body contains ${reconciliation.wordCount} words, so it needs approximately ${missing} additional words. Preserve all existing correct information and its section structure. Add relevant, specific explanation rather than filler. Keep all claims qualified and do not invent citations, references, statistics or quotations. Do not include a title or references section. Return only the complete revised main body as Markdown.\n\nDOCUMENT BRIEF:\n${brief}\n\nCURRENT MAIN BODY:\n${structure.body.slice(0, 42000)}`,
+          {
+            system: 'You are K2-X Long-Document Expansion Engine. Expand a real document with relevant, coherent information while preserving its factual boundaries. Exact length matters, but never fabricate evidence or pad with repetition.',
+            maxOutputTokens: Math.min(7000, Math.max(1400, Math.ceil(missing * 1.8) + 350)),
+            temperature: 0.18,
+            signal,
+          }
+        );
+        const candidateBody = splitDocumentStructure(expansion.text).body || expansion.text.trim();
+        const candidate = reconcileWordCount(candidateBody, requestedLongCount);
+        if (candidate.status === 'ok') {
+          reconciliation = candidate;
+        } else if (candidate.wordCount > reconciliation.wordCount) {
+          reconciliation = candidate;
+        }
+      } catch (error) {
+        if (error?.name === 'AbortError' || signal?.aborted) throw error;
+        wordCountIssues.push('The bounded expansion pass could not complete: ' + (error.message || 'unknown error'));
+      }
+    }
     if (reconciliation.status === 'ok') {
-      content = `# ${title}\n\n${reconciliation.text}${reconciliation.references ? '\\n\\n' + reconciliation.references : ''}`;
+      content = `# ${title}\n\n${reconciliation.text}${referenceBlock}`;
       exactCountStatus = 'verified';
     } else {
       exactCountStatus = 'unmet';
       wordCountIssues.push(
         'The generated main body contains ' + reconciliation.wordCount +
-        ' words; exactly ' + requestedLongCount + ' were requested. The draft was not padded with invented text.'
+        ' words; exactly ' + requestedLongCount + ' were requested. The draft was preserved without meaningless filler.'
       );
+      const structure = splitDocumentStructure(content);
+      if (reconciliation.wordCount > structure.body && reconciliation.text) {
+        content = `# ${title}\n\n${reconciliation.text}${referenceBlock}`;
+      }
     }
   }
 
