@@ -33,6 +33,8 @@ jobs:
         run: node --check src/document-io.js
       - name: Syntax check src/app.js
         run: node --check src/app.js
+      - name: Syntax check src/web-research.js
+        run: node --check src/web-research.js
       - name: Syntax check src/seed.js
         run: node --check src/seed.js
       - name: Syntax check public/app.js
