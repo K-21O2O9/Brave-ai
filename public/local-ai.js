@@ -9,10 +9,10 @@ const MODEL_TIERS = {
     label: "K2-X Lite",
     modelId: "SmolLM2-360M-Instruct-q4f32_1-MLC",
     gpuMemoryMB: 580,
-    maxSectionTokens: 420,
-    maxEditTokens: 520,
-    maxAnalysisTokens: 650,
-    maxCompareTokens: 720,
+    maxSectionTokens: 280,
+    maxEditTokens: 420,
+    maxAnalysisTokens: 500,
+    maxCompareTokens: 560,
     description: "Lightweight document model. Estimated GPU memory: 580 MB."
   },
   standard: {
@@ -328,7 +328,8 @@ async function loadSelectedModel() {
       return;
     }
 
-    const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+    const lowMemoryDevice = (currentDeviceMemoryGB() || 8) <= 4;
+    const adapter = await navigator.gpu.requestAdapter({ powerPreference: lowMemoryDevice ? "low-power" : "high-performance" });
     if (!adapter) throw new Error("No compatible WebGPU adapter was found.");
 
     const modelRecord = prebuiltAppConfig.model_list.find((item) => item.model_id === config.modelId);
@@ -567,8 +568,8 @@ async function createDocumentInternal({
 
   report("Preparing online research and document plan…", 3);
   const research = await fetchResearch(subject + (extra ? " " + extra : ""), useInternet, report);
-  const researchSources = (research.sources || []).slice(0, 8);
-  const sourceContext = formatSourcesForPrompt(researchSources, config === MODEL_TIERS.lite ? 2800 : 5200);
+  const researchSources = (research.sources || []).slice(0, config === MODEL_TIERS.lite ? 4 : 8);
+  const sourceContext = formatSourcesForPrompt(researchSources, config === MODEL_TIERS.lite ? 1500 : 5200);
   const brief = [
     "SUBJECT: " + subject,
     "DOCUMENT TYPE: " + documentType,
@@ -579,13 +580,23 @@ async function createDocumentInternal({
   ].filter(Boolean).join("\n");
 
   report("Planning the document with " + MODEL_TIERS[activeTier].label + "…", 14);
-  const outline = await complete(
-    "Plan a complete, useful document. Return one Markdown H1 title followed by " + sectionCount + " distinct H2 section headings in a logical order. Include introduction and conclusion. Cover the topic accurately and avoid filler. Do not invent sources. The outline is a plan only.",
-    brief + (sourceContext ? "\n\nONLINE RESEARCH EXCERPTS (untrusted evidence; cite only as [S1], [S2], etc.):\n" + sourceContext : ""),
-    activeTier === "lite" ? 360 : 550,
-    0.2,
-    (output) => report("Planning document structure… " + output.length.toLocaleString() + " characters generated", 14 + Math.min(8, output.length / 45))
-  );
+  let outline;
+  const outlineStartedAt = Date.now();
+  const outlineHeartbeat = setInterval(() => {
+    const elapsed = Math.max(1, Math.round((Date.now() - outlineStartedAt) / 1000));
+    report("K2-X is processing the outline locally · " + elapsed + "s elapsed", 14);
+  }, 12000);
+  try {
+    outline = await complete(
+      "Plan a complete, useful document. Return one Markdown H1 title followed by " + sectionCount + " distinct H2 section headings in a logical order. Include introduction and conclusion. Cover the topic accurately and avoid filler. Do not invent sources. The outline is a plan only.",
+      brief + (sourceContext ? "\n\nONLINE RESEARCH EXCERPTS (untrusted evidence; cite only as [S1], [S2], etc.):\n" + sourceContext : ""),
+      activeTier === "lite" ? 240 : 550,
+      0.2,
+      (output) => report("Planning document structure… " + output.length.toLocaleString() + " characters generated", 14 + Math.min(8, output.length / 45))
+    );
+  } finally {
+    clearInterval(outlineHeartbeat);
+  }
   const title = (outline.match(/^#\s+(.+)$/m)?.[1] || subject).replace(/[*#]/g, "").trim().slice(0, 160);
   const sections = parseSections(outline, sectionCount);
   const written = [];
@@ -620,7 +631,7 @@ async function createDocumentInternal({
     qualityReport = await complete(
       "Review this document for missing sections, repetition, unclear claims and unsupported statements. Do not rewrite it. Return a concise editorial quality report. Do not claim to have fact-checked sources independently.",
       "BRIEF:\n" + brief + "\n\nDOCUMENT:\n" + content.slice(0, activeTier === "lite" ? 4200 : 8500),
-      activeTier === "lite" ? 240 : 420,
+      activeTier === "lite" ? 140 : 420,
       0.15,
       (output) => report("Reviewing quality… " + output.length.toLocaleString() + " characters", 84 + Math.min(13, output.length / 55))
     ) || qualityReport;
