@@ -60,6 +60,8 @@ function setProgress(value, message) {
   if (bar) {
     bar.max = 100;
     bar.value = percent;
+    bar.classList.remove("is-indeterminate");
+    bar.removeAttribute("aria-valuetext");
     bar.setAttribute("aria-valuenow", String(percent));
   }
   if (percentLabel) percentLabel.textContent = percent + "%";
@@ -82,6 +84,8 @@ function setIndeterminateProgress(message) {
   const bar = $("localAiProgress");
   if (bar) {
     bar.removeAttribute("value");
+    bar.classList.add("is-indeterminate");
+    bar.removeAttribute("aria-valuenow");
     bar.setAttribute("aria-valuetext", "Download in progress; exact file size unavailable");
   }
   const percentLabel = $("localAiProgressPercent");
