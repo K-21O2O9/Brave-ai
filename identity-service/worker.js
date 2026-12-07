@@ -911,7 +911,7 @@ export default {
       if (path === "/admin" && request.method === "GET") return html(adminHtml);
       if (path === "/verify" && request.method === "GET") return await handleVerification(request, env, url);
       if (path === "/api/health" && request.method === "GET") {
-        return json(request, env, { ok: Boolean(env.DB), name: "K2-X Identity", version: "1.0.0", service: serviceState(env), time: new Date().toISOString() });
+        return json(request, env, { ok: Boolean(env.DB), name: "K2-X Identity", version: "1.1.0", service: serviceState(env), time: new Date().toISOString() });
       }
       if (path === "/api/public-stats" && request.method === "GET") {
         return json(request, env, await publicStats(env));
