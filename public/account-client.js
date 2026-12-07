@@ -2,10 +2,12 @@
   "use strict";
   const script = document.currentScript;
   if (!script || document.getElementById("k2id-launcher")) return;
-  const API = String(script.dataset.api || "").replace(/\/+$/, "");
+  const SUPABASE_URL = String(script.dataset.supabaseUrl || "").replace(/\\/+$/, "");
+  const SUPABASE_KEY = String(script.dataset.supabaseKey || "");
+  const BUCKET = "studio-shared";
   const APP = script.dataset.app === "docu-blend" ? "docu-blend" : "k2-x";
-  if (!API) return;
-  const KEY = "k2x_identity_session_v1";
+  if (!SUPABASE_URL || !SUPABASE_KEY) return;
+  const KEY = "k210209_studio_supabase_session_v1";
   const css = document.createElement("link");
   css.rel = "stylesheet";
   css.href = new URL("/account-client.css", location.href).href;
@@ -23,17 +25,72 @@
   const bytes = n => n < 1024 ? n+" B" : n < 1048576 ? (n/1024).toFixed(1)+" KB" : (n/1048576).toFixed(1)+" MB";
   const date = n => new Date(Number(n)*1000).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
   const days = n => Math.max(0,Math.ceil((Number(n)*1000-Date.now())/86400000));
-  const getToken = () => { try{return sessionStorage.getItem(KEY)||"";}catch{return "";} };
-  const setToken = t => { try{sessionStorage.setItem(KEY,t);}catch{} };
-  const clearToken = () => { try{sessionStorage.removeItem(KEY);}catch{} };
-  const api = async (path, opts={}) => {
+  const readSession = () => { try { return JSON.parse(localStorage.getItem(KEY)||"null"); } catch { return null; } };
+  const setToken = data => {
+    if (!data || !data.access_token) return;
+    const expiresAt = Number(data.expires_at || (Math.floor(Date.now()/1000) + Number(data.expires_in || 3600)));
+    try { localStorage.setItem(KEY, JSON.stringify({access_token:data.access_token,refresh_token:data.refresh_token||"",expires_at:expiresAt,user:data.user||null})); } catch {}
+  };
+  const getToken = () => readSession()?.access_token || "";
+  const clearToken = () => { try { localStorage.removeItem(KEY); } catch {} };
+  const responseData = async response => {
+    const type = response.headers.get("content-type") || "";
+    if (type.includes("json")) return await response.json().catch(()=>({}));
+    const text = await response.text().catch(()=> "");
+    return text ? {message:text} : {};
+  };
+  const fail = (data, response) => {
+    const error = new Error(data.error_description || data.msg || data.message || data.error || ("Request failed ("+response.status+")."));
+    error.status = response.status;
+    return error;
+  };
+  const authRequest = async (path, json, token) => {
+    const headers = new Headers({"apikey":SUPABASE_KEY});
+    if (json !== undefined) headers.set("Content-Type","application/json");
+    if (token) headers.set("Authorization","Bearer "+token);
+    const response = await fetch(SUPABASE_URL+path,{method:"POST",headers,body:json===undefined?undefined:JSON.stringify(json),cache:"no-store"});
+    const data = await responseData(response);
+    if (!response.ok) throw fail(data,response);
+    return {response,data};
+  };
+  let refreshPromise = null;
+  const refreshSession = async () => {
+    if (refreshPromise) return refreshPromise;
+    const current = readSession();
+    if (!current?.refresh_token) { clearToken(); throw new Error("Your session has expired. Please sign in again."); }
+    refreshPromise = (async () => {
+      try {
+        const result = await authRequest("/auth/v1/token?grant_type=refresh_token",{refresh_token:current.refresh_token});
+        setToken(result.data);
+        return readSession();
+      } catch (error) {
+        clearToken();
+        throw error;
+      } finally {
+        refreshPromise = null;
+      }
+    })();
+    return refreshPromise;
+  };
+  const ensureSession = async () => {
+    let session = readSession();
+    if (!session?.access_token) throw new Error("Please sign in to continue.");
+    if (Number(session.expires_at||0)*1000 < Date.now()+60000) session = await refreshSession();
+    return session;
+  };
+  const api = async (path, opts={}, retried=false) => {
+    const session = await ensureSession();
     const headers = new Headers(opts.headers || {});
-    headers.set("X-App-ID",APP);
-    if (getToken()) headers.set("Authorization","Bearer "+getToken());
-    if (opts.json !== undefined) { headers.set("Content-Type","application/json"); opts.body=JSON.stringify(opts.json); delete opts.json; }
-    const response = await fetch(API+path,{...opts,headers,credentials:"omit",cache:"no-store"});
-    const data = (response.headers.get("content-type")||"").includes("json") ? await response.json().catch(()=>({})) : {};
-    if (!response.ok) throw new Error(data.error || "Request failed ("+response.status+").");
+    headers.set("apikey",SUPABASE_KEY);
+    headers.set("Authorization","Bearer "+session.access_token);
+    if (opts.json !== undefined) { headers.set("Content-Type","application/json"); opts = {...opts,body:JSON.stringify(opts.json)}; delete opts.json; }
+    const response = await fetch(SUPABASE_URL+path,{...opts,headers,cache:"no-store"});
+    const data = await responseData(response);
+    if (response.status===401 && !retried && session.refresh_token) {
+      await refreshSession();
+      return api(path,opts,true);
+    }
+    if (!response.ok) throw fail(data,response);
     return {response,data};
   };
   const launcher = make("button",{id:"k2id-launcher",type:"button","aria-haspopup":"dialog","aria-expanded":"false"});
@@ -81,26 +138,33 @@
     });
   }
   async function refresh(){
-    const me=(await api("/api/auth/me")).data;
-    const data=(await api("/api/storage/files")).data;
-    const s=data.storage||me.storage||{},quota=Number(s.quotaBytes||52428800),used=Number(s.usedBytes||0),percent=quota?Math.min(100,used/quota*100):0;
-    overlay.querySelector("[data-email]").textContent=me.user.email;
+    const me=(await api("/auth/v1/user")).data;
+    const files=(await api("/rest/v1/studio_files?select=id,app_id,file_name,size_bytes,created_at,expires_at,object_path,mime_type&order=created_at.desc")).data||[];
+    const used=files.reduce((sum,file)=>sum+Number(file.size_bytes||0),0),quota=52428800,percent=Math.min(100,used/quota*100);
+    overlay.querySelector("[data-email]").textContent=me.email||"Signed-in account";
     overlay.querySelector("[data-usage]").textContent=bytes(used)+" / "+bytes(quota);
     overlay.querySelector("[data-remaining]").textContent=bytes(Math.max(0,quota-used))+" available";
     overlay.querySelector("[data-bar]").style.width=percent+"%";
     overlay.querySelector(".k2id-meter").setAttribute("aria-valuenow",String(Math.round(percent)));
-    fileList(data.files||[]);auth.hidden=true;account.hidden=false;launcher.dataset.signedIn="true";
+    fileList(files);auth.hidden=true;account.hidden=false;launcher.dataset.signedIn="true";
   }
+  const storagePath = path => path.split("/").map(encodeURIComponent).join("/");
   async function downloadFile(file,button){
     button.disabled=true;
-    try{const result=await api("/api/storage/download/"+encodeURIComponent(file.id));const blob=await result.response.blob(),url=URL.createObjectURL(blob),a=make("a",{href:url,download:file.file_name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
-    catch(e){say(e.message,"error");}finally{button.disabled=false;}
+    try{
+      const result=await api("/storage/v1/object/authenticated/"+BUCKET+"/"+storagePath(file.object_path));
+      const blob=await result.response.blob(),url=URL.createObjectURL(blob),a=make("a",{href:url,download:file.file_name});
+      document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+    }catch(e){say(e.message,"error");}finally{button.disabled=false;}
   }
   async function deleteFile(file,button){
     if(!confirm("Delete "+file.file_name+" from shared storage?"))return;
     button.disabled=true;
-    try{await api("/api/storage/files/"+encodeURIComponent(file.id),{method:"DELETE"});say("File deleted. Your shared allowance has been updated.","success");await refresh();}
-    catch(e){say(e.message,"error");button.disabled=false;}
+    try{
+      await api("/storage/v1/object",{method:"DELETE",json:{prefixes:[file.object_path]}});
+      await api("/rest/v1/studio_files?id=eq."+encodeURIComponent(file.id),{method:"DELETE"});
+      say("File deleted. Your shared allowance has been updated.","success");await refresh();
+    }catch(e){say(e.message,"error");button.disabled=false;}
   }
   async function submit(form){
     if(busy)return;
@@ -108,51 +172,98 @@
     try{
       if(type==="register"){
         if(v.password!==v.confirm)throw new Error("The passwords do not match.");
-        await api("/api/auth/register",{method:"POST",json:{email:v.email,password:v.password}});
-        form.reset();formShow("login");say("Account created. Check your inbox for the verification link, then sign in.","success");
+        const redirect=encodeURIComponent(location.origin);
+        const result=await authRequest("/auth/v1/signup?redirect_to="+redirect,{email:v.email,password:v.password});
+        form.reset();
+        if(result.data.access_token){
+          setToken(result.data);await refresh();say("Your account is ready. You are signed in.","success");
+        }else{
+          formShow("login");say("Account created. Check your inbox for the verification link, then sign in.","success");
+        }
       }else if(type==="login"){
-        const data=(await api("/api/auth/login",{method:"POST",json:{email:v.email,password:v.password}})).data;
-        setToken(data.token);form.reset();await refresh();say("You are signed in. Your storage is shared across both apps.","success");
+        const data=(await authRequest("/auth/v1/token?grant_type=password",{email:v.email,password:v.password})).data;
+        setToken(data);form.reset();await refresh();say("You are signed in. Your storage is shared across both apps.","success");
       }else if(type==="forgot"){
-        await api("/api/auth/forgot",{method:"POST",json:{email:v.email}});form.reset();say("If an eligible account exists, a password-reset link will be sent.","success");
+        await authRequest("/auth/v1/recover?redirect_to="+encodeURIComponent(location.origin),{email:v.email});
+        form.reset();say("If an eligible account exists, a password-reset link will be sent.","success");
       }else if(type==="resend"){
-        await api("/api/auth/resend",{method:"POST",json:{email:v.email}});form.reset();say("If an unverified account exists, a new verification email will be sent.","success");
+        await authRequest("/auth/v1/resend?redirect_to="+encodeURIComponent(location.origin),{type:"signup",email:v.email});
+        form.reset();say("If an unverified account exists, a new verification email will be sent.","success");
       }
-    }catch(e){say(e.message+(e.message.includes("Verify your email")?" Use the resend option if needed.":""),"error");}
+    }catch(e){say(e.message+(e.message.toLowerCase().includes("verify")?" Use the resend option if needed.":""),"error");}
     finally{busySet(false);}
+  }
+  const deleteReservation = async id => {
+    await api("/rest/v1/studio_files?id=eq."+encodeURIComponent(id),{method:"DELETE"}).catch(()=>{});
+  };
+  const base64 = value => btoa(unescape(encodeURIComponent(value)));
+  async function uploadTus(file,path){
+    const session=await ensureSession();
+    const endpoint=SUPABASE_URL.replace(".supabase.co",".storage.supabase.co")+"/storage/v1/upload/resumable";
+    const metadata=[
+      "bucketName "+base64(BUCKET),
+      "objectName "+base64(path),
+      "contentType "+base64(file.type||"application/octet-stream"),
+      "cacheControl "+base64("3600")
+    ].join(",");
+    const created=await fetch(endpoint,{method:"POST",headers:{
+      "apikey":SUPABASE_KEY,"Authorization":"Bearer "+session.access_token,
+      "Tus-Resumable":"1.0.0","Upload-Length":String(file.size),
+      "Upload-Metadata":metadata,"x-upsert":"false"
+    }});
+    if(!created.ok)throw fail(await responseData(created),created);
+    const locationHeader=created.headers.get("Location");
+    if(!locationHeader)throw new Error("The storage service did not return a resumable upload URL.");
+    const uploadUrl=new URL(locationHeader,endpoint).href;
+    const chunkSize=6*1024*1024;
+    let offset=0;
+    while(offset<file.size){
+      const chunk=file.slice(offset,Math.min(file.size,offset+chunkSize));
+      let current=await ensureSession();
+      let response=await fetch(uploadUrl,{method:"PATCH",headers:{
+        "apikey":SUPABASE_KEY,"Authorization":"Bearer "+current.access_token,
+        "Tus-Resumable":"1.0.0","Upload-Offset":String(offset),
+        "Content-Type":"application/offset+octet-stream"
+      },body:chunk});
+      if(response.status===401){
+        current=await refreshSession();
+        response=await fetch(uploadUrl,{method:"PATCH",headers:{
+          "apikey":SUPABASE_KEY,"Authorization":"Bearer "+current.access_token,
+          "Tus-Resumable":"1.0.0","Upload-Offset":String(offset),
+          "Content-Type":"application/offset+octet-stream"
+        },body:chunk});
+      }
+      if(!response.ok)throw fail(await responseData(response),response);
+      offset=Number(response.headers.get("Upload-Offset")||offset+chunk.size);
+      say("Uploading "+file.name+" · "+Math.round(offset/file.size*100)+"%");
+    }
   }
   async function upload(file){
     if(!file||busy)return;
     if(file.size>52428800){say("This file exceeds the 50 MiB account allowance.","error");return;}
-    busySet(true);
-    say("Preparing "+file.name+"…");
-    let uploadId="";
+    busySet(true);say("Preparing "+file.name+"…");
+    const id=crypto.randomUUID();
+    let objectPath="";
     try{
-      const begun=(await api("/api/storage/upload/begin",{method:"POST",json:{fileName:file.name,sizeBytes:file.size}})).data.upload;
-      uploadId=begun.id;
-      const chunkSize=Number(begun.chunkSizeBytes),chunkCount=Number(begun.chunkCount);
-      if(!uploadId||!Number.isSafeInteger(chunkSize)||chunkSize<1||!Number.isSafeInteger(chunkCount)||chunkCount<1)throw new Error("The storage service returned an invalid upload plan.");
-      for(let index=0;index<chunkCount;index++){
-        const chunk=file.slice(index*chunkSize,Math.min(file.size,(index+1)*chunkSize));
-        await api("/api/storage/upload/"+encodeURIComponent(uploadId)+"/chunks/"+index,{method:"PUT",headers:{"Content-Type":"application/octet-stream"},body:chunk});
-        const progress=Math.round(((index+1)/chunkCount)*100);
-        say("Uploading "+file.name+" · "+progress+"% ("+(index+1)+"/"+chunkCount+")");
+      const me=(await api("/auth/v1/user")).data;
+      objectPath=me.id+"/"+APP+"/"+id;
+      await api("/rest/v1/studio_files",{method:"POST",headers:{"Prefer":"return=representation"},json:{
+        id,user_id:me.id,app_id:APP,file_name:file.name,size_bytes:file.size,
+        mime_type:file.type||"application/octet-stream",object_path:objectPath
+      }});
+      if(file.size>6*1024*1024){
+        await uploadTus(file,objectPath);
+      }else{
+        await api("/storage/v1/object/"+BUCKET+"/"+storagePath(objectPath),{method:"POST",headers:{
+          "Content-Type":file.type||"application/octet-stream","x-upsert":"false"
+        },body:file});
       }
-      await api("/api/storage/upload/"+encodeURIComponent(uploadId)+"/complete",{method:"POST",json:{}});
-      uploadId="";
       say("Upload complete. The file is shared by both apps and expires in seven days.","success");
       await refresh();
     }catch(e){
-      if(uploadId){
-        const listed=await api("/api/storage/files").catch(()=>null);
-        const saved=listed?.data?.files?.some(item=>item.id===uploadId);
-        if(saved){
-          uploadId="";
-          say("The file was saved successfully. Your file list has been refreshed.","success");
-          await refresh();
-          return;
-        }
-        await api("/api/storage/upload/"+encodeURIComponent(uploadId),{method:"DELETE"}).catch(()=>{});
+      if(objectPath){
+        await api("/storage/v1/object",{method:"DELETE",json:{prefixes:[objectPath]}}).catch(()=>{});
+        await deleteReservation(id);
       }
       say(e.message,"error");
     }finally{
@@ -175,9 +286,8 @@
   overlay.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",async()=>{
     const a=b.dataset.action;
     if(a==="forgot"||a==="resend"||a==="back")formShow(a==="back"?"login":a);
-    else if(a==="logout"){try{await api("/api/auth/logout",{method:"POST"});}catch{}clearToken();showAuth("login");say("You have been signed out.","success");}
+    else if(a==="logout"){try{await api("/auth/v1/logout",{method:"POST"});}catch{}clearToken();showAuth("login");say("You have been signed out.","success");}
     else if(a==="refresh"){b.disabled=true;try{await refresh();say("Your file list is up to date.","success");}catch(e){say(e.message,"error");}finally{b.disabled=false;}}
   }));
   overlay.querySelector("[data-upload]").addEventListener("change",e=>upload(e.target.files&&e.target.files[0]));
-  fetch(API+"/api/health",{cache:"no-store"}).catch(()=>{launcher.title="Account service may be unavailable";});
 })();
