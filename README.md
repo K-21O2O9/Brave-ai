@@ -125,3 +125,8 @@ A device ID cannot grant one browser access to another browser's private cache. 
 ### Online research path
 
 The local model does not make network requests itself. K2-X's server retrieves query-specific source records from public search and scholarly services, then sends titles, excerpts and source URLs to the local model. Document generation and reasoning remain local. The source mix can include DuckDuckGo search results, Wikipedia, Crossref and OpenAlex. This has no Gemini/Groq API key requirement, but public services can rate-limit requests or return incomplete results.
+
+
+### Local document imports
+
+PDF.js extracts selectable PDF text and Mammoth extracts DOCX text inside the browser. TXT, Markdown, CSV, JSON and HTML are read locally. Opening a file does not upload it to the K2-X server. The browser-local model receives the extracted text directly. Saving to the library is an explicit upload action. Scanned/image-only PDFs still require OCR, which is not included.
