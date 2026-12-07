@@ -93,6 +93,66 @@
     if (!response.ok) throw fail(data,response);
     return {response,data};
   };
+  async function adminRequest(path,options={}){
+    const session=await ensureSession();
+    const headers=new Headers({"apikey":SUPABASE_KEY,"Authorization":"Bearer "+session.access_token});
+    if(options.json!==undefined)headers.set("Content-Type","application/json");
+    const response=await fetch(SUPABASE_URL+"/functions/v1/studio-admin"+path,{method:options.method||"GET",headers,body:options.json===undefined?undefined:JSON.stringify(options.json),cache:"no-store"});
+    const data=await responseData(response);
+    if(!response.ok)throw fail(data,response);
+    return data;
+  }
+  function renderAdminUsers(users){
+    const target=overlay.querySelector("[data-admin-users]");target.replaceChildren();
+    if(!users.length){target.append(make("div",{class:"k2id-empty",text:"No accounts found on this page."}));return;}
+    users.forEach(user=>{
+      const card=make("article",{class:"k2id-file"});
+      const info=make("div",{class:"k2id-file-info"});
+      info.append(make("strong",{class:"k2id-file-name",text:user.email||user.id}));
+      info.append(make("span",{class:"k2id-file-meta",text:"Used "+bytes(user.storage_used_bytes)+" of "+bytes(user.quota_bytes)}));
+      info.append(make("span",{class:"k2id-file-meta",text:user.email_confirmed_at?"Email verified":"Email not verified"}));
+      if(user.banned_until)info.append(make("span",{class:"k2id-expiry soon",text:"Suspended until "+date(user.banned_until)}));
+      const actions=make("div",{class:"k2id-file-actions"});
+      const quota=make("button",{type:"button",class:"k2id-quiet",text:"Quota"});
+      quota.addEventListener("click",async()=>{
+        const current=(Number(user.quota_bytes)/1048576).toFixed(0);
+        const value=prompt("Storage allowance in MiB (1–5120):",current);
+        if(value===null)return;
+        const mb=Number(value);
+        if(!Number.isInteger(mb)||mb<1||mb>5120){say("Enter a whole number from 1 to 5120 MiB.","error");return;}
+        quota.disabled=true;
+        try{await adminRequest("/users/"+encodeURIComponent(user.id)+"/quota",{method:"PATCH",json:{quota_bytes:mb*1048576}});say("Storage allowance updated.","success");await loadAdmin();}
+        catch(e){say(e.message,"error");}finally{quota.disabled=false;}
+      });
+      const ban=make("button",{type:"button",class:"k2id-quiet",text:user.banned_until?"Restore":"Suspend"});
+      ban.addEventListener("click",async()=>{
+        const action=user.banned_until?"unban":"ban";
+        if(!confirm((action==="ban"?"Suspend":"Restore")+" "+(user.email||"this account")+"?"))return;
+        ban.disabled=true;
+        try{await adminRequest("/users/"+encodeURIComponent(user.id)+"/"+action,{method:"POST",json:{}});say("Account status updated.","success");await loadAdmin();}
+        catch(e){say(e.message,"error");}finally{ban.disabled=false;}
+      });
+      const remove=make("button",{type:"button",class:"k2id-quiet danger",text:"Delete"});
+      remove.addEventListener("click",async()=>{
+        if(!confirm("Permanently delete "+(user.email||"this account")+" and its stored files? This cannot be undone."))return;
+        remove.disabled=true;
+        try{await adminRequest("/users/"+encodeURIComponent(user.id),{method:"DELETE"});say("Account and its stored files deleted.","success");await loadAdmin();}
+        catch(e){say(e.message,"error");remove.disabled=false;}
+      });
+      actions.append(quota,ban,remove);card.append(info,actions);target.append(card);
+    });
+  }
+  async function loadAdmin(){
+    const search=overlay.querySelector("[data-admin-search]")?.value||"";
+    const result=await adminRequest("/users?per_page=50&search="+encodeURIComponent(search));
+    renderAdminUsers(result.users||[]);
+    const audit=await adminRequest("/audit");
+    const target=overlay.querySelector("[data-admin-audit]");target.replaceChildren();
+    (audit.events||[]).slice(0,12).forEach(event=>{
+      target.append(make("div",{class:"k2id-admin-audit-row",text:event.action.replace(/_/g," ")+" · "+(event.target_user_id||"platform")+" · "+date(event.created_at)}));
+    });
+    if(!audit.events?.length)target.append(make("div",{class:"k2id-empty",text:"No administrator actions recorded yet."}));
+  }
   const launcher = make("button",{id:"k2id-launcher",type:"button","aria-haspopup":"dialog","aria-expanded":"false"});
   launcher.innerHTML = "<span class='k2id-launch-icon' aria-hidden='true'>♤</span><span>Account &amp; storage</span>";
   const overlay = make("div",{id:"k2id-overlay",class:"k2id-overlay",hidden:"",role:"presentation"});
@@ -109,6 +169,7 @@
     "<form class='k2id-form' data-form='resend' hidden><h3>Resend verification</h3><p class='k2id-help'>Enter the email address used to create your account.</p><label>Email address<input name='email' type='email' autocomplete='email' required maxlength='320'></label><button class='k2id-primary' type='submit'>Send verification email</button><button class='k2id-link' type='button' data-action='back'>Back to sign in</button></form>",
     "</section>",
     "<section class='k2id-account' data-view='account' hidden><div class='k2id-profile'><div class='k2id-avatar'>♤</div><div class='k2id-profile-copy'><strong data-email></strong><span>Verified Studio account</span></div><button class='k2id-quiet' type='button' data-action='logout'>Sign out</button></div>",
+    "<section class='k2id-storage-card k2id-admin' data-admin hidden><div class='k2id-files-head'><div><span class='k2id-kicker'>STUDIO ADMINISTRATION</span><h3>Account management</h3></div><button type='button' class='k2id-quiet' data-admin-refresh>Refresh</button></div><label class='k2id-admin-search-label'>Find an account<input type='search' data-admin-search placeholder='Search by email' autocomplete='off'></label><div class='k2id-file-list' data-admin-users><div class='k2id-empty'>Loading administrator tools…</div></div><div class='k2id-admin-audit'><strong>Recent administrator activity</strong><div class='k2id-file-list' data-admin-audit></div></div></section>",
     "<div class='k2id-storage-card'><div class='k2id-section-heading'><div><span class='k2id-kicker'>SHARED STORAGE</span><h3>Your 50 MiB allocation</h3></div><strong data-usage>0 MB / 50 MB</strong></div><div class='k2id-meter' role='progressbar' aria-label='Shared storage used' aria-valuemin='0' aria-valuemax='100' aria-valuenow='0'><span data-bar></span></div><div class='k2id-storage-foot'><span data-remaining>50 MB available</span><span>Shared by both apps</span></div><p class='k2id-storage-note'>Files are kept for seven days. Files approaching expiry are flagged here; quota is released only after storage confirms removal.</p></div>",
     "<div class='k2id-files-head'><div><span class='k2id-kicker'>YOUR FILES</span><h3>Shared file library</h3></div><button type='button' class='k2id-quiet' data-action='refresh'>Refresh</button></div>",
     "<label class='k2id-file-label'><span class='k2id-plus'>＋</span><span><strong>Upload a file</strong><small>PDF, Office, text, CSV, JSON, PNG, JPG, WebP or GIF · max 50 MiB</small></span><input type='file' data-upload accept='.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.csv,.json,.png,.jpg,.jpeg,.webp,.gif'></label>",
@@ -143,6 +204,8 @@
     const files=(await api("/rest/v1/studio_files?select=id,app_id,file_name,size_bytes,created_at,expires_at,object_path,mime_type&order=created_at.desc")).data||[];
     const used=files.reduce((sum,file)=>sum+Number(file.size_bytes||0),0),quota=52428800,percent=Math.min(100,used/quota*100);
     overlay.querySelector("[data-email]").textContent=me.email||"Signed-in account";
+    const adminPanel=overlay.querySelector("[data-admin]");
+    if(adminPanel){adminPanel.hidden=(me.email||"").toLowerCase()!=="k210209.studios@gmail.com";if(!adminPanel.hidden)loadAdmin().catch(e=>say(e.message,"error"));}
     overlay.querySelector("[data-usage]").textContent=bytes(used)+" / "+bytes(quota);
     overlay.querySelector("[data-remaining]").textContent=bytes(Math.max(0,quota-used))+" available";
     overlay.querySelector("[data-bar]").style.width=percent+"%";
@@ -295,6 +358,9 @@
     else if(a==="refresh"){b.disabled=true;try{await refresh();say("Your file list is up to date.","success");}catch(e){say(e.message,"error");}finally{b.disabled=false;}}
   }));
   overlay.querySelector("[data-upload]").addEventListener("change",e=>upload(e.target.files&&e.target.files[0]));
+  overlay.querySelector("[data-admin-refresh]")?.addEventListener("click",()=>loadAdmin().catch(e=>say(e.message,"error")));
+  overlay.querySelector("[data-admin-search]")?.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();loadAdmin().catch(error=>say(error.message,"error"));}});
+
   // Consume Supabase email-link credentials once and remove them from browser history.
   const authFragment = new URLSearchParams(location.hash.startsWith("#") ? location.hash.slice(1) : "");
   const redirectAccessToken = authFragment.get("access_token");
