@@ -1,0 +1,24 @@
+name = "k2x-identity"
+main = "worker.js"
+compatibility_date = "2026-12-07"
+workers_dev = true
+
+[vars]
+APP_ORIGINS = "https://k2-x.onrender.com,https://page-craft-pro.onrender.com,http://localhost:3000,http://127.0.0.1:3000"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "k2x-identity"
+database_id = "0d26e182-f8c2-4517-9004-2f0624dfd588"
+
+[triggers]
+crons = ["0 * * * *"]
+
+# Enable R2 in the Cloudflare Dashboard, create the private bucket
+# "k2x-user-files", then uncomment this binding:
+# [[r2_buckets]]
+# binding = "FILES"
+# bucket_name = "k2x-user-files"
+
+# Configure Cloudflare Email Sending after verifying a sender domain,
+# then add the send_email binding and MAIL_FROM variable.
