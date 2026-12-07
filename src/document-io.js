@@ -294,7 +294,7 @@ export async function extractDocument({ filename, mimeType = '', base64 }) {
   if (!base64) throw new Error('The uploaded file is empty.');
   const buffer = Buffer.from(String(base64).replace(/^data:[^,]+,/, ''), 'base64');
   if (!buffer.length) throw new Error('The uploaded file could not be decoded.');
-  if (buffer.length > 12 * 1024 * 1024) throw new Error('Files must be 12 MB or smaller.');
+  if (buffer.length > 25 * 1024 * 1024) throw new Error('Files must be 25 MB or smaller.');
   const name = String(filename || 'uploaded-document').slice(0, 180);
   const ext = name.split('.').pop().toLowerCase();
   let text = '';
