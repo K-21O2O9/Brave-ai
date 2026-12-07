@@ -246,6 +246,7 @@ async function generateFromBrief(event) {
   try {
     const aiMode = await resolveDocumentAIMode();
     button.textContent = aiMode === 'local' ? 'Creating with local AI…' : 'Creating with server AI…';
+    const referenceText = attachmentText(createAttachments);
     $('#docStatus').textContent = aiMode === 'local'
       ? 'The selected model will plan, write and review this document on your device.'
       : 'K2-X server AI is preparing your document.';
@@ -271,6 +272,7 @@ async function generateFromBrief(event) {
         depth: $('#docLength').value,
         format: $('#docFormat').value,
         instructions: $('#docRequirements').value.trim(),
+        referenceText,
         useInternet: $('#docUseInternet')?.checked !== false,
         onProgress
       });
@@ -283,6 +285,7 @@ async function generateFromBrief(event) {
         depth: $('#docLength').value,
         format: $('#docFormat').value,
         instructions: $('#docRequirements').value.trim(),
+        attachments: createAttachments,
         useInternet: $('#docUseInternet')?.checked !== false
       }, onProgress, activePdfExportController?.signal);
       if (!job.document?.content) throw new Error('The server job finished without returning the generated document.');
@@ -435,18 +438,196 @@ async function extractPlainTextLocally(file) {
   return { text: text.slice(0, 150000), truncated: text.length > 150000 };
 }
 
+let pptxZipPromise;
+let xlsxParserPromise;
+
+async function extractPptxLocally(file, report) {
+  if (!pptxZipPromise) pptxZipPromise = import('https://esm.sh/jszip@3.10.1?bundle');
+  if (typeof report === 'function') report('Reading PowerPoint slides…');
+  const module = await pptxZipPromise;
+  const JSZip = module.default || module;
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const names = Object.keys(zip.files)
+    .filter((name) => /^ppt\/slides\/slide\d+\.xml$/i.test(name))
+    .sort((a, b) => Number(a.match(/slide(\d+)/i)?.[1]) - Number(b.match(/slide(\d+)/i)?.[1]));
+  if (!names.length) throw new Error('No readable slides were found in this PowerPoint file.');
+  const sections = [];
+  let total = 0;
+  for (let index = 0; index < names.length && total < 150000; index++) {
+    if (typeof report === 'function') report('Extracting PowerPoint slide ' + (index + 1) + ' of ' + names.length + '…');
+    const xml = await zip.file(names[index]).async('string');
+    const parsed = new DOMParser().parseFromString(xml, 'application/xml');
+    if (parsed.querySelector('parsererror')) throw new Error('The PowerPoint file contains invalid slide data.');
+    const paragraphs = Array.from(parsed.getElementsByTagNameNS('*', 'p'));
+    const lines = paragraphs.map((paragraph) =>
+      Array.from(paragraph.getElementsByTagNameNS('*', 't')).map((node) => node.textContent || '').join('')
+    ).filter(Boolean);
+    const content = lines.join('\n');
+    sections.push('## Slide ' + (index + 1) + '\n\n' + content);
+    total += content.length;
+  }
+  const text = sections.join('\n\n').slice(0, 150000);
+  return { text, truncated: total > 150000 || names.length > sections.length, pages: names.length };
+}
+
+async function extractXlsxLocally(file, report) {
+  if (!xlsxParserPromise) xlsxParserPromise = import('https://esm.sh/xlsx@0.18.5?bundle');
+  if (typeof report === 'function') report('Reading Excel workbook…');
+  const module = await xlsxParserPromise;
+  const XLSX = module.default || module;
+  const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+  const sections = [];
+  let total = 0;
+  for (const sheetName of workbook.SheetNames || []) {
+    if (total >= 150000) break;
+    if (typeof report === 'function') report('Extracting worksheet: ' + sheetName);
+    const csv = XLSX.utils.sheet_to_csv(workbook.Sheets[sheetName], { blankrows: false });
+    sections.push('## Worksheet: ' + sheetName + '\n\n' + csv);
+    total += csv.length;
+  }
+  const text = sections.join('\n\n').slice(0, 150000);
+  return { text, truncated: total > 150000, sheets: (workbook.SheetNames || []).length };
+}
+
+function extractRtfText(value) {
+  return String(value || '')
+    .replace(/\\'[0-9a-f]{2}/gi, (match) => String.fromCharCode(parseInt(match.slice(2), 16)))
+    .replace(/\\par[d]?\b/g, '\n')
+    .replace(/\\tab\b/g, '\t')
+    .replace(/\\[a-z]+-?\d* ?/gi, '')
+    .replace(/[{}]/g, '')
+    .replace(/\\\\/g, '\\')
+    .trim();
+}
+
 async function extractDocumentLocally(file, report) {
   const extension = (file.name.split('.').pop() || '').toLowerCase();
+  if (file.size > 25 * 1024 * 1024) throw new Error('Each file must be 25 MB or smaller.');
   if (extension === 'pdf' || file.type === 'application/pdf') return extractPdfLocally(file, report);
   if (extension === 'docx' || file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return extractDocxLocally(file, report);
+  if (extension === 'pptx') return extractPptxLocally(file, report);
+  if (extension === 'xlsx') return extractXlsxLocally(file, report);
+  if (extension === 'rtf') {
+    const result = extractRtfText(await file.text());
+    return { text: result.slice(0, 150000), truncated: result.length > 150000 };
+  }
+  const supported = ['txt','md','markdown','csv','tsv','json','html','htm','xml','log','yml','yaml'];
+  if (!supported.includes(extension) && !file.type.startsWith('text/')) {
+    throw new Error('Unsupported file type. Use PDF, DOCX, PPTX, XLSX, RTF, TXT, Markdown, CSV, TSV, JSON, HTML, XML or YAML.');
+  }
   return extractPlainTextLocally(file);
 }
+
+const MAX_IMPORT_BYTES = 25 * 1024 * 1024;
+const MAX_EXTRACTED_CHARS = 150000;
+let createAttachments = [];
+let editReferenceAttachment = null;
+
+function attachmentText(items) {
+  return (items || []).map((item, index) =>
+    '[ATTACHED DOCUMENT ' + (index + 1) + ': ' + item.filename + ']\n' + item.content
+  ).join('\n\n').slice(0, MAX_EXTRACTED_CHARS);
+}
+
+async function extractAttachmentFiles(fileList, report, maxFiles = 3) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return [];
+  if (files.length > maxFiles) throw new Error('Attach no more than ' + maxFiles + ' documents at once.');
+  const totalBytes = files.reduce((sum, file) => sum + Number(file.size || 0), 0);
+  if (totalBytes > MAX_IMPORT_BYTES) throw new Error('Attachments must be 25 MB or smaller combined.');
+  const output = [];
+  let consumed = 0;
+  for (const file of files) {
+    if (!file.size) throw new Error(file.name + ' is empty.');
+    if (typeof report === 'function') report('Reading ' + file.name + '…');
+    const result = await extractDocumentLocally(file, report);
+    const content = String(result.text || '').trim();
+    if (!content) throw new Error('No readable text was found in ' + file.name + '. Scanned PDFs and image-only documents need OCR first.');
+    const remaining = Math.max(0, MAX_EXTRACTED_CHARS - consumed);
+    const bounded = content.slice(0, remaining);
+    if (!bounded) break;
+    output.push({ filename: file.name, content: bounded, truncated: Boolean(result.truncated || content.length > bounded.length) });
+    consumed += bounded.length;
+  }
+  if (!output.length) throw new Error('No readable document text was extracted.');
+  return output;
+}
+
+function describeAttachments(items) {
+  return (items || []).map((item) => item.filename + (item.truncated ? ' (text shortened)' : '')).join(', ');
+}
+
+$('#docCreateAttachments').addEventListener('change', async (event) => {
+  const status = $('#docCreateAttachmentStatus');
+  const clear = $('#docCreateClearAttachments');
+  createAttachments = [];
+  try {
+    status.textContent = 'Extracting attached reference documents on this device…';
+    createAttachments = await extractAttachmentFiles(event.target.files, (message) => { status.textContent = message; }, 3);
+    status.textContent = createAttachments.length + ' reference document(s) ready: ' + describeAttachments(createAttachments) + '. Their extracted text will be supplied to the selected AI model.';
+    clear.disabled = false;
+  } catch (error) {
+    createAttachments = [];
+    status.textContent = error.message;
+    clear.disabled = true;
+    toast(error.message, true);
+  }
+});
+$('#docCreateClearAttachments').addEventListener('click', () => {
+  createAttachments = [];
+  $('#docCreateAttachments').value = '';
+  $('#docCreateAttachmentStatus').textContent = 'No reference documents attached.';
+  $('#docCreateClearAttachments').disabled = true;
+});
+
+$('#localAiReferenceUpload').addEventListener('change', async (event) => {
+  const status = $('#localAiReferenceStatus');
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    status.textContent = 'Extracting ' + file.name + '…';
+    const [item] = await extractAttachmentFiles([file], (message) => { status.textContent = message; }, 1);
+    $('#localAiReference').value = item.content;
+    status.textContent = file.name + (item.truncated ? ' · extracted text shortened to fit the model context.' : ' · attached and ready.');
+    $('#localAiReference').dispatchEvent(new Event('input', { bubbles: true }));
+  } catch (error) {
+    status.textContent = error.message;
+    toast(error.message, true);
+  } finally {
+    event.target.value = '';
+  }
+});
+$('#localAiAttachCurrent').addEventListener('click', () => $('#docUpload').click());
+
+$('#editReferenceUpload').addEventListener('change', async (event) => {
+  const status = $('#editReferenceStatus');
+  const clear = $('#editReferenceClear');
+  const file = event.target.files?.[0];
+  if (!file) return;
+  editReferenceAttachment = null;
+  try {
+    status.textContent = 'Extracting ' + file.name + '…';
+    const [item] = await extractAttachmentFiles([file], (message) => { status.textContent = message; }, 1);
+    editReferenceAttachment = item;
+    status.textContent = file.name + (item.truncated ? ' · text shortened to fit the model context.' : ' · reference ready.');
+    clear.disabled = false;
+  } catch (error) {
+    status.textContent = error.message;
+    toast(error.message, true);
+  }
+});
+$('#editReferenceClear').addEventListener('click', () => {
+  editReferenceAttachment = null;
+  $('#editReferenceUpload').value = '';
+  $('#editReferenceStatus').textContent = 'No editing reference attached.';
+  $('#editReferenceClear').disabled = true;
+});
 
 $('#docUpload').addEventListener('change', async (event) => {
   const file = event.target.files?.[0];
   if (!file) return;
-  if (file.size > 12 * 1024 * 1024) {
-    toast('Files must be 12 MB or smaller.', true);
+  if (file.size > MAX_IMPORT_BYTES) {
+    toast('Files must be 25 MB or smaller.', true);
     event.target.value = '';
     return;
   }
@@ -503,6 +684,7 @@ $('#editForm').addEventListener('submit', async (event) => {
         content: original,
         instructions,
         mode: $('#editMode').value,
+        referenceContent: editReferenceAttachment?.content || '',
         useInternet: $('#docUseInternet')?.checked !== false,
         onProgress
       });
@@ -516,6 +698,7 @@ $('#editForm').addEventListener('submit', async (event) => {
         format: state.currentDocument?.format || 'markdown',
         content: original,
         instructions,
+        referenceContent: editReferenceAttachment?.content || '',
         mode: $('#editMode').value
       }, onProgress, activePdfExportController.signal);
       if (!job.document?.content) throw new Error('The server edit finished without returning the revised document.');
