@@ -245,7 +245,7 @@ function appId(request) {
   return value === "docu-blend" || value === "k2-x" ? value : null;
 }
 async function publicStats(env) {
-  const [users, verified, fileStats, capacity, lastCleanup, cleanupStatus] = await Promise.all([
+  const [users, active, fileStats, capacity, lastCleanup, cleanupStatus] = await Promise.all([
     env.DB.prepare("SELECT COUNT(*) AS count FROM users").first(),
     env.DB.prepare("SELECT COUNT(*) AS count FROM users WHERE status='active'").first(),
     env.DB.prepare(
@@ -260,7 +260,7 @@ async function publicStats(env) {
   const totalBytes = Number(fileStats?.bytes || 0);
   return {
     updatedAt: new Date().toISOString(),
-    users: { registered: Number(users?.count || 0), active: Number(verified?.count || 0), verified: Number(verified?.count || 0) },
+    users: { registered: Number(users?.count || 0), active: Number(active?.count || 0) },
     files: { active: Number(fileStats?.count || 0), storedBytes: totalBytes },
     pools: {
       perAccount: { quotaBytes: USER_QUOTA, label: "50 MiB shared across Docu Blend Studio and K2-X" },
