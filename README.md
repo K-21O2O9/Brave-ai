@@ -106,3 +106,18 @@ The database smoke test is skipped unless `TEST_DATABASE_URL` points to a separa
 ## Accuracy and limitations
 
 K2-X can generate extensive drafts, organise and revise extracted text, and retrieve information stored in its connected knowledge base. Prompt construction now caps and deduplicates retrieved excerpts and recent history to reduce avoidable input-token use across ordinary answers and multi-stage document generation. It does not train or fine-tune Gemini/Groq weights; its persistent learning consists of approved knowledge, aliases and feedback stored in Neon. The built-in review checks editorial qualities and internal consistency, not independent factual truth. No live web search, OCR, scanned-page understanding or exact-layout PDF/DOCX round-tripping is currently included.
+
+
+## Browser-based local AI (optional)
+
+The Workspace includes an optional WebLLM engine. It downloads model files directly into each visitor's browser cache when they choose Download & activate; model weights are not stored in this Git repository or on the Render server.
+
+- Lite: SmolLM2-360M-Instruct-q4f32_1-MLC (catalogue GPU-memory estimate: 579.61 MB).
+- Standard: SmolLM2-1.7B-Instruct-q4f16_1-MLC (1,774.19 MB; requires WebGPU shader-f16).
+- Pro: Llama-3.1-8B-Instruct-q4f16_1-MLC (5,001 MB).
+
+These are WebLLM catalogue GPU-memory estimates, not total-device RAM guarantees. Browser, operating-system, WebGPU and context memory add overhead. Pro is not intended for low-memory phones. The model is loaded on demand, one tier at a time, in a Web Worker. Downloaded files are cached per browser/device and may be removed by the browser's storage management.
+
+The local model can create, analyse, edit, compare and answer questions about document text in the Workspace. Generation itself stays in the browser. Choosing Save to library uploads the resulting text to the existing K2-X server/database; using Download .md keeps that output local. Existing Gemini/Groq routes remain available and unchanged.
+
+The local engine requires HTTPS and a browser/device with compatible WebGPU support. The Standard tier additionally requires shader-f16. Verify real device RAM use and performance on target Android devices before advertising a tier as compatible.
