@@ -1279,7 +1279,7 @@ async function runServerFallbackTask(task) {
   const api = window.K2XApp?.api;
   if (!api) throw new Error("The K2-X server connection is unavailable. Check the internet connection and reopen the workspace.");
   const health = await api("/api/health", { signal });
-  if (!health?.ai?.ready || health.ai.provider !== "Cloudflare Workers AI") {
+  if (!health?.ai?.ready || !health.ai.configured?.includes("Cloudflare Workers AI")) {
     throw new Error("Cloudflare Workers AI is not configured as the active server provider. Select a local model or configure Cloudflare on Render.");
   }
 
@@ -1288,6 +1288,7 @@ async function runServerFallbackTask(task) {
   if (task.mode === "create") {
     const brief = parseDocumentBrief(task.instruction, "");
     payload = {
+      providerChoice: "cloudflare",
       topic: brief.subject || task.instruction,
       instructions: brief.instructions,
       documentType: $("docType").value,
@@ -1300,6 +1301,7 @@ async function runServerFallbackTask(task) {
     endpoint = "/api/documents/generate";
   } else if (task.mode === "edit") {
     payload = {
+      providerChoice: "cloudflare",
       documentId: $("docId")?.value || null,
       title: $("docTitle")?.value || "Edited document",
       newTitle: $("docTitle")?.value || "Edited document",
@@ -1313,6 +1315,7 @@ async function runServerFallbackTask(task) {
   } else if (task.mode === "analyze" || task.mode === "ask") {
     payload = {
       content: task.currentDoc,
+      providerChoice: "cloudflare",
       question: task.instruction,
       title: $("docTitle")?.value || "Document analysis",
     };
@@ -1320,6 +1323,7 @@ async function runServerFallbackTask(task) {
   } else if (task.mode === "compare") {
     payload = {
       documentA: task.currentDoc,
+      providerChoice: "cloudflare",
       documentB: task.secondDoc,
       titleA: $("docTitle")?.value || "Document A",
       titleB: "Comparison document",
