@@ -33,7 +33,7 @@ import { answerQuestion } from './answers.js';
 import { fetchRepoDocs } from './github.js';
 import { seed } from './seed.js';
 import { aiStatus } from './ai.js';
-import { generateDocument, editDocument } from './document-engine.js';
+import { generateDocument, editDocument, analyzeDocument, compareDocuments } from './document-engine.js';
 import { sendPdf, sendDocx, extractDocument } from './document-io.js';
 import { understandRequest } from './intent.js';
 import { search } from './retrieval.js';
@@ -273,6 +273,94 @@ export async function createApp() {
       });
     } catch (error) {
       res.status(500).json({ error: error.message || 'Could not queue document editing.' });
+    }
+  });
+
+  app.post('/api/document/analyze', async (req, res) => {
+    try {
+      const content = String(req.body?.content || '');
+      const question = String(req.body?.question || '').trim();
+      const title = String(req.body?.title || 'Document analysis').slice(0, 140);
+      if (!content.trim()) return res.status(400).json({ error: 'Document content is required.' });
+      if (content.length > 150000) return res.status(400).json({ error: 'Document exceeds the 150,000 character limit.' });
+      if (!question) return res.status(400).json({ error: 'Describe what K2-X should analyse.' });
+      const job = await createDocumentJob('analysis');
+      const controller = new AbortController();
+      jobControllers.set(String(job.id), controller);
+      res.status(202).json({ jobId: job.id, status: job.status, progress: job.progress, step: job.step });
+      setImmediate(async () => {
+        try {
+          const result = await analyzeDocument({
+            content, question, title, signal: controller.signal,
+            onProgress: ({ progress, step }) => updateDocumentJob(job.id, { status: 'running', progress, step }),
+          });
+          if (controller.signal.aborted) throw controller.signal.reason || new DOMException('Operation cancelled.', 'AbortError');
+          const saved = await saveDocument({
+            title: result.title, content: result.content, format: 'markdown',
+            sourceName: 'K2-X document analysis', note: 'AI document analysis',
+          });
+          await updateDocumentJob(job.id, {
+            status: 'completed', progress: 100, step: 'Analysis report ready', documentId: saved.id,
+            result: { title: result.title, truncated: result.truncated },
+          });
+        } catch (error) {
+          const cancelled = controller.signal.aborted || error?.name === 'AbortError';
+          await updateDocumentJob(job.id, {
+            status: cancelled ? 'cancelled' : 'failed',
+            step: cancelled ? 'Analysis cancelled' : 'Document analysis failed',
+            error: cancelled ? 'Stopped by user.' : (error.message || 'Document analysis failed.'),
+          });
+        } finally {
+          jobControllers.delete(String(job.id));
+        }
+      });
+    } catch (error) {
+      res.status(500).json({ error: error.message || 'Could not queue document analysis.' });
+    }
+  });
+
+  app.post('/api/document/compare', async (req, res) => {
+    try {
+      const documentA = String(req.body?.documentA || '');
+      const documentB = String(req.body?.documentB || '');
+      const focus = String(req.body?.focus || 'Compare the two documents.');
+      if (!documentA.trim() || !documentB.trim()) return res.status(400).json({ error: 'Both documents are required for comparison.' });
+      if (documentA.length > 150000 || documentB.length > 150000) return res.status(400).json({ error: 'Each document must be 150,000 characters or smaller.' });
+      const job = await createDocumentJob('comparison');
+      const controller = new AbortController();
+      jobControllers.set(String(job.id), controller);
+      res.status(202).json({ jobId: job.id, status: job.status, progress: job.progress, step: job.step });
+      setImmediate(async () => {
+        try {
+          const result = await compareDocuments({
+            documentA, documentB,
+            titleA: String(req.body?.titleA || 'Document A'),
+            titleB: String(req.body?.titleB || 'Document B'),
+            focus, signal: controller.signal,
+            onProgress: ({ progress, step }) => updateDocumentJob(job.id, { status: 'running', progress, step }),
+          });
+          if (controller.signal.aborted) throw controller.signal.reason || new DOMException('Operation cancelled.', 'AbortError');
+          const saved = await saveDocument({
+            title: result.title, content: result.content, format: 'markdown',
+            sourceName: 'K2-X document comparison', note: 'AI document comparison',
+          });
+          await updateDocumentJob(job.id, {
+            status: 'completed', progress: 100, step: 'Comparison report ready', documentId: saved.id,
+            result: { title: result.title, truncated: result.truncated },
+          });
+        } catch (error) {
+          const cancelled = controller.signal.aborted || error?.name === 'AbortError';
+          await updateDocumentJob(job.id, {
+            status: cancelled ? 'cancelled' : 'failed',
+            step: cancelled ? 'Comparison cancelled' : 'Document comparison failed',
+            error: cancelled ? 'Stopped by user.' : (error.message || 'Document comparison failed.'),
+          });
+        } finally {
+          jobControllers.delete(String(job.id));
+        }
+      });
+    } catch (error) {
+      res.status(500).json({ error: error.message || 'Could not queue document comparison.' });
     }
   });
 
