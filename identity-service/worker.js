@@ -1,0 +1,639 @@
+import clientBundle from "./client.bundle.js";
+import dashboardHtml from "./dashboard.bundle.js";
+import resetHtml from "./reset.bundle.js";
+
+const SESSION_TTL = 30 * 24 * 60 * 60;
+const VERIFY_TTL = 30 * 60;
+const RESET_TTL = 30 * 60;
+const FILE_TTL = 7 * 24 * 60 * 60;
+const USER_QUOTA = 50 * 1024 * 1024;
+const MAX_UPLOAD = USER_QUOTA;
+const PASSWORD_ITERATIONS = 310000;
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+const ALLOWED_ORIGINS = new Set([
+  "https://k2-x.onrender.com",
+  "https://page-craft-pro.onrender.com",
+  "http://localhost:3000",
+  "http://127.0.0.1:3000"
+]);
+
+const MIME_BY_EXTENSION = {
+  pdf: "application/pdf",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ppt: "application/vnd.ms-powerpoint",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  xls: "application/vnd.ms-excel",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  txt: "text/plain",
+  md: "text/markdown",
+  csv: "text/csv",
+  json: "application/json",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif"
+};
+const ALLOWED_EXTENSIONS = new Set(Object.keys(MIME_BY_EXTENSION));
+
+function nowSeconds() {
+  return Math.floor(Date.now() / 1000);
+}
+function bytesToBase64Url(bytes) {
+  let binary = "";
+  for (const byte of new Uint8Array(bytes)) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+function base64UrlToBytes(value) {
+  const normalized = String(value || "").replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+  return Uint8Array.from(atob(padded), (char) => char.charCodeAt(0));
+}
+async function sha256(value) {
+  return bytesToBase64Url(await crypto.subtle.digest("SHA-256", encoder.encode(String(value))));
+}
+function randomToken(bytes = 32) {
+  const value = new Uint8Array(bytes);
+  crypto.getRandomValues(value);
+  return bytesToBase64Url(value);
+}
+function safeEqual(left, right) {
+  const a = encoder.encode(String(left));
+  const b = encoder.encode(String(right));
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+async function hashPassword(password) {
+  const salt = new Uint8Array(16);
+  crypto.getRandomValues(salt);
+  const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt, iterations: PASSWORD_ITERATIONS, hash: "SHA-256" },
+    key,
+    256
+  );
+  return "pbkdf2$" + PASSWORD_ITERATIONS + "$" + bytesToBase64Url(salt) + "$" + bytesToBase64Url(bits);
+}
+async function verifyPassword(password, stored) {
+  const parts = String(stored || "").split("$");
+  if (parts.length !== 4 || parts[0] !== "pbkdf2") return false;
+  const iterations = Number(parts[1]);
+  if (!Number.isInteger(iterations) || iterations < 100000 || iterations > 1000000) return false;
+  try {
+    const salt = base64UrlToBytes(parts[2]);
+    const expected = base64UrlToBytes(parts[3]);
+    const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits(
+      { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
+      key,
+      expected.byteLength * 8
+    );
+    return safeEqual(bytesToBase64Url(bits), parts[3]);
+  } catch {
+    return false;
+  }
+}
+function normalizeEmail(value) {
+  return String(value || "").trim().toLowerCase();
+}
+function validEmail(value) {
+  return value.length <= 320 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value);
+}
+function cleanFileName(value) {
+  const name = String(value || "file").replace(/[\\/\u0000-\u001f\u007f]/g, "_").trim();
+  return name.slice(0, 180) || "file";
+}
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
+function originAllowed(origin, env) {
+  if (!origin) return true;
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  const configured = String(env.APP_ORIGINS || "").split(",").map((item) => item.trim()).filter(Boolean);
+  return configured.includes(origin);
+}
+function corsHeaders(request, env) {
+  const origin = request.headers.get("Origin");
+  const headers = {
+    "Vary": "Origin",
+    "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
+    "Access-Control-Allow-Headers": "Authorization,Content-Type,X-App-ID,X-File-Name",
+    "Access-Control-Expose-Headers": "Content-Disposition,Content-Length",
+    "Access-Control-Max-Age": "86400"
+  };
+  if (origin && originAllowed(origin, env)) headers["Access-Control-Allow-Origin"] = origin;
+  return headers;
+}
+function json(request, env, data, status = 200, extra = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      ...corsHeaders(request, env),
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+      ...extra
+    }
+  });
+}
+function html(content, status = 200) {
+  return new Response(content, {
+    status,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+      "Content-Security-Policy": "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+    }
+  });
+}
+function serviceState(env) {
+  const database = Boolean(env.DB);
+  const files = Boolean(env.FILES);
+  const email = Boolean(env.EMAIL && env.MAIL_FROM);
+  return {
+    identity: database ? "operational" : "unavailable",
+    fileStorage: files ? "operational" : "setup-required",
+    emailDelivery: email ? "operational" : "setup-required",
+    overall: database && files && email ? "operational" : "setup-required"
+  };
+}
+async function rateLimit(request, env, action, maximum, windowSeconds) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const key = action + ":" + (await sha256(ip));
+  const now = nowSeconds();
+  const reset = now + windowSeconds;
+  const row = await env.DB.prepare(
+    "INSERT INTO rate_limits(rate_key,hit_count,reset_at) VALUES(?,?,?) " +
+    "ON CONFLICT(rate_key) DO UPDATE SET " +
+    "hit_count=CASE WHEN rate_limits.reset_at<=? THEN 1 ELSE rate_limits.hit_count+1 END, " +
+    "reset_at=CASE WHEN rate_limits.reset_at<=? THEN excluded.reset_at ELSE rate_limits.reset_at END " +
+    "RETURNING hit_count,reset_at"
+  ).bind(key, 1, reset, now, now).first();
+  return row && row.hit_count <= maximum;
+}
+async function getSession(request, env) {
+  const authorization = request.headers.get("Authorization") || "";
+  const match = /^Bearer\s+([A-Za-z0-9_-]{32,128})$/i.exec(authorization);
+  if (!match) return null;
+  const tokenHash = await sha256(match[1]);
+  const now = nowSeconds();
+  const row = await env.DB.prepare(
+    "SELECT s.id AS session_id,s.user_id,s.expires_at,u.email,u.email_verified,u.status," +
+    "a.quota_bytes,a.used_bytes FROM user_sessions s " +
+    "JOIN users u ON u.id=s.user_id LEFT JOIN storage_accounts a ON a.user_id=u.id " +
+    "WHERE s.token_hash=? AND s.expires_at>? LIMIT 1"
+  ).bind(tokenHash, now).first();
+  if (!row || row.status !== "active" || !row.email_verified) return null;
+  return row;
+}
+async function sendEmail(env, to, subject, textBody, htmlBody) {
+  if (!env.EMAIL || !env.MAIL_FROM) throw new Error("Email delivery is not configured.");
+  return env.EMAIL.send({
+    from: env.MAIL_FROM,
+    to,
+    subject,
+    text: textBody,
+    html: htmlBody
+  });
+}
+function appId(request) {
+  const value = request.headers.get("X-App-ID") || "";
+  return value === "docu-blend" || value === "k2-x" ? value : null;
+}
+async function publicStats(env) {
+  const [users, verified, fileStats, capacity, lastCleanup, cleanupStatus] = await Promise.all([
+    env.DB.prepare("SELECT COUNT(*) AS count FROM users").first(),
+    env.DB.prepare("SELECT COUNT(*) AS count FROM users WHERE email_verified=1 AND status='active'").first(),
+    env.DB.prepare(
+      "SELECT COUNT(*) AS count,COALESCE(SUM(size_bytes),0) AS bytes FROM storage_files WHERE status='active'"
+    ).first(),
+    env.DB.prepare("SELECT setting_value FROM platform_settings WHERE setting_key='platform_capacity_bytes'").first(),
+    env.DB.prepare("SELECT setting_value FROM platform_settings WHERE setting_key='last_cleanup_at'").first(),
+    env.DB.prepare("SELECT setting_value FROM platform_settings WHERE setting_key='last_cleanup_result'").first()
+  ]);
+  const configuredCapacity = Number(capacity?.setting_value || 0);
+  const totalBytes = Number(fileStats?.bytes || 0);
+  return {
+    updatedAt: new Date().toISOString(),
+    users: { registered: Number(users?.count || 0), verified: Number(verified?.count || 0) },
+    files: { active: Number(fileStats?.count || 0), storedBytes: totalBytes },
+    pools: {
+      perAccount: { quotaBytes: USER_QUOTA, label: "50 MiB shared across Docu Blend Studio and K2-X" },
+      platform: {
+        capacityBytes: configuredCapacity > 0 ? configuredCapacity : null,
+        remainingBytes: configuredCapacity > 0 ? Math.max(0, configuredCapacity - totalBytes) : null,
+        label: configuredCapacity > 0 ? "Configured platform limit" : "Provider-managed; no platform-wide cap configured"
+      }
+    },
+    storageProvider: env.FILES ? "Cloudflare R2 connected" : "Cloudflare R2 setup required",
+    emailProvider: env.EMAIL && env.MAIL_FROM ? "Email delivery connected" : "Email sender setup required",
+    service: serviceState(env),
+    cleanup: {
+      lastRunAt: Number(lastCleanup?.setting_value || 0) || null,
+      lastResult: cleanupStatus?.setting_value || "not-run"
+    }
+  };
+}
+async function issueEmailToken(env, user, purpose, baseUrl) {
+  const token = randomToken(32);
+  const tokenHash = await sha256(token);
+  const now = nowSeconds();
+  const expires = now + (purpose === "verify" ? VERIFY_TTL : RESET_TTL);
+  await env.DB.prepare(
+    "INSERT INTO email_tokens(id,user_id,token_hash,purpose,expires_at,created_at) VALUES(?,?,?,?,?,?)"
+  ).bind(crypto.randomUUID(), user.id, tokenHash, purpose, expires, now).run();
+  const link = baseUrl + (purpose === "verify" ? "/verify?token=" : "/reset?token=") + encodeURIComponent(token);
+  if (purpose === "verify") {
+    await sendEmail(
+      env,
+      user.email,
+      "Verify your K210209♤ Studios account",
+      "Verify your email address: " + link + "\n\nThis link expires in 30 minutes. If you did not create this account, ignore this message.",
+      "<p>Verify your K210209♤ Studios account by opening the link below.</p><p><a href=\"" + escapeHtml(link) + "\">Verify email address</a></p><p>This link expires in 30 minutes. If you did not create this account, ignore this message.</p>"
+    );
+  } else {
+    await sendEmail(
+      env,
+      user.email,
+      "Reset your K210209♤ Studios password",
+      "Reset your password: " + link + "\n\nThis link expires in 30 minutes. If you did not request a reset, ignore this message.",
+      "<p>A password reset was requested for your K210209♤ Studios account.</p><p><a href=\"" + escapeHtml(link) + "\">Set a new password</a></p><p>This link expires in 30 minutes. If you did not request a reset, ignore this message.</p>"
+    );
+  }
+}
+async function handleAuth(path, request, env, url) {
+  if (path === "/api/auth/register" && request.method === "POST") {
+    if (!env.EMAIL || !env.MAIL_FROM) return json(request, env, { error: "Email verification is not configured yet.", code: "EMAIL_NOT_CONFIGURED" }, 503);
+    if (!(await rateLimit(request, env, "register", 5, 900))) return json(request, env, { error: "Too many registration attempts. Try again later." }, 429);
+    const body = await request.json().catch(() => ({}));
+    const email = normalizeEmail(body.email);
+    const password = String(body.password || "");
+    if (!validEmail(email)) return json(request, env, { error: "Enter a valid email address." }, 400);
+    if (password.length < 12 || password.length > 128) return json(request, env, { error: "Use a password between 12 and 128 characters." }, 400);
+    const exists = await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE LIMIT 1").bind(email).first();
+    if (exists) return json(request, env, { error: "An account with this email may already exist. Try signing in or requesting a new verification email." }, 409);
+    const user = { id: crypto.randomUUID(), email };
+    const now = nowSeconds();
+    const passwordHash = await hashPassword(password);
+    try {
+      await env.DB.prepare("INSERT INTO users(id,email,password_hash,email_verified,status,created_at) VALUES(?,?,?,0,'active',?)")
+        .bind(user.id, user.email, passwordHash, now).run();
+      await env.DB.prepare("INSERT OR IGNORE INTO storage_accounts(user_id,quota_bytes,used_bytes,created_at,updated_at) VALUES(?,?,0,?,?)")
+        .bind(user.id, USER_QUOTA, now, now).run();
+      await issueEmailToken(env, user, "verify", url.origin);
+      return json(request, env, { ok: true, message: "Check your inbox for a verification link. It expires in 30 minutes." }, 201);
+    } catch (error) {
+      return json(request, env, { error: "Your account request was saved, but the verification email could not be sent. Please use Resend verification after email delivery is configured." }, 503);
+    }
+  }
+
+  if (path === "/api/auth/login" && request.method === "POST") {
+    if (!(await rateLimit(request, env, "login", 10, 900))) return json(request, env, { error: "Too many sign-in attempts. Try again later." }, 429);
+    const body = await request.json().catch(() => ({}));
+    const email = normalizeEmail(body.email);
+    const password = String(body.password || "");
+    const user = await env.DB.prepare("SELECT id,email,password_hash,email_verified,status FROM users WHERE email=? COLLATE NOCASE LIMIT 1").bind(email).first();
+    if (!user || user.status !== "active" || !(await verifyPassword(password, user.password_hash))) {
+      return json(request, env, { error: "Email or password is incorrect." }, 401);
+    }
+    if (!user.email_verified) return json(request, env, { error: "Verify your email address before signing in.", code: "EMAIL_NOT_VERIFIED" }, 403);
+    const token = randomToken(32);
+    const now = nowSeconds();
+    const expiry = now + SESSION_TTL;
+    await env.DB.prepare(
+      "INSERT INTO user_sessions(id,user_id,token_hash,created_at,expires_at,last_seen_at,user_agent_hash) VALUES(?,?,?,?,?,?,?)"
+    ).bind(crypto.randomUUID(), user.id, await sha256(token), now, expiry, now, await sha256(request.headers.get("User-Agent") || "")).run();
+    return json(request, env, {
+      ok: true,
+      token,
+      expiresAt: expiry,
+      user: { id: user.id, email: user.email }
+    });
+  }
+
+  if (path === "/api/auth/resend" && request.method === "POST") {
+    if (!env.EMAIL || !env.MAIL_FROM) return json(request, env, { error: "Email verification is not configured yet.", code: "EMAIL_NOT_CONFIGURED" }, 503);
+    if (!(await rateLimit(request, env, "resend", 4, 900))) return json(request, env, { error: "Please wait before requesting another email." }, 429);
+    const body = await request.json().catch(() => ({}));
+    const email = normalizeEmail(body.email);
+    const user = await env.DB.prepare("SELECT id,email,email_verified,status FROM users WHERE email=? COLLATE NOCASE LIMIT 1").bind(email).first();
+    if (user && !user.email_verified && user.status === "active") {
+      await env.DB.prepare("UPDATE email_tokens SET used_at=? WHERE user_id=? AND purpose='verify' AND used_at IS NULL").bind(nowSeconds(), user.id).run();
+      await issueEmailToken(env, user, "verify", url.origin);
+    }
+    return json(request, env, { ok: true, message: "When an unverified account exists, a new verification email will be sent." });
+  }
+
+  if (path === "/api/auth/forgot" && request.method === "POST") {
+    if (!env.EMAIL || !env.MAIL_FROM) return json(request, env, { error: "Email delivery is not configured yet.", code: "EMAIL_NOT_CONFIGURED" }, 503);
+    if (!(await rateLimit(request, env, "forgot", 4, 900))) return json(request, env, { error: "Please wait before requesting another reset email." }, 429);
+    const body = await request.json().catch(() => ({}));
+    const email = normalizeEmail(body.email);
+    const user = await env.DB.prepare("SELECT id,email,email_verified,status FROM users WHERE email=? COLLATE NOCASE LIMIT 1").bind(email).first();
+    if (user && user.email_verified && user.status === "active") {
+      await env.DB.prepare("UPDATE email_tokens SET used_at=? WHERE user_id=? AND purpose='reset' AND used_at IS NULL").bind(nowSeconds(), user.id).run();
+      await issueEmailToken(env, user, "reset", url.origin);
+    }
+    return json(request, env, { ok: true, message: "When an eligible account exists, password reset instructions will be sent." });
+  }
+
+  if (path === "/api/auth/reset" && request.method === "POST") {
+    if (!(await rateLimit(request, env, "reset", 5, 900))) return json(request, env, { error: "Too many reset attempts. Try again later." }, 429);
+    const body = await request.json().catch(() => ({}));
+    const token = String(body.token || "");
+    const password = String(body.password || "");
+    if (password.length < 12 || password.length > 128) return json(request, env, { error: "Use a password between 12 and 128 characters." }, 400);
+    if (token.length < 32 || token.length > 128) return json(request, env, { error: "This reset link is invalid or expired." }, 400);
+    const row = await env.DB.prepare(
+      "SELECT t.id AS token_id,t.user_id FROM email_tokens t JOIN users u ON u.id=t.user_id " +
+      "WHERE t.token_hash=? AND t.purpose='reset' AND t.used_at IS NULL AND t.expires_at>? AND u.email_verified=1 LIMIT 1"
+    ).bind(await sha256(token), nowSeconds()).first();
+    if (!row) return json(request, env, { error: "This reset link is invalid or expired." }, 400);
+    const newHash = await hashPassword(password);
+    const now = nowSeconds();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET password_hash=? WHERE id=?").bind(newHash, row.user_id),
+      env.DB.prepare("UPDATE email_tokens SET used_at=? WHERE id=? AND used_at IS NULL").bind(now, row.token_id),
+      env.DB.prepare("DELETE FROM user_sessions WHERE user_id=?").bind(row.user_id)
+    ]);
+    return json(request, env, { ok: true, message: "Your password has been updated. Sign in again." });
+  }
+
+  if (path === "/api/auth/logout" && request.method === "POST") {
+    const session = await getSession(request, env);
+    if (session) await env.DB.prepare("DELETE FROM user_sessions WHERE id=?").bind(session.session_id).run();
+    return json(request, env, { ok: true });
+  }
+
+  if (path === "/api/auth/me" && request.method === "GET") {
+    const session = await getSession(request, env);
+    if (!session) return json(request, env, { error: "Sign in to continue." }, 401);
+    return json(request, env, {
+      user: { id: session.user_id, email: session.email },
+      storage: {
+        quotaBytes: Number(session.quota_bytes || USER_QUOTA),
+        usedBytes: Number(session.used_bytes || 0),
+        remainingBytes: Math.max(0, Number(session.quota_bytes || USER_QUOTA) - Number(session.used_bytes || 0))
+      },
+      expiresAt: session.expires_at
+    });
+  }
+  return null;
+}
+async function handleStorage(path, request, env) {
+  if (!path.startsWith("/api/storage/")) return null;
+  const session = await getSession(request, env);
+  if (!session) return json(request, env, { error: "Sign in to access shared storage." }, 401);
+  if (path === "/api/storage/files" && request.method === "GET") {
+    const result = await env.DB.prepare(
+      "SELECT id,app_id,file_name,content_type,size_bytes,created_at,expires_at " +
+      "FROM storage_files WHERE user_id=? AND status='active' ORDER BY created_at DESC LIMIT 250"
+    ).bind(session.user_id).all();
+    const files = (result.results || []).map((file) => ({
+      ...file,
+      size_bytes: Number(file.size_bytes),
+      created_at: Number(file.created_at),
+      expires_at: Number(file.expires_at)
+    }));
+    const account = await env.DB.prepare("SELECT quota_bytes,used_bytes FROM storage_accounts WHERE user_id=?").bind(session.user_id).first();
+    return json(request, env, {
+      files,
+      storage: {
+        quotaBytes: Number(account?.quota_bytes || USER_QUOTA),
+        usedBytes: Number(account?.used_bytes || 0),
+        remainingBytes: Math.max(0, Number(account?.quota_bytes || USER_QUOTA) - Number(account?.used_bytes || 0))
+      },
+      fileStorageAvailable: Boolean(env.FILES)
+    });
+  }
+
+  if (path === "/api/storage/upload" && request.method === "POST") {
+    if (!env.FILES) return json(request, env, { error: "Shared file storage is not enabled on the Cloudflare account yet.", code: "R2_NOT_CONFIGURED" }, 503);
+    const app = appId(request);
+    if (!app) return json(request, env, { error: "The requesting application is not recognized." }, 400);
+    const length = Number(request.headers.get("Content-Length") || 0);
+    if (length > MAX_UPLOAD) return json(request, env, { error: "A file cannot exceed 50 MiB." }, 413);
+    const fileName = cleanFileName(decodeURIComponent(request.headers.get("X-File-Name") || "file"));
+    const extension = fileName.includes(".") ? fileName.split(".").pop().toLowerCase() : "";
+    if (!ALLOWED_EXTENSIONS.has(extension)) return json(request, env, { error: "This file type is not supported for shared storage." }, 415);
+    const contentType = MIME_BY_EXTENSION[extension];
+    const data = await request.arrayBuffer();
+    if (!data.byteLength || data.byteLength > MAX_UPLOAD) return json(request, env, { error: "The file is empty or exceeds the 50 MiB limit." }, 413);
+    const id = crypto.randomUUID();
+    const created = nowSeconds();
+    const expires = created + FILE_TTL;
+    const objectKey = "users/" + session.user_id + "/" + app + "/" + id;
+    try {
+      await env.DB.prepare(
+        "INSERT INTO storage_files(id,user_id,app_id,object_key,file_name,content_type,size_bytes,status,created_at,expires_at) " +
+        "VALUES(?,?,?,?,?,?,?,'uploading',?,?)"
+      ).bind(id, session.user_id, app, objectKey, fileName, contentType, data.byteLength, created, expires).run();
+    } catch (error) {
+      if (String(error.message || error).includes("STORAGE_QUOTA_EXCEEDED")) {
+        return json(request, env, { error: "Your shared 50 MiB storage allocation is full. Delete or let an expired file clear before uploading more." }, 409);
+      }
+      return json(request, env, { error: "A storage reservation could not be created." }, 500);
+    }
+    try {
+      await env.FILES.put(objectKey, data, {
+        httpMetadata: { contentType, contentDisposition: "attachment" },
+        customMetadata: { userId: session.user_id, appId: app, fileId: id }
+      });
+      const activated = await env.DB.prepare(
+        "UPDATE storage_files SET status='active' WHERE id=? AND user_id=? AND status='uploading'"
+      ).bind(id, session.user_id).run();
+      if (!activated.meta || activated.meta.changes !== 1) throw new Error("Upload metadata could not be finalized.");
+      return json(request, env, { ok: true, file: { id, app_id: app, file_name: fileName, content_type: contentType, size_bytes: data.byteLength, created_at: created, expires_at: expires } }, 201);
+    } catch (error) {
+      await env.FILES.delete(objectKey).catch(() => {});
+      await env.DB.prepare("UPDATE storage_files SET status='failed',deleted_at=? WHERE id=? AND status='uploading'")
+        .bind(nowSeconds(), id).run().catch(() => {});
+      return json(request, env, { error: "The file could not be stored. Your available quota has been released." }, 502);
+    }
+  }
+
+  const downloadMatch = /^\/api\/storage\/download\/([0-9a-f-]{36})$/i.exec(path);
+  if (downloadMatch && request.method === "GET") {
+    if (!env.FILES) return json(request, env, { error: "Shared file storage is not enabled yet." }, 503);
+    const file = await env.DB.prepare(
+      "SELECT id,object_key,file_name,content_type,size_bytes FROM storage_files " +
+      "WHERE id=? AND user_id=? AND status='active' AND expires_at>? LIMIT 1"
+    ).bind(downloadMatch[1], session.user_id, nowSeconds()).first();
+    if (!file) return json(request, env, { error: "File not found or expired." }, 404);
+    const object = await env.FILES.get(file.object_key);
+    if (!object) return json(request, env, { error: "The stored file is temporarily unavailable." }, 503);
+    const safeName = encodeURIComponent(file.file_name).replace(/['()]/g, escapeURIComponentChar);
+    const headers = new Headers({
+      ...corsHeaders(request, env),
+      "Content-Type": file.content_type,
+      "Content-Disposition": "attachment; filename*=UTF-8''" + safeName,
+      "Content-Length": String(file.size_bytes),
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff"
+    });
+    return new Response(object.body, { status: 200, headers });
+  }
+
+  const deleteMatch = /^\/api\/storage\/files\/([0-9a-f-]{36})$/i.exec(path);
+  if (deleteMatch && request.method === "DELETE") {
+    if (!env.FILES) return json(request, env, { error: "Shared file storage is not enabled yet." }, 503);
+    const file = await env.DB.prepare(
+      "SELECT id,object_key FROM storage_files WHERE id=? AND user_id=? AND status='active' LIMIT 1"
+    ).bind(deleteMatch[1], session.user_id).first();
+    if (!file) return json(request, env, { error: "File not found." }, 404);
+    try {
+      await env.FILES.delete(file.object_key);
+      await env.DB.prepare("UPDATE storage_files SET status='deleted',deleted_at=? WHERE id=? AND user_id=? AND status='active'")
+        .bind(nowSeconds(), file.id, session.user_id).run();
+      return json(request, env, { ok: true });
+    } catch {
+      return json(request, env, { error: "The file could not be deleted. Its storage allocation remains reserved until deletion is confirmed." }, 502);
+    }
+  }
+  return json(request, env, { error: "Storage endpoint not found." }, 404);
+}
+function escapeURIComponentChar(char) {
+  return "%" + char.charCodeAt(0).toString(16).toUpperCase();
+}
+async function handleVerification(request, env, url) {
+  const token = url.searchParams.get("token") || "";
+  if (token.length < 32 || token.length > 128) return html("<!doctype html><title>Verification link unavailable</title><p>This verification link is invalid or expired.</p>", 400);
+  const row = await env.DB.prepare(
+    "SELECT t.id AS token_id,t.user_id,u.email FROM email_tokens t JOIN users u ON u.id=t.user_id " +
+    "WHERE t.token_hash=? AND t.purpose='verify' AND t.used_at IS NULL AND t.expires_at>? LIMIT 1"
+  ).bind(await sha256(token), nowSeconds()).first();
+  if (!row) return html("<!doctype html><title>Verification link unavailable</title><p>This verification link is invalid or expired. Request a new one from the app.</p>", 400);
+  const now = nowSeconds();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE email_tokens SET used_at=? WHERE id=? AND used_at IS NULL").bind(now, row.token_id),
+    env.DB.prepare("UPDATE users SET email_verified=1,verified_at=? WHERE id=? AND status='active'").bind(now, row.user_id)
+  ]);
+  return html("<!doctype html><html lang='en'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Email verified</title><body style='margin:0;background:#0b0b0f;color:#f5f5f5;font:16px system-ui;display:grid;min-height:100vh;place-items:center'><main style='max-width:520px;margin:24px;padding:32px;border:1px solid #451323;border-radius:18px;background:#15151b'><p style='color:#ff718a;font-weight:700'>K210209♤ STUDIOS</p><h1>Email verified</h1><p>Your account is verified. Return to Docu Blend Studio or K2-X and sign in.</p><a style='color:#ff718a' href='https://k2-x.onrender.com'>Open K2-X</a></main></body></html>");
+}
+async function runCleanup(env) {
+  const started = nowSeconds();
+  const runId = crypto.randomUUID();
+  await env.DB.prepare("INSERT INTO cleanup_runs(id,started_at,status) VALUES(?,?,'running')").bind(runId, started).run();
+  let deleted = 0;
+  let failed = 0;
+  if (!env.FILES) {
+    await env.DB.batch([
+      env.DB.prepare("UPDATE platform_settings SET setting_value='blocked-r2-not-configured',updated_at=? WHERE setting_key='last_cleanup_result'").bind(started),
+      env.DB.prepare("UPDATE cleanup_runs SET finished_at=?,status='failed' WHERE id=?").bind(nowSeconds(), runId)
+    ]);
+    return { deleted, failed, blocked: "R2_NOT_CONFIGURED" };
+  }
+
+  const due = await env.DB.prepare(
+    "SELECT id,object_key,user_id FROM storage_files WHERE status='active' AND expires_at<=? ORDER BY expires_at LIMIT 100"
+  ).bind(started).all();
+  for (const file of due.results || []) {
+    try {
+      await env.FILES.delete(file.object_key);
+      const result = await env.DB.prepare(
+        "UPDATE storage_files SET status='expired',deleted_at=? WHERE id=? AND status='active'"
+      ).bind(nowSeconds(), file.id).run();
+      if (result.meta && result.meta.changes === 1) deleted += 1;
+    } catch {
+      failed += 1;
+    }
+  }
+
+  const warningDue = await env.DB.prepare(
+    "SELECT f.id,f.expires_at,u.email FROM storage_files f JOIN users u ON u.id=f.user_id " +
+    "WHERE f.status='active' AND f.warning_sent_at IS NULL AND f.expires_at>? AND f.expires_at<=? LIMIT 100"
+  ).bind(started, started + 86400).all();
+  if (env.EMAIL && env.MAIL_FROM) {
+    for (const file of warningDue.results || []) {
+      try {
+        await sendEmail(
+          env,
+          file.email,
+          "A file in your K210209♤ Studios storage expires soon",
+          "A stored file expires within 24 hours. Download it from your account panel before it is removed.",
+          "<p>A stored file in your shared K210209♤ Studios storage expires within 24 hours.</p><p>Open your account panel in Docu Blend Studio or K2-X to download it before it is removed.</p>"
+        );
+        await env.DB.prepare("UPDATE storage_files SET warning_sent_at=? WHERE id=? AND warning_sent_at IS NULL")
+          .bind(nowSeconds(), file.id).run();
+      } catch {
+        // Leave warning_sent_at null so a later scheduled run can retry.
+      }
+    }
+  }
+
+  const finished = nowSeconds();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM user_sessions WHERE expires_at<=?").bind(finished),
+    env.DB.prepare("DELETE FROM email_tokens WHERE expires_at<=? OR used_at IS NOT NULL").bind(finished),
+    env.DB.prepare("DELETE FROM rate_limits WHERE reset_at<=?").bind(finished),
+    env.DB.prepare("UPDATE platform_settings SET setting_value=?,updated_at=? WHERE setting_key='last_cleanup_at'").bind(String(finished), finished),
+    env.DB.prepare("UPDATE platform_settings SET setting_value=?,updated_at=? WHERE setting_key='last_cleanup_result'").bind(failed ? "partial" : "completed", finished),
+    env.DB.prepare("UPDATE cleanup_runs SET finished_at=?,deleted_count=?,failed_count=?,status=? WHERE id=?")
+      .bind(finished, deleted, failed, failed ? "partial" : "completed", runId)
+  ]);
+  return { deleted, failed, warningCandidates: (warningDue.results || []).length };
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/\/+$/, "") || "/";
+    if (request.method === "OPTIONS") {
+      if (!originAllowed(request.headers.get("Origin"), env)) return new Response(null, { status: 403 });
+      return new Response(null, { status: 204, headers: corsHeaders(request, env) });
+    }
+    if (!originAllowed(request.headers.get("Origin"), env)) {
+      return json(request, env, { error: "Origin is not allowed." }, 403);
+    }
+    try {
+      if (path === "/client.js" && request.method === "GET") {
+        return new Response(clientBundle, {
+          headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff" }
+        });
+      }
+      if ((path === "/" || path === "/dashboard") && request.method === "GET") {
+        return html(dashboardHtml);
+      }
+      if (path === "/reset" && request.method === "GET") {
+        const token = escapeHtml(url.searchParams.get("token") || "");
+        return html(resetHtml.replace("{{RESET_TOKEN}}", token));
+      }
+      if (path === "/verify" && request.method === "GET") return await handleVerification(request, env, url);
+      if (path === "/api/health" && request.method === "GET") {
+        return json(request, env, { ok: Boolean(env.DB), name: "K2-X Identity", version: "1.0.0", service: serviceState(env), time: new Date().toISOString() });
+      }
+      if (path === "/api/public-stats" && request.method === "GET") {
+        return json(request, env, await publicStats(env));
+      }
+      if (path.startsWith("/api/auth/")) {
+        const result = await handleAuth(path, request, env, url);
+        if (result) return result;
+      }
+      if (path.startsWith("/api/storage/")) return await handleStorage(path, request, env);
+      return json(request, env, { error: "Not found." }, 404);
+    } catch (error) {
+      return json(request, env, { error: "The request could not be completed. Please try again." }, 500);
+    }
+  },
+
+  async scheduled(controller, env) {
+    try {
+      await runCleanup(env);
+    } catch {
+      const now = nowSeconds();
+      await env.DB.prepare("UPDATE platform_settings SET setting_value='error',updated_at=? WHERE setting_key='last_cleanup_result'")
+        .bind(now).run().catch(() => {});
+      throw new Error("Scheduled cleanup failed.");
+    }
+  }
+};
