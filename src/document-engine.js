@@ -216,6 +216,73 @@ export async function generateDocument({
   };
 }
 
+export async function analyzeDocument({
+  content,
+  question,
+  title = 'Document analysis',
+  signal,
+  onProgress = async () => {},
+}) {
+  const original = cleanText(content, 150000);
+  const request = cleanText(question, 2500);
+  if (!original) throw new Error('Open or import a document before analysis.');
+  if (!request) throw new Error('Describe what K2-X should analyse.');
+  const inputLimit = 42000;
+  const excerpt = original.slice(0, inputLimit);
+  const truncated = original.length > excerpt.length;
+  await onProgress({ progress: 12, step: 'Preparing document evidence for analysis' });
+  const result = await runStage(
+    `Analyse the supplied document for the user's exact request. Separate direct evidence from interpretation and recommendations. Identify contradictions, gaps, unclear passages, unsupported claims and material limitations where relevant. Do not invent facts or claim to have externally verified anything. If the supplied document was truncated, state clearly that the analysis covers only the supplied excerpt. Return a structured, useful Markdown analysis report.\n\nDOCUMENT TITLE: ${cleanText(title, 140)}\nANALYSIS REQUEST: ${request}\nDOCUMENT TEXT:\n${excerpt}${truncated ? '\\n\\n[NOTE: The source document exceeds the analysis input limit. Only the beginning excerpt was supplied.]' : ''}`,
+    {
+      system: 'You are K2-X Document Analysis Engine. Analyse evidence carefully, quote the supplied document accurately, and never invent content that is not present.',
+      maxOutputTokens: 2200,
+      temperature: 0.15,
+      signal,
+    }
+  );
+  await onProgress({ progress: 92, step: 'Preparing the analysis report' });
+  return {
+    title: 'Analysis — ' + cleanText(title, 110),
+    content: '# Analysis — ' + cleanText(title, 110) + '\\n\\n' + result.text,
+    truncated,
+  };
+}
+
+export async function compareDocuments({
+  documentA,
+  documentB,
+  titleA = 'Document A',
+  titleB = 'Document B',
+  focus = 'Compare the two documents.',
+  signal,
+  onProgress = async () => {},
+}) {
+  const originalA = cleanText(documentA, 150000);
+  const originalB = cleanText(documentB, 150000);
+  const request = cleanText(focus, 2500) || 'Compare the two documents.';
+  if (!originalA || !originalB) throw new Error('Provide both documents before comparison.');
+  const inputLimit = 21000;
+  const excerptA = originalA.slice(0, inputLimit);
+  const excerptB = originalB.slice(0, inputLimit);
+  const truncated = originalA.length > excerptA.length || originalB.length > excerptB.length;
+  await onProgress({ progress: 12, step: 'Preparing both documents for comparison' });
+  const result = await runStage(
+    `Compare the two supplied documents rigorously for the requested purpose. Identify shared points, differences, additions, omissions, contradictions, factual inconsistencies, differences in scope, structure, evidence and practical implications. Do not assume either document is correct. Distinguish exact textual differences from interpretation. Do not invent claims or external verification. If either document is truncated, disclose that the comparison covers only the supplied excerpts. Use a clear Markdown table where it improves readability.\n\nCOMPARISON FOCUS: ${request}\n\nDOCUMENT A — ${cleanText(titleA, 140)}:\n${excerptA}\n\nDOCUMENT B — ${cleanText(titleB, 140)}:\n${excerptB}${truncated ? '\\n\\n[NOTE: At least one source document exceeds the comparison input limit; only the supplied beginning excerpts were compared.]' : ''}`,
+    {
+      system: 'You are K2-X Document Comparison Engine. Compare source material fairly and precisely. Never state that the documents agree or conflict unless their supplied text supports that conclusion.',
+      maxOutputTokens: 3000,
+      temperature: 0.12,
+      signal,
+    }
+  );
+  await onProgress({ progress: 92, step: 'Preparing the comparison report' });
+  return {
+    title: 'Comparison — ' + cleanText(titleA, 65) + ' vs ' + cleanText(titleB, 65),
+    content: '# Document comparison\\n\\n' + result.text,
+    truncated,
+  };
+}
+
 function splitIntoSections(content, maxChars = 9000) {
   const lines = String(content || '').replace(/\r/g, '').split('\n');
   const blocks = [];
