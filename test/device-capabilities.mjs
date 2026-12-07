@@ -10,7 +10,7 @@ const noGpu = inspectDeviceCapabilities({ deviceMemory: 4, storage: {} }, suppor
 assert.equal(noGpu.webgpu, false);
 assert.equal(recommendModelTier(noGpu).tier, null);
 assert.match(recommendModelTier(noGpu).reason, /WebGPU/);
-assert.match(modelTierWarning('lite', noGpu), /requires WebGPU/);
+assert.match(modelTierWarning('lite', noGpu), /require WebGPU/);
 console.log('  ✓ browsers without WebGPU are detected without user-agent assumptions');
 
 const lowMemory = inspectDeviceCapabilities({ gpu: {}, deviceMemory: 3, storage: {} }, supportedEnvironment);
