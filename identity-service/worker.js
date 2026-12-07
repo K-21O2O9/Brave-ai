@@ -688,7 +688,7 @@ async function runCleanup(env) {
 
   // Release abandoned reservations only after their chunk rows are removed in the same D1 transaction.
   const staleUploads = await env.DB.prepare(
-    "SELECT id FROM storage_files WHERE status='uploading' AND created_at<=? ORDER BY created_at LIMIT 100"
+    "SELECT id FROM storage_files WHERE status='uploading' AND created_at<=? ORDER BY created_at LIMIT 10"
   ).bind(started - 1800).all();
   for (const file of staleUploads.results || []) {
     try {
@@ -703,7 +703,7 @@ async function runCleanup(env) {
   }
 
   const due = await env.DB.prepare(
-    "SELECT id,user_id FROM storage_files WHERE status='active' AND expires_at<=? ORDER BY expires_at LIMIT 100"
+    "SELECT id,user_id FROM storage_files WHERE status='active' AND expires_at<=? ORDER BY expires_at LIMIT 10"
   ).bind(started).all();
   for (const file of due.results || []) {
     try {
@@ -720,7 +720,7 @@ async function runCleanup(env) {
 
   const warningDue = await env.DB.prepare(
     "SELECT f.id,f.expires_at,u.email FROM storage_files f JOIN users u ON u.id=f.user_id " +
-    "WHERE f.status='active' AND f.warning_sent_at IS NULL AND f.expires_at>? AND f.expires_at<=? LIMIT 100"
+    "WHERE f.status='active' AND f.warning_sent_at IS NULL AND f.expires_at>? AND f.expires_at<=? LIMIT 10"
   ).bind(started, started + 86400).all();
   if (env.EMAIL && env.MAIL_FROM) {
     for (const file of warningDue.results || []) {
