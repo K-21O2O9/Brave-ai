@@ -3,13 +3,13 @@
  * Feature detection is used instead of browser-name sniffing. Device-memory
  * reports are coarse hints, not guarantees of available GPU memory.
  */
-export function inspectDeviceCapabilities(navigatorLike = globalThis.navigator) {
+export function inspectDeviceCapabilities(navigatorLike = globalThis.navigator, environment = globalThis) {
   const reportedMemory = Number(navigatorLike?.deviceMemory);
   return {
     webgpu: Boolean(navigatorLike?.gpu),
-    workers: typeof globalThis.Worker === 'function',
-    messageChannel: typeof globalThis.MessageChannel === 'function',
-    webAssembly: typeof globalThis.WebAssembly !== 'undefined',
+    workers: typeof environment?.Worker === 'function',
+    messageChannel: typeof environment?.MessageChannel === 'function',
+    webAssembly: typeof environment?.WebAssembly !== 'undefined',
     storage: Boolean(navigatorLike?.storage),
     deviceMemoryGB: Number.isFinite(reportedMemory) && reportedMemory > 0 ? reportedMemory : null,
   };
