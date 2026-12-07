@@ -58,8 +58,11 @@ function cancellationError() {
 }
 
 function syncKillButton() {
-  const button = $("localAiKill");
-  if (button) button.disabled = !(loading || generating || activeOperation || engine || worker);
+  const disabled = !(loading || generating || activeOperation || engine || worker);
+  for (const id of ["localAiKill", "docKillBtn"]) {
+    const button = $(id);
+    if (button) button.disabled = disabled;
+  }
 }
 
 function runCancellableOperation(task) {
@@ -909,6 +912,7 @@ async function initialiseLocalAI() {
   $("localAiLoad").addEventListener("click", loadSelectedModel);
   $("localAiUnload").addEventListener("click", unloadSelectedModel);
   $("localAiKill").addEventListener("click", killAI);
+  $("docKillBtn").addEventListener("click", killAI);
   $("localAiRun").addEventListener("click", runLocalTask);
   $("localAiUse").addEventListener("click", useOutputInEditor);
   $("localAiSave").addEventListener("click", saveOutputToLibrary);
