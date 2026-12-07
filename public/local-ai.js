@@ -229,12 +229,21 @@ const DEPTH_SETTINGS = {
   comprehensive: { sections: 8, guidance: "Comprehensive treatment within the selected model's context and output limits. Cover the important dimensions without repetition." }
 };
 
+function getConnectionMode() {
+  const selected = $("aiConnection")?.value || localStorage.getItem("k2x.ai.connection") || "local";
+  return selected === "cloudflare" ? "cloudflare" : "local";
+}
+
 function setStatus(message, bad = false) {
   const status = $("localAiStatus");
   if (status) status.textContent = message;
   const badge = $("localAiBadge");
   if (badge) {
-    badge.textContent = bad ? "Local AI · issue" : (activeTier ? MODEL_TIERS[activeTier].label + " active" : "Local AI · not loaded");
+    badge.textContent = bad
+      ? "AI engine · issue"
+      : getConnectionMode() === "cloudflare"
+        ? "Cloudflare · GLM-4.7-Flash"
+        : (activeTier ? MODEL_TIERS[activeTier].label + " active" : "Local AI · not loaded");
     badge.classList.toggle("is-error", !!bad);
   }
 }
@@ -388,7 +397,7 @@ function inspectDevice(capabilities = inspectDeviceCapabilities(), probe = devic
     setStatus(
       missing + " is unavailable, so on-device AI cannot start here." +
       (detail ? " " + detail : "") +
-      " K2-X will check the server-side AI fallback.",
+      " Select Cloudflare in Connection to use server-side AI.",
       false
     );
     return;
@@ -405,31 +414,39 @@ function inspectDevice(capabilities = inspectDeviceCapabilities(), probe = devic
 
 async function refreshRunAvailability() {
   const runButton = $("localAiRun");
-  if (!runButton || engine || loading || generating) return;
-  let serverReady = false;
-  try {
-    const health = await window.K2XApp?.api?.("/api/health");
-    serverReady = Boolean(health?.ai?.ready);
-  } catch (error) {
-    console.warn("K2-X server AI availability check failed:", error);
-  }
-  if (engine || loading || generating) return;
-  if (serverReady) {
-    runButton.disabled = false;
-    runButton.textContent = "Run with K2-X server AI";
-    if (!localRuntimeAvailable()) {
-      setStatus("On-device WebGPU inference is unavailable here. The K2-X server AI is ready, so document creation, editing, analysis and comparison can still run.");
+  if (!runButton || loading || generating) return;
+
+  if (getConnectionMode() === "cloudflare") {
+    let cloudflareReady = false;
+    try {
+      const health = await window.K2XApp?.api?.("/api/health");
+      cloudflareReady = Boolean(health?.ai?.ready && health.ai.provider === "Cloudflare Workers AI");
+    } catch (error) {
+      console.warn("K2-X Cloudflare availability check failed:", error);
     }
-  } else if (!localRuntimeAvailable()) {
-    runButton.disabled = true;
-    runButton.textContent = "Server AI setup required";
-    setStatus(
-      "This browser cannot run a local WebGPU model, and the K2-X server has no generative AI provider configured. To enable AI on this device, add GEMINI_API_KEY or GROQ_API_KEY to the K2-X Render environment. The document editor and non-AI tools remain available.",
-      true
-    );
+    runButton.disabled = !cloudflareReady;
+    runButton.textContent = cloudflareReady ? "Run with Cloudflare" : "Cloudflare unavailable";
+    if (cloudflareReady) {
+      setStatus("Cloudflare is selected. Document tasks will run on the K2-X server using GLM-4.7-Flash as the primary provider.");
+    } else {
+      setStatus("Cloudflare Workers AI is not available. Check the server configuration or select a local model.", true);
+    }
+    return;
+  }
+
+  if (isReady()) {
+    runButton.disabled = false;
+    runButton.textContent = "Run with " + MODEL_TIERS[activeTier].label;
+    setStatus(MODEL_TIERS[activeTier].label + " is active. AI tasks will run on this device.");
+    return;
+  }
+
+  runButton.disabled = true;
+  runButton.textContent = localRuntimeAvailable() ? "Activate a local model first" : "Local AI unavailable";
+  if (localRuntimeAvailable()) {
+    setStatus("On-device AI is selected. Activate the selected model before running a task.");
   } else {
-    runButton.disabled = true;
-    runButton.textContent = "Activate a model first";
+    setStatus("This browser cannot run WebLLM on-device. Select Cloudflare in Connection to use server-side AI.", true);
   }
 }
 
@@ -470,7 +487,7 @@ async function loadSelectedModel() {
 
   if (!(await ensureWebLLM())) {
     setStatus(
-      "The local AI runtime could not be loaded from its download source. Check your connection or browser content blocker. K2-X will use its server AI fallback when configured." +
+      "The local AI runtime could not be loaded from its download source. Check your connection or browser content blocker. Choose Cloudflare in Connection to use server AI instead." +
       (webllmLoadError?.message ? " Details: " + webllmLoadError.message : ""),
       true
     );
@@ -634,7 +651,7 @@ async function loadSelectedModel() {
       $("localAiLoad").disabled = !localRuntimeAvailable();
       $("localAiUnload").disabled = !engine;
       $("localAiRun").disabled = !engine || generating;
-      $("localAiRun").textContent = engine ? "Run local AI" : "Checking available AI…";
+      $("localAiRun").textContent = engine ? "Run selected AI" : "Checking available AI…";
       setStatus(activeTier ? MODEL_TIERS[activeTier].label + " active · ready" : "Local AI is not loaded.");
       if (!engine) refreshRunAvailability();
       syncKillButton();
@@ -1262,10 +1279,8 @@ async function runServerFallbackTask(task) {
   const api = window.K2XApp?.api;
   if (!api) throw new Error("The K2-X server connection is unavailable. Check the internet connection and reopen the workspace.");
   const health = await api("/api/health", { signal });
-  if (!health?.ai?.ready) {
-    throw new Error(
-      "No server-side generative AI provider is configured. For browsers without a usable WebGPU adapter, add GEMINI_API_KEY or GROQ_API_KEY to the K2-X Render environment. WebLLM cannot run on this browser without WebGPU."
-    );
+  if (!health?.ai?.ready || health.ai.provider !== "Cloudflare Workers AI") {
+    throw new Error("Cloudflare Workers AI is not configured as the active server provider. Select a local model or configure Cloudflare on Render.");
   }
 
   let endpoint;
@@ -1378,13 +1393,15 @@ async function runLocalTask() {
 
   try {
     const progress = (update) => { $("localAiOutputStatus").textContent = typeof update === "string" ? update : (update?.message || "Working locally…"); };
-    if (!isReady()) {
+    if (getConnectionMode() === "cloudflare") {
       usedServerFallback = true;
       const remoteResult = await runCancellableOperation(() => runServerFallbackTask(task));
       output = remoteResult.content;
       $("localAiOutputStatus").textContent = remoteResult.incomplete
-        ? "Draft saved, but exact word count was not achieved. Actual: " + remoteResult.wordCount + (remoteResult.targetWords ? " / " + remoteResult.targetWords : "") + ". Review and revise before export."
-        : "Completed through the configured K2-X server provider. Inference was not run locally on this device.";
+        ? "Draft saved, but exact word count was not achieved. Actual: " + remoteResult.wordCount + (remoteResult.targetWords ? " / " + remoteResult.targetWords : "") + ". Review before export."
+        : "Completed on the Cloudflare server. GLM-4.7-Flash is the primary provider.";
+    } else if (!isReady()) {
+      throw new Error("On-device AI is selected. Activate your selected local model before running this task.");
     } else if (task.mode === "create") {
       const result = await createDocument({
         topic: task.instruction, documentType: $("docType").value,
@@ -1523,6 +1540,26 @@ async function unloadSelectedModel() {
 
 async function initialiseLocalAI() {
   if (!$("localAiCard")) return;
+  const connectionSelect = $("aiConnection");
+  const rememberedConnection = localStorage.getItem("k2x.ai.connection");
+  if (connectionSelect) {
+    connectionSelect.value = rememberedConnection === "cloudflare" ? "cloudflare" : "local";
+    document.body.dataset.aiConnection = connectionSelect.value;
+    connectionSelect.addEventListener("change", async () => {
+      const mode = connectionSelect.value === "cloudflare" ? "cloudflare" : "local";
+      localStorage.setItem("k2x.ai.connection", mode);
+      document.body.dataset.aiConnection = mode;
+      if (mode === "cloudflare" && (engine || worker || activeTier)) {
+        await releaseEngine();
+      }
+      if (mode === "cloudflare") {
+        setStatus("Cloudflare selected. Tasks will run on the K2-X server.");
+      } else {
+        setStatus(activeTier ? MODEL_TIERS[activeTier].label + " is active." : "Select a local model and activate it.");
+      }
+      await refreshRunAvailability();
+    });
+  }
   const rememberedTier = localStorage.getItem("k2x.local-ai.tier");
   if (rememberedTier && MODEL_TIERS[rememberedTier]) $("localAiTier").value = rememberedTier;
 
