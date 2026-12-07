@@ -993,3 +993,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .generation-progress .local-ai-progress-head{margin-top:0}
 #docGenerationLabel{overflow-wrap:anywhere;line-height:1.35}
 #docGenerationProgress{height:11px}
+
+/* K2-X emergency stop */
+#localAiKill{background:#170b10!important;border:1px solid #DC143C!important;color:#FF718A!important}
+#localAiKill:disabled{opacity:.45;cursor:not-allowed}
+#localAiKill:not(:disabled){box-shadow:0 0 0 1px rgba(220,20,60,.14)}
