@@ -1069,3 +1069,48 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .local-ai-progress.is-indeterminate::-webkit-progress-bar,
   .local-ai-progress.is-indeterminate::-moz-progress-bar{animation:none}
 }
+
+
+/* K2-X interface refinement: clear connection choice and readable controls */
+.local-ai-controls{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:.8rem;
+  align-items:end;
+  margin-top:.9rem;
+}
+.local-ai-controls>label{min-width:0}
+.local-ai-buttons{grid-column:1/-1;align-items:center}
+.local-ai-buttons button{min-height:44px}
+.local-ai-tier-label select,.connection-select-label select{width:100%;min-width:0}
+.local-model-only{display:block}
+body[data-ai-connection="cloudflare"] .local-model-only{display:none!important}
+.local-ai-card .local-ai-header{align-items:center}
+.local-ai-card .section-title{margin:0}
+.local-ai-status{font-size:.92rem;line-height:1.45;min-height:1.6rem;margin:.55rem 0}
+.local-ai-advanced{margin-top:.9rem;border-top:1px solid #451323;padding-top:.7rem}
+.local-ai-advanced>summary{cursor:pointer;font-weight:600;color:#FF718A}
+.local-ai-advanced[open]{padding-bottom:.3rem}
+.local-ai-advanced .local-ai-task{border-top:0;margin-top:.6rem;padding-top:.3rem}
+.local-ai-card .local-ai-progress-head{margin-top:.75rem}
+.local-ai-card .local-ai-progress{margin:.35rem 0 .25rem}
+.local-ai-card .local-ai-buttons button{flex:0 1 auto}
+.local-ai-card #localAiKill{margin-left:auto}
+.local-ai-card #localAiRun{width:100%;min-height:46px}
+.local-ai-card .local-ai-result{overflow:hidden}
+p.muted.small:not([aria-live]):not(#docStatus){display:none!important}
+p.muted.tiny:not([aria-live]){display:none!important}
+.section-title>div>p.muted:not([aria-live]),
+.workspace-heading>div>p.muted:not([aria-live]),
+.page-heading>p.muted:not([aria-live]){display:none!important}
+.small{font-size:.86rem}
+.tiny{font-size:.78rem}
+button,select,input,textarea{font-size:inherit}
+@media(max-width:680px){
+  .local-ai-controls{grid-template-columns:minmax(0,1fr)}
+  .local-ai-buttons{grid-column:auto;display:grid;grid-template-columns:1fr 1fr}
+  .local-ai-card #localAiKill{margin-left:0;grid-column:1/-1}
+}
+
+/* Remove secondary helper labels from the compact interface. */
+.optional{display:none!important}

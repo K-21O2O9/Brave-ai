@@ -158,6 +158,7 @@ export async function createApp() {
           }));
           const result = await generateDocument({
             ...body,
+            providerChoice: req.body?.providerChoice === 'cloudflare' ? 'cloudflare' : 'auto',
             sources: [...onlineSources, ...knowledgeSources],
             targetWords: body.targetWords,
             signal: controller.signal,
@@ -260,6 +261,7 @@ export async function createApp() {
         try {
           const result = await editDocument({
             content, instructions, title, mode: req.body?.mode || 'preserve',
+            providerChoice: req.body?.providerChoice === 'cloudflare' ? 'cloudflare' : 'auto',
             signal: controller.signal,
             onProgress: ({ progress, step }) => updateDocumentJob(job.id, { status: 'running', progress, step }),
           });
@@ -310,6 +312,7 @@ export async function createApp() {
         try {
           const result = await analyzeDocument({
             content, question, title, signal: controller.signal,
+            providerChoice: req.body?.providerChoice === 'cloudflare' ? 'cloudflare' : 'auto',
             onProgress: ({ progress, step }) => updateDocumentJob(job.id, { status: 'running', progress, step }),
           });
           if (controller.signal.aborted) throw controller.signal.reason || new DOMException('Operation cancelled.', 'AbortError');
@@ -352,6 +355,7 @@ export async function createApp() {
         try {
           const result = await compareDocuments({
             documentA, documentB,
+            providerChoice: req.body?.providerChoice === 'cloudflare' ? 'cloudflare' : 'auto',
             titleA: String(req.body?.titleA || 'Document A'),
             titleB: String(req.body?.titleB || 'Document B'),
             focus, signal: controller.signal,

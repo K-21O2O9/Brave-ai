@@ -68,6 +68,19 @@ Configure these private Render environment variables:
 Cloudflare is attempted first in automatic mode when both Cloudflare credentials are present. If a request fails, the existing Gemini/Groq fallback providers are tried when configured. If Cloudflare is the only configured provider, its error is returned to the document job. Model availability and account quotas are controlled by Cloudflare; this integration does not guarantee 50 documents/day or a 5–20 minute completion time. Check current model availability and pricing before changing the model.
 
 The browser-local WebLLM model selection, worker, cache, Kill AI control, research flow and existing document validation/export pipeline are not replaced by this optional provider.
+## Choosing the AI connection
+
+The Workspace lets each user choose the inference location:
+
+| Connection | Model | Where generation runs |
+|---|---|---|
+| This device | Lite, Standard or Pro WebLLM model | In the user's browser on the device's WebGPU hardware |
+| Cloudflare | Configured Cloudflare Workers AI model; default `@cf/zai-org/glm-4.7-flash` | On Cloudflare through the K2-X Render server |
+
+The selected connection controls document creation, editing, analysis and comparison. In **This device** mode, a local model must be loaded and activated; K2-X does not silently switch to a server provider when local inference is unavailable or fails. In **Cloudflare** mode, the server receives an explicit provider choice and calls Cloudflare only; a Cloudflare error is shown instead of silently switching to Gemini or Groq. Cloudflare credentials remain on Render.
+
+The local model tier selector is separate from the connection selector. Changing the connection to Cloudflare releases the active WebLLM worker and its GPU allocations. Changing back to This device requires the user to activate the selected local model again. The selection is remembered in that browser's local storage.
+
 ## Deploy on Render
 
 1. Connect this GitHub repository to a Render Web Service or use the included Blueprint.
