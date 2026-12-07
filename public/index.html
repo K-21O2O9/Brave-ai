@@ -314,11 +314,11 @@
       <div class="card"><h3>Learning statistics</h3><div class="stats" id="stats"></div><div class="row"><a class="button secondary" href="/api/export">Download knowledge backup</a><button class="secondary" id="historyClear" type="button">Clear Tools history</button></div></div>
     </section>
 
-    <!-- TOOLS / DIRECT Q&A -->
+    <!-- DOCUMENT ANALYSIS TOOL -->
     <section class="panel" id="panel-ask">
-      <div class="page-heading"><p class="eyebrow">SUPPORTING TOOL</p><h2>Knowledge query</h2><p class="muted">Use direct questions for short retrieval tasks. Document production belongs in the Workspace.</p></div>
-      <div class="chat" id="chat"><div class="welcome"><h3>Query connected knowledge</h3><p class="muted">Ask about indexed repositories, saved reference material or K2-X capabilities.</p><div class="chips"><button class="chip" data-q="What information is available in my knowledge library?">Explore my knowledge</button><button class="chip" data-q="How does K2-X use connected GitHub repositories?">Repository indexing</button></div></div></div>
-      <form class="composer" id="askForm"><textarea id="question" rows="1" placeholder="Ask a focused knowledge question…" enterkeyhint="send"></textarea><button type="submit" id="sendBtn" aria-label="Submit query">→</button></form>
+      <div class="page-heading"><p class="eyebrow">DOCUMENT TOOL</p><h2>Document analysis</h2><p class="muted">Open a document in the Workspace, activate a local model, then request a focused analysis. K2-X does not operate as a general-purpose chat bot.</p></div>
+      <div class="chat" id="chat"><div class="welcome"><h3>Analyse your open document</h3><p class="muted">Ask for a summary, consistency review, key findings, missing evidence, structure assessment or a focused explanation of the current document.</p><div class="chips"><button class="chip" data-q="Summarise the document's purpose, main arguments and conclusions.">Summarise document</button><button class="chip" data-q="Identify unsupported claims, missing evidence and sections that need improvement.">Check evidence</button></div></div></div>
+      <form class="composer" id="askForm"><textarea id="question" rows="1" placeholder="What should K2-X analyse in the open document?" enterkeyhint="send"></textarea><button type="submit" id="sendBtn" aria-label="Analyse document">→</button></form>
     </section>
   </main>
 
