@@ -45,6 +45,7 @@ const ACCESS_KEY = String(process.env.K2X_ACCESS_KEY || '').trim();
 
 export async function createApp() {
   const app = express();
+  const jobControllers = new Map();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '25mb' }));
 
@@ -125,7 +126,10 @@ export async function createApp() {
         depth: req.body?.depth || 'standard',
         format: req.body?.format || 'pdf',
         instructions: req.body?.instructions || '',
+        targetWords: Number.isInteger(Number(req.body?.targetWords)) ? Number(req.body.targetWords) : null,
       };
+      const controller = new AbortController();
+      jobControllers.set(String(job.id), controller);
       res.status(202).json({ jobId: job.id, status: job.status, progress: job.progress, step: job.step });
       setImmediate(async () => {
         try {
@@ -137,8 +141,11 @@ export async function createApp() {
             sources: relevant.map((item) => ({
               title: item.title, source: item.source, text: String(item.text || '').slice(0, 6500),
             })),
+            targetWords: body.targetWords,
+            signal: controller.signal,
             onProgress: ({ progress, step }) => updateDocumentJob(job.id, { status: 'running', progress, step }),
           });
+          if (controller.signal.aborted) throw controller.signal.reason || new DOMException('Operation cancelled.', 'AbortError');
           await updateDocumentJob(job.id, { status: 'running', progress: 96, step: 'Saving finished document' });
           const saved = await saveDocument({
             title: result.title, content: result.content, format: result.format,
@@ -150,6 +157,7 @@ export async function createApp() {
               title: result.title, format: result.format, provider: result.provider,
               model: result.model, outline: result.outline, qualityReport: result.qualityReport,
               sourceCount: result.sourceCount, wordCount: result.wordCount,
+              targetWords: result.targetWords || null, incomplete: result.status === 'incomplete', issues: result.issues || [],
               sources: relevant.map((item, index) => ({
                 n: index + 1, chunkId: item.chunkId, title: item.title, source: item.source,
                 relevance: Math.round(item.confidence * 100),
@@ -157,7 +165,14 @@ export async function createApp() {
             },
           });
         } catch (error) {
-          await updateDocumentJob(job.id, { status: 'failed', step: 'Document generation failed', error: error.message || 'Document generation failed.' });
+          const cancelled = controller.signal.aborted || error?.name === 'AbortError';
+          await updateDocumentJob(job.id, {
+            status: cancelled ? 'cancelled' : 'failed',
+            step: cancelled ? 'Generation cancelled' : 'Document generation failed',
+            error: cancelled ? 'Stopped by user.' : (error.message || 'Document generation failed.'),
+          });
+        } finally {
+          jobControllers.delete(String(job.id));
         }
       });
     } catch (error) {
@@ -170,6 +185,17 @@ export async function createApp() {
     if (!job) return res.status(404).json({ error: 'Document job not found.' });
     const document = job.document_id ? await getDocument(job.document_id) : null;
     res.json({ ...job, document });
+  });
+
+  app.post('/api/jobs/:id/cancel', async (req, res) => {
+    const job = await getDocumentJob(req.params.id);
+    if (!job) return res.status(404).json({ error: 'Document job not found.' });
+    const controller = jobControllers.get(String(job.id));
+    if (!controller || ['completed', 'failed', 'cancelled'].includes(job.status)) {
+      return res.status(409).json({ cancelled: false, status: job.status, message: 'This job is no longer running on this server instance.' });
+    }
+    controller.abort(new DOMException('Stopped by user.', 'AbortError'));
+    res.json({ cancelled: true, status: 'cancelling' });
   });
 
   app.post('/api/documents/import', async (req, res) => {
@@ -202,6 +228,8 @@ export async function createApp() {
       if (!instructions.trim()) return res.status(400).json({ error: 'Describe the changes K2-X should make.' });
       if (content.length > 150000) return res.status(400).json({ error: 'Document exceeds the 150,000 character limit.' });
       const job = await createDocumentJob('editing');
+      const controller = new AbortController();
+      jobControllers.set(String(job.id), controller);
       const documentOptions = {
         documentId: req.body?.documentId || null,
         title,
@@ -214,8 +242,10 @@ export async function createApp() {
         try {
           const result = await editDocument({
             content, instructions, title, mode: req.body?.mode || 'preserve',
+            signal: controller.signal,
             onProgress: ({ progress, step }) => updateDocumentJob(job.id, { status: 'running', progress, step }),
           });
+          if (controller.signal.aborted) throw controller.signal.reason || new DOMException('Operation cancelled.', 'AbortError');
           await updateDocumentJob(job.id, { status: 'running', progress: 96, step: 'Saving revised document and version history' });
           const saved = await saveDocument({
             id: documentOptions.documentId, title: documentOptions.newTitle,
@@ -231,7 +261,14 @@ export async function createApp() {
             },
           });
         } catch (error) {
-          await updateDocumentJob(job.id, { status: 'failed', step: 'Document editing failed', error: error.message || 'Document editing failed.' });
+          const cancelled = controller.signal.aborted || error?.name === 'AbortError';
+          await updateDocumentJob(job.id, {
+            status: cancelled ? 'cancelled' : 'failed',
+            step: cancelled ? 'Editing cancelled' : 'Document editing failed',
+            error: cancelled ? 'Stopped by user.' : (error.message || 'Document editing failed.'),
+          });
+        } finally {
+          jobControllers.delete(String(job.id));
         }
       });
     } catch (error) {
