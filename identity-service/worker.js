@@ -524,7 +524,16 @@ async function handleAdmin(path, request, env) {
     const account = await env.DB.prepare("SELECT u.id,a.used_bytes FROM users u JOIN storage_accounts a ON a.user_id=u.id WHERE u.id=? LIMIT 1").bind(quotaMatch[1]).first();
     if (!account) return json(request, env, { error: "Account not found." }, 404);
     if (Number(account.used_bytes || 0) > quotaBytes) return json(request, env, { error: "The new limit is below the user's current usage. Reset or delete files first." }, 409);
-    await env.DB.prepare("UPDATE storage_accounts SET quota_bytes=?,updated_at=? WHERE user_id=?").bind(quotaBytes, nowSeconds(), account.id).run();
+    try {
+      const changed = await env.DB.prepare(
+        "UPDATE storage_accounts SET quota_bytes=?,updated_at=? WHERE user_id=? AND used_bytes<=?"
+      ).bind(quotaBytes, nowSeconds(), account.id, quotaBytes).run();
+      if (!changed.meta || changed.meta.changes !== 1) {
+        return json(request, env, { error: "Storage usage changed while the limit was being updated. Refresh and try again." }, 409);
+      }
+    } catch {
+      return json(request, env, { error: "The new limit conflicts with current storage usage. Refresh and try again." }, 409);
+    }
     return json(request, env, { ok: true, quotaBytes, usedBytes: Number(account.used_bytes || 0) });
   }
 
