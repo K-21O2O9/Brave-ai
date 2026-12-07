@@ -56,7 +56,7 @@ try {
       choices: [{ message: { content: 'Recovered Cloudflare report.' }, finish_reason: 'stop' }],
     }) };
   };
-  const recovered = await generateWithAI({ question: 'Write a concise 50-word report.' });
+  const recovered = await generateWithAI({ question: 'Write a concise 50-word report.', maxOutputTokens: 128 });
   assert.equal(recovered.text, 'Recovered Cloudflare report.');
   assert.deepEqual(retryBudgets, [1024, 8192]);
 
