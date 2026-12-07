@@ -1108,12 +1108,14 @@ async function runServerFallbackTask(task) {
   if (task.mode === "create") {
     const brief = parseDocumentBrief(task.instruction, "");
     payload = {
-      topic: task.instruction,
+      topic: brief.subject || task.instruction,
+      instructions: brief.instructions,
       documentType: $("docType").value,
       audience: $("docAudience").value,
       depth: $("docLength").value,
       format: $("docFormat").value,
       targetWords: brief.targetWords,
+      useInternet: $("localAiUseInternet")?.checked !== false,
     };
     endpoint = "/api/documents/generate";
   } else if (task.mode === "edit") {
