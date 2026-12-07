@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#080d14" />
+  <meta name="theme-color" content="#0B0B0F" />
   <meta name="description" content="K2-X AI — professional document intelligence by K210209♤ Studios." />
   <title>K2-X AI · Document Intelligence</title>
   <link rel="stylesheet" href="/styles.css" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23080d14'/%3E%3Cpath d='M6 23 14 8l4 7 8-4-7 14-5-6z' fill='%2338bdf8'/%3E%3C/svg%3E" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23080d14'/%3E%3Cpath d='M6 23 14 8l4 7 8-4-7 14-5-6z' fill='%23DC143C'/%3E%3C/svg%3E" />
 </head>
 <body>
   <header class="topbar" aria-hidden="true" hidden>
@@ -20,3 +20,245 @@
     </div>
     <div class="status" id="status"><span class="dot" id="dot"></span><span id="statusText">connecting</span></div>
   </header>
+
+  <nav class="tabs" id="tabs" aria-label="Main navigation">
+    <button class="tab active" data-tab="create">Workspace</button>
+    <button class="tab" data-tab="documents">Documents</button>
+    <button class="tab" data-tab="knowledge">Knowledge</button>
+    <button class="tab" data-tab="github">Sources</button>
+    <button class="tab" data-tab="learn">Learning</button>
+    <button class="tab" data-tab="ask">Tools</button>
+  </nav>
+
+  <main>
+    <!-- DOCUMENT WORKSPACE -->
+    <section class="panel active" id="panel-create">
+      <div class="workspace-heading">
+        <div>
+          <p class="eyebrow">K210209♤ STUDIOS · DOCUMENT INTELLIGENCE</p>
+          <h2>Document workspace</h2>
+          <p class="muted">Create complete documents, edit existing files, review revisions and export professional copies.</p>
+        </div>
+        <div class="engine-pill"><span class="engine-light"></span> AI engine</div>
+      </div>
+
+      <div class="workspace-grid">
+        <section class="card create-card">
+          <div class="section-title"><span class="section-icon">✦</span><div><h3>Create a document</h3><p class="muted small">Multi-stage planning, writing and review</p></div></div>
+          <form id="createForm">
+            <label for="docTopic">Document brief</label>
+            <textarea id="docTopic" rows="4" required placeholder="Example: A comprehensive technical report on stellar evolution, including formation, internal structure, nuclear processes, observational methods and the final stages of stellar life."></textarea>
+            <div class="form-grid">
+              <label>Document type
+                <select id="docType">
+                  <option value="professional report">Professional report</option>
+                  <option value="scientific report">Scientific report</option>
+                  <option value="research paper">Research paper</option>
+                  <option value="technical documentation">Technical documentation</option>
+                  <option value="academic essay">Academic essay</option>
+                  <option value="business plan">Business plan</option>
+                  <option value="case study">Case study</option>
+                  <option value="study notes">Study notes</option>
+                  <option value="manual">Manual</option>
+                  <option value="proposal">Proposal</option>
+                  <option value="lesson plan">Lesson plan</option>
+                  <option value="guide">Guide</option>
+                  <option value="letter">Letter</option>
+                </select>
+              </label>
+              <label>Output format
+                <select id="docFormat">
+                  <option value="pdf">PDF</option>
+                  <option value="docx">Microsoft Word (DOCX)</option>
+                  <option value="markdown">Markdown</option>
+                  <option value="txt">Plain text</option>
+                </select>
+              </label>
+              <label>Audience
+                <select id="docAudience">
+                  <option value="professional audience">Professional</option>
+                  <option value="academic and research audience">Academic / research</option>
+                  <option value="technical specialists">Technical specialists</option>
+                  <option value="general reader">General reader</option>
+                  <option value="student">Student</option>
+                  <option value="beginner">Beginner</option>
+                  <option value="executive audience">Executive</option>
+                </select>
+              </label>
+              <label>Depth
+                <select id="docLength">
+                  <option value="concise">Concise</option>
+                  <option value="standard" selected>Standard</option>
+                  <option value="detailed">Detailed</option>
+                  <option value="comprehensive">Comprehensive</option>
+                </select>
+              </label>
+            </div>
+            <label for="docRequirements">Additional requirements <span class="optional">Optional</span></label>
+            <textarea id="docRequirements" rows="2" placeholder="Specific sections, tone, terminology, equations, formatting, reference requirements..."></textarea>
+            <button class="primary full" id="createBtn" type="submit">Generate complete document <span aria-hidden="true">→</span></button>
+            <p class="muted tiny">Connected K2-X knowledge can be used where relevant. External sources are not automatically verified by this operation.</p>
+          </form>
+        </section>
+
+        <section class="card import-card">
+          <div class="section-title"><span class="section-icon">↥</span><div><h3>Open an existing document</h3><p class="muted small">Import it to edit, revise or inspect</p></div></div>
+          <label class="upload-zone" for="docUpload">
+            <span class="upload-symbol">↑</span>
+            <strong>Choose a document</strong>
+            <span class="muted small">PDF · DOCX · TXT · MD · CSV · JSON · HTML</span>
+            <input type="file" id="docUpload" accept=".pdf,.docx,.txt,.md,.markdown,.csv,.json,.html,.xml,.log,.yml,.yaml,text/*,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+          </label>
+          <p id="docImportStatus" class="muted small" aria-live="polite">PDFs with selectable text and DOCX files are supported. Scanned PDFs require OCR.</p>
+          <div class="divider"></div>
+          <h3>Editing principles</h3>
+          <ul class="principle-list">
+            <li>Preserve meaning, facts and figures.</li>
+            <li>Target requested sections when possible.</li>
+            <li>Keep an original snapshot before each saved change.</li>
+            <li>Review and reject individual section changes.</li>
+          </ul>
+        </section>
+      </div>
+
+      <section class="card editor-card">
+        <div class="editor-header">
+          <div>
+            <p class="eyebrow">DOCUMENT EDITOR</p>
+            <h3 id="editorHeading">Document editor</h3>
+            <p class="muted small" id="docStatus">Generate a document or import an existing file to begin.</p>
+          </div>
+          <span id="docBadge" class="doc-badge">No document open</span>
+        </div>
+        <input type="hidden" id="docId" />
+        <label for="docTitle">Document title</label>
+        <input id="docTitle" type="text" placeholder="Document title" maxlength="300" />
+        <div class="editor-columns">
+          <div class="editor-column">
+            <div class="editor-label"><span>Editable content</span><span class="muted tiny" id="charCount">0 characters</span></div>
+            <textarea id="docContent" class="document-source" spellcheck="true" placeholder="Your document content will appear here. You can make manual edits before saving or exporting."></textarea>
+          </div>
+          <div class="editor-column preview-column">
+            <div class="editor-label"><span>Formatted preview</span><span class="muted tiny">Preview</span></div>
+            <article id="docPreview" class="markdown-preview"><p class="muted">The document preview will appear here.</p></article>
+          </div>
+        </div>
+
+        <form id="editForm" class="edit-controls">
+          <label for="editInstructions">What should K2-X change?</label>
+          <textarea id="editInstructions" rows="2" placeholder="Example: Rewrite only the introduction in a more formal academic tone. Preserve all other sections, numerical values and citations."></textarea>
+          <div class="edit-bottom">
+            <label class="mode-label">Editing approach
+              <select id="editMode">
+                <option value="preserve">Preserve original meaning</option>
+                <option value="proofread">Proofread and correct</option>
+                <option value="professional">Professional rewrite</option>
+                <option value="academic">Academic refinement</option>
+                <option value="simplify">Simplify language</option>
+                <option value="expand">Expand explanation</option>
+              </select>
+            </label>
+            <button class="primary" id="editBtn" type="submit">Apply AI edits</button>
+          </div>
+        </form>
+
+        <div id="docChanges" class="change-panel" hidden></div>
+        <div id="docQuality" class="quality-panel" hidden></div>
+
+        <div class="document-actions">
+          <button class="secondary" id="saveDocBtn" type="button">Save changes</button>
+          <div class="export-controls">
+            <select id="docExportFormat" aria-label="Export format">
+              <option value="pdf">PDF</option>
+              <option value="docx">DOCX</option>
+              <option value="markdown">Markdown</option>
+              <option value="txt">TXT</option>
+            </select>
+            <button class="primary" id="exportDocBtn" type="button">Export document</button>
+          </div>
+          <button class="secondary" id="historyBtn" type="button">Version history</button>
+        </div>
+        <div id="docHistory" class="history-panel" hidden></div>
+        <div id="comparePanel" class="compare-panel" hidden></div>
+      </section>
+    </section>
+
+    <!-- DOCUMENT LIBRARY -->
+    <section class="panel" id="panel-documents">
+      <div class="page-heading"><p class="eyebrow">YOUR WORK</p><h2>Document library</h2><p class="muted">Documents generated or imported into this K2-X instance.</p></div>
+      <div class="card">
+        <div class="row between"><h3>Saved documents</h3><button class="secondary compact" id="refreshDocs" type="button">Refresh</button></div>
+        <div id="documentsList" class="list"><p class="muted">Loading documents…</p></div>
+      </div>
+    </section>
+
+    <!-- KNOWLEDGE -->
+    <section class="panel" id="panel-knowledge">
+      <div class="page-heading"><p class="eyebrow">REFERENCE MATERIAL</p><h2>Knowledge library</h2><p class="muted">Store documents, notes and verified reference material for retrieval.</p></div>
+      <div class="card">
+        <h3>Add knowledge</h3>
+        <label>Title <input id="kTitle" placeholder="Scientific reference notes" /></label>
+        <label>Source label <input id="kSource" placeholder="manual, publication, project..." /></label>
+        <label>Content <textarea id="kContent" rows="6" placeholder="Paste the exact text K2-X should use as reference material..."></textarea></label>
+        <div class="row">
+          <button class="primary" id="kAdd" type="button">Add to knowledge</button>
+          <label class="file-btn">Import text<input type="file" id="kFile" accept=".txt,.md,.markdown,.csv,.json,.log,.yml,.yaml" /></label>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row between"><h3>Indexed knowledge</h3><input id="kSearch" class="search" placeholder="Search knowledge..." /></div>
+        <div id="kList" class="list"><p class="muted">Loading…</p></div>
+      </div>
+    </section>
+
+    <!-- SOURCES / GITHUB -->
+    <section class="panel" id="panel-github">
+      <div class="page-heading"><p class="eyebrow">CONNECTED SOURCES</p><h2>Repositories and source material</h2><p class="muted">Index project documentation and code so K2-X can use it when relevant.</p></div>
+      <div class="card">
+        <h3>Connect a GitHub repository</h3>
+        <p class="muted small">Public repositories need no token. Private repositories require a temporary personal access token with appropriate read access.</p>
+        <label>Repository <input id="ghRepo" placeholder="owner/repository or full URL" autocapitalize="off" autocorrect="off" /></label>
+        <div class="row">
+          <label class="grow">Branch (optional)<input id="ghBranch" placeholder="Default branch" /></label>
+          <label class="grow">Maximum files<input id="ghMax" type="number" min="1" max="150" value="60" /></label>
+        </div>
+        <details class="advanced"><summary>Private repository token (optional)</summary><label>GitHub token<input id="ghToken" type="password" placeholder="ghp_..." autocomplete="off" /></label><p class="muted tiny">Used for this request only; not stored in the knowledge database.</p></details>
+        <button class="primary" id="ghImport" type="button">Import repository</button>
+        <p id="ghStatus" class="muted small" aria-live="polite"></p>
+      </div>
+      <div class="card"><h3>Imported repositories</h3><div id="ghList" class="list"><p class="muted">Nothing imported yet.</p></div></div>
+    </section>
+
+    <!-- LEARNING -->
+    <section class="panel" id="panel-learn">
+      <div class="page-heading"><p class="eyebrow">PERSISTENT LEARNING</p><h2>Teach K2-X</h2><p class="muted">Add approved facts, terminology and preferred interpretations to the knowledge base.</p></div>
+      <div class="card">
+        <h3>Teach a fact or correction</h3>
+        <label>Question or concept<input id="tQuestion" placeholder="What is our standard report structure?" /></label>
+        <label>Approved information<textarea id="tAnswer" rows="4" placeholder="Provide the exact answer or convention K2-X should remember."></textarea></label>
+        <label class="check"><input type="checkbox" id="tAlias" checked /> Also learn wording links for this concept</label>
+        <button class="primary" id="tTeach" type="button">Save approved knowledge</button>
+      </div>
+      <div class="card">
+        <h3>Terminology and aliases</h3>
+        <p class="muted small">Connect alternative wording to the terms used in your reference material.</p>
+        <div class="row"><input id="aTerm" class="grow" placeholder="Alternative phrase" /><input id="aExpansion" class="grow" placeholder="Canonical term or phrase" /></div>
+        <button class="secondary" id="aAdd" type="button">Add terminology link</button>
+        <div id="aliasList" class="list"></div>
+      </div>
+      <div class="card"><h3>Learning statistics</h3><div class="stats" id="stats"></div><div class="row"><a class="button secondary" href="/api/export">Download knowledge backup</a><button class="secondary" id="historyClear" type="button">Clear Tools history</button></div></div>
+    </section>
+
+    <!-- TOOLS / DIRECT Q&A -->
+    <section class="panel" id="panel-ask">
+      <div class="page-heading"><p class="eyebrow">SUPPORTING TOOL</p><h2>Knowledge query</h2><p class="muted">Use direct questions for short retrieval tasks. Document production belongs in the Workspace.</p></div>
+      <div class="chat" id="chat"><div class="welcome"><h3>Query connected knowledge</h3><p class="muted">Ask about indexed repositories, saved reference material or K2-X capabilities.</p><div class="chips"><button class="chip" data-q="What information is available in my knowledge library?">Explore my knowledge</button><button class="chip" data-q="How does K2-X use connected GitHub repositories?">Repository indexing</button></div></div></div>
+      <form class="composer" id="askForm"><textarea id="question" rows="1" placeholder="Ask a focused knowledge question…" enterkeyhint="send"></textarea><button type="submit" id="sendBtn" aria-label="Submit query">→</button></form>
+    </section>
+  </main>
+
+  <footer class="studio-mark">Made by <strong>K210209♤ Studios</strong></footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>
