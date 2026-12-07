@@ -148,7 +148,6 @@ async function generateFromBrief(event) {
   button.disabled = true;
   button.textContent = 'Creating with local AI…';
   $('#docStatus').textContent = 'The selected model will plan, write and review this document on your device.';
-  showTab('create');
 
   const progress = $('#docGenerationProgress');
   const progressLabel = $('#docGenerationLabel');
@@ -224,9 +223,11 @@ async function generateFromBrief(event) {
       toast('Document created by the local K2-X model. Review before use.');
     }
   } catch (error) {
-    $('#docStatus').textContent = error.message;
-    if (progressLabel) progressLabel.textContent = 'Generation stopped: ' + error.message;
-    toast(error.message, true);
+    const stopped = error?.name === 'AbortError' || /stopped by user/i.test(error?.message || '');
+    const message = stopped ? 'Stopped safely. The local model has been deactivated.' : error.message;
+    $('#docStatus').textContent = message;
+    if (progressLabel) progressLabel.textContent = stopped ? 'Stopped · model deactivated' : 'Generation stopped: ' + message;
+    toast(message, !stopped);
   } finally {
     button.disabled = false;
     button.innerHTML = 'Create with local AI <span aria-hidden="true">→</span>';
