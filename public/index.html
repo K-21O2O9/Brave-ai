@@ -169,7 +169,7 @@
             </div>
             <div class="generation-actions">
               <button class="primary" id="createBtn" type="submit">Create with local AI <span aria-hidden="true">→</span></button>
-              <button class="danger" id="docKillBtn" type="button" disabled title="Stop the current operation and unload the local model">Kill AI</button>
+              <button class="danger kill-ai-button" id="docKillBtn" type="button" disabled title="Immediately stop the current operation and deactivate the local model" aria-label="Kill AI and deactivate the local model"><span class="kill-ai-icon" aria-hidden="true">■</span><span>Kill AI</span></button>
             </div>
             <p class="muted tiny">The selected browser model writes the document. Online sources are retrieved separately and supplied as evidence with links.</p>
           </form>
