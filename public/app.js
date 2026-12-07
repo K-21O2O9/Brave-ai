@@ -179,7 +179,7 @@ async function resolveDocumentAIMode() {
     } catch (error) {
       throw new Error('Cloudflare AI could not be reached. Check your connection and try again. ' + (error.message || ''));
     }
-    if (!health?.ai?.ready || health.ai.provider !== 'Cloudflare Workers AI') {
+    if (!health?.ai?.ready || !health.ai.configured?.includes('Cloudflare Workers AI')) {
       throw new Error('Cloudflare Workers AI is not configured as the active server provider. Check the Cloudflare credentials and AI_PROVIDER setting on Render.');
     }
     return 'server';
@@ -277,6 +277,7 @@ async function generateFromBrief(event) {
     } else {
       const job = await runServerDocumentJob('/api/documents/generate', {
         topic,
+        providerChoice: 'cloudflare',
         documentType: $('#docType').value,
         audience: $('#docAudience').value,
         depth: $('#docLength').value,
@@ -507,6 +508,7 @@ $('#editForm').addEventListener('submit', async (event) => {
       });
     } else {
       const job = await runServerDocumentJob('/api/document/edit', {
+        providerChoice: 'cloudflare',
         documentId: $('#docId').value || null,
         title: $('#docTitle').value.trim() || 'Edited document',
         newTitle: $('#docTitle').value.trim() || 'Edited document',
@@ -757,6 +759,7 @@ async function ask(question) {
     } else {
       const job = await runServerDocumentJob('/api/document/analyze', {
         content: documentText,
+        providerChoice: 'cloudflare',
         question: text,
         title: $('#docTitle').value.trim() || 'Document analysis'
       }, (update) => { waiting.textContent = update.message || 'Analysing document…'; }, activePdfExportController.signal);
