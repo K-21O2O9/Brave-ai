@@ -1,11 +1,7 @@
-import {
-  CreateWebWorkerMLCEngine,
-  prebuiltAppConfig,
-  hasModelInCache
-} from "https://esm.run/@mlc-ai/web-llm@0.2.89";
 import { countDocumentWords, reconcileWordCount } from "./engine/word-count.js";
 import {
   inspectDeviceCapabilities,
+  probeWebGPUAdapter,
   recommendModelTier,
   modelTierWarning
 } from "./engine/device-capabilities.js";
@@ -77,10 +73,50 @@ let modelLoadGeneration = 0;
 let modelLoadHeartbeatTimer = null;
 let modelLoadLastProgressAt = 0;
 let activeServerJobId = null;
+let CreateWebWorkerMLCEngine = null;
+let prebuiltAppConfig = null;
+let hasModelInCache = null;
+let webllmLoadPromise = null;
+let webllmLoadError = null;
+let deviceProbe = {
+  available: false,
+  adapter: null,
+  features: [],
+  reason: "Device compatibility has not been checked yet."
+};
+
+async function ensureWebLLM() {
+  if (CreateWebWorkerMLCEngine && prebuiltAppConfig && hasModelInCache) {
+    webllm = true;
+    return true;
+  }
+  if (!webllmLoadPromise) {
+    webllmLoadPromise = import("https://esm.run/@mlc-ai/web-llm@0.2.89")
+      .then((module) => {
+        CreateWebWorkerMLCEngine = module.CreateWebWorkerMLCEngine;
+        prebuiltAppConfig = module.prebuiltAppConfig;
+        hasModelInCache = module.hasModelInCache;
+        if (!CreateWebWorkerMLCEngine || !prebuiltAppConfig || !hasModelInCache) {
+          throw new Error("The WebLLM module loaded without its required runtime exports.");
+        }
+        webllmLoadError = null;
+        webllm = true;
+        return true;
+      })
+      .catch((error) => {
+        webllmLoadError = error;
+        webllmLoadPromise = null;
+        webllm = null;
+        console.warn("K2-X local WebLLM runtime could not be loaded:", error);
+        return false;
+      });
+  }
+  return webllmLoadPromise;
+}
 
 function localRuntimeAvailable() {
   const capabilities = inspectDeviceCapabilities();
-  return capabilities.webgpu && capabilities.workers && capabilities.webAssembly;
+  return Boolean(deviceProbe?.available && webllm && capabilities.workers && capabilities.webAssembly);
 }
 
 function cancellationError() {
@@ -307,7 +343,7 @@ async function requestPersistentStorage() {
 
 async function refreshCacheStatus(tier = $("localAiTier")?.value || "lite") {
   const config = MODEL_TIERS[tier];
-  if (!config || !webllm) return false;
+  if (!config || !webllm || typeof hasModelInCache !== "function") return false;
   const status = $("localAiCacheStatus");
   try {
     const cached = await hasModelInCache(config.modelId, cacheConfig());
@@ -321,29 +357,49 @@ async function refreshCacheStatus(tier = $("localAiTier")?.value || "lite") {
   }
 }
 
-function inspectDevice() {
-  const capabilities = inspectDeviceCapabilities();
-  const recommendation = recommendModelTier(capabilities);
+function inspectDevice(capabilities = inspectDeviceCapabilities(), probe = deviceProbe) {
+  const checkedCapabilities = {
+    ...capabilities,
+    webgpuAdapterAvailable: Boolean(probe?.available),
+    webgpuReason: probe?.reason || ""
+  };
+  const recommendation = recommendModelTier(checkedCapabilities);
   const tierSelect = $("localAiTier");
   const rememberedTier = localStorage.getItem("k2x.local-ai.tier");
   if (!rememberedTier && recommendation.tier && tierSelect) {
     tierSelect.value = recommendation.tier;
   }
-  if (!capabilities.webgpu || !capabilities.workers || !capabilities.webAssembly) {
+
+  const localReady = Boolean(probe?.available && webllm && capabilities.workers && capabilities.webAssembly);
+  if (!localReady) {
     $("localAiLoad").disabled = true;
-    const missing = !capabilities.webgpu ? "WebGPU" : !capabilities.workers ? "Web Workers" : "WebAssembly";
+    const missing = !capabilities.secureContext
+      ? "a secure HTTPS context"
+      : !capabilities.webgpu
+        ? "the WebGPU API"
+        : !probe?.available
+          ? "a usable WebGPU adapter"
+          : !capabilities.workers
+            ? "Web Workers"
+            : !capabilities.webAssembly
+              ? "WebAssembly"
+              : "the WebLLM runtime";
+    const detail = probe?.reason || webllmLoadError?.message || "";
     setStatus(
-      missing + " is unavailable in this browser, so local models cannot run here. K2-X will check its server-side AI fallback.",
+      missing + " is unavailable, so on-device AI cannot start here." +
+      (detail ? " " + detail : "") +
+      " K2-X will check the server-side AI fallback.",
       false
     );
     return;
   }
+
   $("localAiLoad").disabled = false;
   const ram = capabilities.deviceMemoryGB;
   setStatus(
-    "WebGPU is available." +
+    "A usable WebGPU adapter is available." +
     (ram ? " Browser-reported device memory: approximately " + ram + " GB." : " Device memory is not exposed by this browser.") +
-    " Recommended starting tier: " + (recommendation.tier || "unavailable") + ". " + recommendation.reason
+    " Recommended starting tier: " + (recommendation.tier || "Lite") + ". " + recommendation.reason
   );
 }
 
@@ -362,12 +418,15 @@ async function refreshRunAvailability() {
     runButton.disabled = false;
     runButton.textContent = "Run with K2-X server AI";
     if (!localRuntimeAvailable()) {
-      setStatus("Local inference is unavailable in this browser. Server-side AI is ready for document creation, editing, analysis and comparison.");
+      setStatus("On-device WebGPU inference is unavailable here. The K2-X server AI is ready, so document creation, editing, analysis and comparison can still run.");
     }
   } else if (!localRuntimeAvailable()) {
     runButton.disabled = true;
-    runButton.textContent = "AI unavailable in this browser";
-    setStatus("This browser has no WebGPU support and no server-side AI provider is configured. Configure Gemini or Groq on the K2-X server, or use a compatible WebGPU browser.", true);
+    runButton.textContent = "Server AI setup required";
+    setStatus(
+      "This browser cannot run a local WebGPU model, and the K2-X server has no generative AI provider configured. To enable AI on this device, add GEMINI_API_KEY or GROQ_API_KEY to the K2-X Render environment. The document editor and non-AI tools remain available.",
+      true
+    );
   } else {
     runButton.disabled = true;
     runButton.textContent = "Activate a model first";
@@ -396,13 +455,32 @@ async function releaseEngine() {
 
 async function loadSelectedModel() {
   if (loading) return;
-  const tier = $("localAiTier").value;
-  const config = MODEL_TIERS[tier];
-  if (!config) return setStatus("Choose a valid model tier.", true);
-  if (!localRuntimeAvailable()) {
-    setStatus("This browser does not provide all required WebGPU, Worker and WebAssembly capabilities.", true);
+
+  const capabilities = inspectDeviceCapabilities();
+  if (!deviceProbe?.available) {
+    deviceProbe = await probeWebGPUAdapter(navigator, globalThis, {
+      powerPreference: capabilities.deviceMemoryGB && capabilities.deviceMemoryGB > 4 ? "high-performance" : "low-power"
+    });
+  }
+  if (!deviceProbe.available || !capabilities.workers || !capabilities.webAssembly) {
+    inspectDevice(capabilities, deviceProbe);
+    await refreshRunAvailability();
     return;
   }
+
+  if (!(await ensureWebLLM())) {
+    setStatus(
+      "The local AI runtime could not be loaded from its download source. Check your connection or browser content blocker. K2-X will use its server AI fallback when configured." +
+      (webllmLoadError?.message ? " Details: " + webllmLoadError.message : ""),
+      true
+    );
+    await refreshRunAvailability();
+    return;
+  }
+
+  let tier = $("localAiTier").value;
+  let config = MODEL_TIERS[tier];
+  if (!config) return setStatus("Choose a valid model tier.", true);
 
   const attempt = ++modelLoadGeneration;
   let modelWorker = null;
@@ -428,25 +506,44 @@ async function loadSelectedModel() {
       return;
     }
 
-    const capabilities = inspectDeviceCapabilities();
     const ram = capabilities.deviceMemoryGB;
     const lowMemoryDevice = !ram || ram <= 4;
-    const adapter = await navigator.gpu.requestAdapter({
+    const adapter = deviceProbe.adapter || await navigator.gpu.requestAdapter({
       powerPreference: lowMemoryDevice ? "low-power" : "high-performance"
     });
     if (attempt !== modelLoadGeneration) throw cancellationError();
-    if (!adapter) throw new Error("No compatible WebGPU adapter was found.");
+    if (!adapter) throw new Error("The browser could not provide a usable WebGPU adapter.");
 
-    const modelRecord = prebuiltAppConfig.model_list.find((item) => item.model_id === config.modelId);
+    let modelRecord = prebuiltAppConfig.model_list.find((item) => item.model_id === config.modelId);
     if (!modelRecord) throw new Error("Model is not present in the pinned WebLLM catalogue.");
 
-    const missingFeatures = (modelRecord.required_features || []).filter((feature) => !adapter.features.has(feature));
-    if (missingFeatures.length) {
-      throw new Error("This device lacks required GPU feature(s): " + missingFeatures.join(", ") + ". Choose a compatible model.");
+    let missingFeatures = (modelRecord.required_features || []).filter((feature) => !adapter.features.has(feature));
+    const shouldPreferLite = (ram && ram <= 4) || missingFeatures.length > 0;
+    if (tier !== "lite" && shouldPreferLite) {
+      const liteConfig = MODEL_TIERS.lite;
+      const liteRecord = prebuiltAppConfig.model_list.find((item) => item.model_id === liteConfig.modelId);
+      const liteMissing = liteRecord
+        ? (liteRecord.required_features || []).filter((feature) => !adapter.features.has(feature))
+        : ["Lite model catalogue entry"];
+      if (liteRecord && liteMissing.length === 0) {
+        const reason = missingFeatures.length
+          ? "The selected model requires GPU features this device does not support."
+          : "This device reports 4 GB or less of device memory.";
+        tier = "lite";
+        config = liteConfig;
+        modelRecord = liteRecord;
+        missingFeatures = [];
+        $("localAiTier").value = "lite";
+        localStorage.setItem("k2x.local-ai.tier", "lite");
+        $("localAiTierDescription").textContent = liteConfig.description + " GPU-memory estimate, not total phone RAM.";
+        setStatus(reason + " K2-X has switched to Lite automatically.");
+      }
     }
-
+    if (missingFeatures.length) {
+      throw new Error("This device lacks required GPU feature(s): " + missingFeatures.join(", ") + ". The Lite model is not compatible with this adapter either.");
+    }
     if (ram && ram <= 4 && tier !== "lite") {
-      throw new Error("This device reports " + ram + " GB of device memory. To reduce lag or browser termination, use K2-X Lite.");
+      throw new Error("This device reports limited memory and cannot safely load the selected model. Choose K2-X Lite.");
     }
     if (tier === "pro" && (!ram || ram < 12)) {
       const warning = modelTierWarning(tier, capabilities);
@@ -1163,11 +1260,11 @@ function waitForRemotePoll(ms, signal) {
 async function runServerFallbackTask(task) {
   const signal = activeOperation?.controller?.signal;
   const api = window.K2XApp?.api;
-  if (!api) throw new Error("The server-side document service is unavailable.");
+  if (!api) throw new Error("The K2-X server connection is unavailable. Check the internet connection and reopen the workspace.");
   const health = await api("/api/health", { signal });
   if (!health?.ai?.ready) {
     throw new Error(
-      "This browser cannot run local WebGPU models, and no server-side AI provider is configured. Configure Gemini or Groq on the K2-X server, or use a browser with supported WebGPU."
+      "No server-side generative AI provider is configured. For browsers without a usable WebGPU adapter, add GEMINI_API_KEY or GROQ_API_KEY to the K2-X Render environment. WebLLM cannot run on this browser without WebGPU."
     );
   }
 
@@ -1276,10 +1373,10 @@ async function runLocalTask() {
   $("localAiOutputStatus").textContent = "Working locally…";
   lastOutput = "";
   const useInternet = $("localAiUseInternet")?.checked !== false;
+  let output = "";
+  let usedServerFallback = false;
 
   try {
-    let output = "";
-    let usedServerFallback = false;
     const progress = (update) => { $("localAiOutputStatus").textContent = typeof update === "string" ? update : (update?.message || "Working locally…"); };
     if (!isReady()) {
       usedServerFallback = true;
@@ -1426,7 +1523,6 @@ async function unloadSelectedModel() {
 
 async function initialiseLocalAI() {
   if (!$("localAiCard")) return;
-  webllm = { hasModelInCache };
   const rememberedTier = localStorage.getItem("k2x.local-ai.tier");
   if (rememberedTier && MODEL_TIERS[rememberedTier]) $("localAiTier").value = rememberedTier;
 
@@ -1446,11 +1542,27 @@ async function initialiseLocalAI() {
   $("localAiSave").addEventListener("click", saveOutputToLibrary);
   $("localAiDownload").addEventListener("click", downloadOutput);
   $("localAiTierDescription").textContent = MODEL_TIERS[$("localAiTier").value].description + " GPU-memory estimate, not total phone RAM.";
-  setProgress(0, "Checking persistent model storage…");
+  setProgress(0, "Checking browser and device compatibility…");
   syncKillButton();
   await requestPersistentStorage();
-  await refreshCacheStatus($("localAiTier").value);
-  inspectDevice();
+
+  const capabilities = inspectDeviceCapabilities();
+  deviceProbe = await probeWebGPUAdapter(navigator, globalThis, {
+    powerPreference: capabilities.deviceMemoryGB && capabilities.deviceMemoryGB > 4 ? "high-performance" : "low-power"
+  });
+
+  // Unsupported devices never download WebLLM; they can still use the
+  // server-side document engine when the owner has configured a provider.
+  if (deviceProbe.available && capabilities.workers && capabilities.webAssembly) {
+    await ensureWebLLM();
+  }
+  inspectDevice(capabilities, deviceProbe);
+  if (localRuntimeAvailable()) {
+    await refreshCacheStatus($("localAiTier").value);
+  } else {
+    const cacheStatus = $("localAiCacheStatus");
+    if (cacheStatus) cacheStatus.textContent = "Local model storage is not needed on this browser. K2-X will use server AI when configured.";
+  }
   await refreshRunAvailability();
 }
 
