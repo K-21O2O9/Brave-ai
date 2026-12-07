@@ -165,23 +165,27 @@ async function waitForDocumentJob(jobId, onUpdate, signal) {
 }
 
 async function resolveDocumentAIMode() {
-  let health;
-  try {
-    health = await api('/api/health');
-  } catch (error) {
+  const selectedConnection = localStorage.getItem('k2x.ai.connection') || $('#aiConnection')?.value || 'local';
+
+  if (selectedConnection === 'local') {
     if (window.K2XLocalAI?.isReady?.()) return 'local';
-    throw new Error('K2-X could not reach its server AI service. Check your connection and try again. ' + (error.message || ''));
+    throw new Error('On-device AI is selected. Download and activate a local model first, or choose Cloudflare in the Connection setting.');
   }
 
-  // Prefer server inference when Cloudflare Workers AI is configured. This keeps
-  // model execution off low-memory phones even if a WebLLM model is already loaded.
-  if (health?.ai?.ready && health.ai.provider === 'Cloudflare Workers AI') return 'server';
-  if (window.K2XLocalAI?.isReady?.()) return 'local';
-  if (health?.ai?.ready) return 'server';
+  if (selectedConnection === 'cloudflare') {
+    let health;
+    try {
+      health = await api('/api/health');
+    } catch (error) {
+      throw new Error('Cloudflare AI could not be reached. Check your connection and try again. ' + (error.message || ''));
+    }
+    if (!health?.ai?.ready || health.ai.provider !== 'Cloudflare Workers AI') {
+      throw new Error('Cloudflare Workers AI is not configured as the active server provider. Check the Cloudflare credentials and AI_PROVIDER setting on Render.');
+    }
+    return 'server';
+  }
 
-  throw new Error(
-    'This browser does not have an active local WebGPU model, and K2-X has no server AI provider configured. Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN, or configure GEMINI_API_KEY or GROQ_API_KEY, in the K2-X Render environment. Document editing, importing and exporting remain available.'
-  );
+  throw new Error('Choose a valid AI connection mode.');
 }
 
 async function runServerDocumentJob(endpoint, payload, onProgress, signal) {
