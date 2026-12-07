@@ -36,7 +36,31 @@ try {
   assert.equal(body.model, '@cf/zai-org/glm-4.7-flash');
   assert.equal(body.messages[0].role, 'system');
   assert.equal(body.messages[1].role, 'user');
-  assert.equal(body.max_tokens, 512);
+  assert.equal(body.max_completion_tokens, 1024);
+  assert.equal(body.max_tokens, undefined);
+  assert.equal(body.reasoning_effort, null);
+  assert.deepEqual(body.chat_template_kwargs, { enable_thinking: false });
+
+  // GLM-4.7-Flash can spend a short completion budget on reasoning and return
+  // no visible text. The adapter must disable thinking and retry length stops.
+  const retryBudgets = [];
+  globalThis.fetch = async (url, options) => {
+    const requestBody = JSON.parse(options.body);
+    retryBudgets.push(requestBody.max_completion_tokens);
+    if (retryBudgets.length === 1) {
+      return { ok: true, status: 200, json: async () => ({
+        choices: [{ message: { content: '' }, finish_reason: 'length' }],
+      }) };
+    }
+    return { ok: true, status: 200, json: async () => ({
+      choices: [{ message: { content: 'Recovered Cloudflare report.' }, finish_reason: 'stop' }],
+    }) };
+  };
+  const recovered = await generateWithAI({ question: 'Write a concise 50-word report.' });
+  assert.equal(recovered.text, 'Recovered Cloudflare report.');
+  assert.deepEqual(retryBudgets, [1024, 8192]);
+
+
 
   // An explicit user selection must win over the server's default provider order
   // and must not silently fall back to Gemini or Groq.
