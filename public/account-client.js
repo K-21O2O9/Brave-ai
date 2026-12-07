@@ -202,7 +202,8 @@
   async function refresh(){
     const me=(await api("/auth/v1/user")).data;
     const files=(await api("/rest/v1/studio_files?select=id,app_id,file_name,size_bytes,created_at,expires_at,object_path,mime_type&order=created_at.desc")).data||[];
-    const used=files.reduce((sum,file)=>sum+Number(file.size_bytes||0),0),quota=52428800,percent=Math.min(100,used/quota*100);
+    const limits=(await api("/rest/v1/studio_storage_limits?select=quota_bytes&user_id=eq."+encodeURIComponent(me.id))).data||[];
+    const used=files.reduce((sum,file)=>sum+Number(file.size_bytes||0),0),quota=Number(limits[0]?.quota_bytes||52428800),percent=Math.min(100,used/quota*100);
     overlay.querySelector("[data-email]").textContent=me.email||"Signed-in account";
     const adminPanel=overlay.querySelector("[data-admin]");
     if(adminPanel){adminPanel.hidden=(me.email||"").toLowerCase()!=="k210209.studios@gmail.com";if(!adminPanel.hidden)loadAdmin().catch(e=>say(e.message,"error"));}
