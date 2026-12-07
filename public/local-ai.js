@@ -126,6 +126,8 @@ function killAI() {
   const wasActive = Boolean(loading || generating || activeOperation || engine || worker);
   if (!wasActive) return;
   modelLoadGeneration += 1;
+  if (modelLoadHeartbeatTimer) clearInterval(modelLoadHeartbeatTimer);
+  modelLoadHeartbeatTimer = null;
   window.dispatchEvent(new Event("k2x:kill"));
   if (activeServerJobId) {
     const jobId = activeServerJobId;
@@ -1100,9 +1102,10 @@ async function runServerFallbackTask(task) {
     throw new Error("Without WebGPU, server fallback currently supports document creation and editing. Analysis and comparison require a local model.");
   }
 
+  // Receive the job identifier even if the user presses Kill during queueing;
+  // the finally block can then cancel the server operation instead of orphaning it.
   const queued = await api(endpoint, {
     method: "POST",
-    signal,
     body: JSON.stringify(payload),
   });
   if (!queued?.jobId) throw new Error("The server did not return a document job identifier.");
@@ -1126,6 +1129,13 @@ async function runServerFallbackTask(task) {
       if (job.status === "cancelled") throw cancellationError();
     }
   } finally {
+    if (signal?.aborted && activeServerJobId) {
+      const jobId = activeServerJobId;
+      api("/api/jobs/" + encodeURIComponent(jobId) + "/cancel", {
+        method: "POST",
+        body: JSON.stringify({})
+      }).catch((error) => console.warn("K2-X server job cancellation retry failed:", error));
+    }
     activeServerJobId = null;
   }
 }
