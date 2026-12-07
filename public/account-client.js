@@ -367,6 +367,9 @@
   const redirectAccessToken = authFragment.get("access_token");
   const redirectError = authFragment.get("error_description") || authFragment.get("error");
   if (redirectAccessToken) {
+    overlay.hidden=false;
+    document.body.classList.add("k2id-lock-scroll");
+    launcher.setAttribute("aria-expanded","true");
     setToken({
       access_token: redirectAccessToken,
       refresh_token: authFragment.get("refresh_token") || "",
@@ -383,6 +386,9 @@
     }
   } else if (redirectError) {
     history.replaceState(null, "", location.pathname + location.search);
+    overlay.hidden=false;
+    document.body.classList.add("k2id-lock-scroll");
+    launcher.setAttribute("aria-expanded","true");
     showAuth("login");
     say(redirectError.replace(/\+/g, " "), "error");
   }
