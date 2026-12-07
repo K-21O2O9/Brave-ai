@@ -1169,7 +1169,13 @@ async function runServerFallbackTask(task) {
       if (job.status === "completed") {
         const output = String(job.document?.content || "");
         if (!output.trim()) throw new Error("The server job completed but returned no document content.");
-        return output;
+        return {
+          content: output,
+          incomplete: Boolean(job.result?.incomplete),
+          qualityReport: String(job.result?.qualityReport || ""),
+          targetWords: Number(job.result?.targetWords) || null,
+          wordCount: Number(job.result?.wordCount) || null,
+        };
       }
       if (job.status === "failed") throw new Error(job.error || "Server-side document generation failed.");
       if (job.status === "cancelled") throw cancellationError();
@@ -1207,8 +1213,11 @@ async function runLocalTask() {
     const progress = (update) => { $("localAiOutputStatus").textContent = typeof update === "string" ? update : (update?.message || "Working locally…"); };
     if (!isReady()) {
       usedServerFallback = true;
-      output = await runCancellableOperation(() => runServerFallbackTask(task));
-      $("localAiOutputStatus").textContent = "Completed through the configured K2-X server provider. Inference was not run locally on this device.";
+      const remoteResult = await runCancellableOperation(() => runServerFallbackTask(task));
+      output = remoteResult.content;
+      $("localAiOutputStatus").textContent = remoteResult.incomplete
+        ? "Draft saved, but exact word count was not achieved. Actual: " + remoteResult.wordCount + (remoteResult.targetWords ? " / " + remoteResult.targetWords : "") + ". Review and revise before export."
+        : "Completed through the configured K2-X server provider. Inference was not run locally on this device.";
     } else if (task.mode === "create") {
       const result = await createDocument({
         topic: task.instruction, documentType: $("docType").value,
@@ -1226,9 +1235,9 @@ async function runLocalTask() {
     }
     lastOutput = output;
     $("localAiOutput").value = output;
-    $("localAiOutputStatus").textContent = usedServerFallback
-      ? "Completed through the configured K2-X server provider. Inference was not run locally on this device."
-      : "Completed with " + MODEL_TIERS[activeTier].label + ". Inference ran locally.";
+    if (!usedServerFallback) {
+      $("localAiOutputStatus").textContent = "Completed with " + MODEL_TIERS[activeTier].label + ". Inference ran locally.";
+    }
     $("localAiUse").disabled = false;
     $("localAiSave").disabled = false;
   } catch (initialError) {
@@ -1237,10 +1246,13 @@ async function runLocalTask() {
       try {
         $("localAiOutputStatus").textContent = "Local inference encountered an error. Checking the server-side fallback…";
         usedServerFallback = true;
-        output = await runCancellableOperation(() => runServerFallbackTask(task));
+        const remoteResult = await runCancellableOperation(() => runServerFallbackTask(task));
+        output = remoteResult.content;
         lastOutput = output;
         $("localAiOutput").value = output;
-        $("localAiOutputStatus").textContent = "Completed using the configured K2-X server provider after local inference failed. Inference was not run locally.";
+        $("localAiOutputStatus").textContent = remoteResult.incomplete
+          ? "Server draft saved, but exact word count was not achieved. Actual: " + remoteResult.wordCount + (remoteResult.targetWords ? " / " + remoteResult.targetWords : "") + ". Review before export."
+          : "Completed using the configured K2-X server provider after local inference failed. Inference was not run locally.";
         $("localAiUse").disabled = false;
         $("localAiSave").disabled = false;
         error = null;
