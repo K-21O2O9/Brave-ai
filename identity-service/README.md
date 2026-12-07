@@ -19,6 +19,9 @@ The existing K2-X Neon database and document/AI features are intentionally uncha
 - A file's quota is released only after its R2 object deletion succeeds and the D1 status update is committed.
 - File ownership is checked on the server for every read, download and delete.
 
+## Deployment state
+The D1 database has been created and initialized with `schema.sql`. The Worker is deployed separately; R2 and email delivery remain setup prerequisites until enabled and verified in the Cloudflare account.
+
 ## Deploy configuration
 Worker name: k2x-identity
 Worker URL: https://k2x-identity.k210209identity.workers.dev
