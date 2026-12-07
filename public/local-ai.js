@@ -3,7 +3,7 @@ import {
   prebuiltAppConfig,
   hasModelInCache
 } from "https://esm.run/@mlc-ai/web-llm@0.2.89";
-import { countDocumentWords } from "./engine/word-count.js";
+import { countDocumentWords, reconcileWordCount } from "./engine/word-count.js";
 import {
   inspectDeviceCapabilities,
   recommendModelTier,
@@ -917,7 +917,21 @@ async function createDocumentInternal({
 
   let content = "# " + title + "\n\n" + sections.map((section, index) => "## " + section + "\n\n" + written[index]).join("\n\n");
   content = stripReferenceTail(content);
-  const mainContentIssues = draftQualityIssues(content);
+  let longWordCountIssues = [];
+  let longWordCountVerified = false;
+  if (targetWords && targetWords > SHORT_DOCUMENT_MAX_WORDS) {
+    const reconciled = reconcileWordCount(content, targetWords);
+    if (reconciled.status === "ok") {
+      content = "# " + title + "\n\n" + reconciled.text;
+      longWordCountVerified = true;
+    } else {
+      longWordCountIssues.push(
+        "The main body contains " + reconciled.wordCount + " words; exactly " + targetWords +
+        " were requested. The draft was preserved without adding meaningless filler."
+      );
+    }
+  }
+  const mainContentIssues = draftQualityIssues(content, targetWords && targetWords > SHORT_DOCUMENT_MAX_WORDS && !longWordCountVerified ? null : targetWords);
   if (mainContentIssues.some((issue) => /placeholder|repeats a paragraph|too short/i.test(issue))) {
     throw new Error("K2-X rejected an incomplete or repetitive draft before export. " + mainContentIssues.join(" "));
   }
@@ -937,7 +951,14 @@ async function createDocumentInternal({
   }
 
   content += referenceList(researchSources);
-  report("Local document is complete. Review it before saving or exporting.", 99, true);
+  if (longWordCountIssues.length) {
+    qualityReport += "\\n\\nWORD COUNT NOT MET: " + longWordCountIssues.join(" ");
+  } else if (longWordCountVerified) {
+    qualityReport += "\\n\\nWord count verified: exactly " + targetWords + " main-body words. The title and references are excluded.";
+  }
+  report(longWordCountIssues.length
+    ? "Draft preserved · " + countDocumentWords(content) + " of " + targetWords + " requested words. Review before export."
+    : "Local document is complete. Review it before saving or exporting.", 99, true);
   return {
     title,
     content,
@@ -949,7 +970,10 @@ async function createDocumentInternal({
     sources: researchSources,
     sourceCount: researchSources.length,
     wordCount: countDocumentWords(content),
-    targetWords: null,
+    targetWords: targetWords || null,
+    status: longWordCountIssues.length ? "incomplete" : (targetWords && targetWords > SHORT_DOCUMENT_MAX_WORDS ? "complete" : "draft"),
+    incomplete: longWordCountIssues.length > 0,
+    issues: longWordCountIssues,
     researchNotice: research.notice || "",
     researchedAt: research.researchedAt || null
   };
