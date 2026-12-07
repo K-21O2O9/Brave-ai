@@ -38,6 +38,42 @@ try {
   assert.equal(body.messages[1].role, 'user');
   assert.equal(body.max_tokens, 512);
 
+  // An explicit user selection must win over the server's default provider order
+  // and must not silently fall back to Gemini or Groq.
+  process.env.GEMINI_API_KEY = 'test-gemini-key';
+  process.env.GROQ_API_KEY = 'test-groq-key';
+  process.env.AI_PROVIDER = 'gemini';
+  let forcedCalls = 0;
+  globalThis.fetch = async (url) => {
+    forcedCalls += 1;
+    assert.match(String(url), /api\.cloudflare\.com/);
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'Explicit Cloudflare response.' }, finish_reason: 'stop' }] }) };
+  };
+  const forced = await generateWithAI({
+    question: 'Use the selected Cloudflare provider.',
+    providerChoice: 'cloudflare',
+  });
+  assert.equal(forced.text, 'Explicit Cloudflare response.');
+  assert.equal(forced.provider, 'Cloudflare Workers AI');
+  assert.equal(forcedCalls, 1);
+
+  forcedCalls = 0;
+  globalThis.fetch = async () => {
+    forcedCalls += 1;
+    return { ok: false, status: 429, json: async () => ({ error: { message: 'Selected Cloudflare provider unavailable.' } }) };
+  };
+  const forcedFailure = await generateWithAI({
+    question: 'Do not switch providers.',
+    providerChoice: 'cloudflare',
+  });
+  assert.equal(forcedFailure.text, null);
+  assert.equal(forcedCalls, 1);
+  assert.match(forcedFailure.error, /Selected Cloudflare provider unavailable/);
+
+  // Restore the isolated single-provider setup for the basic error test.
+  delete process.env.GEMINI_API_KEY;
+  delete process.env.GROQ_API_KEY;
+  process.env.AI_PROVIDER = 'cloudflare';
   globalThis.fetch = async () => ({ ok: false, status: 429, json: async () => ({ error: { message: 'Test quota limit reached.' } }) });
   const failed = await generateWithAI({ question: 'Trigger a controlled error.' });
   assert.equal(failed.text, null);
@@ -45,6 +81,8 @@ try {
 
   console.log('  ✓ Cloudflare Workers AI configuration and model status');
   console.log('  ✓ authenticated OpenAI-compatible request and response parsing');
+  console.log('  ✓ explicit Cloudflare selection overrides server defaults');
+  console.log('  ✓ explicit Cloudflare errors never fall back to Gemini or Groq');
   console.log('  ✓ provider errors are returned clearly');
   console.log('All Cloudflare AI integration tests passed.');
 } finally {
