@@ -399,7 +399,8 @@ async function loadSelectedModel() {
     $("localAiRun").disabled = false;
     $("localAiUse").disabled = !lastOutput;
     $("localAiSave").disabled = !lastOutput;
-    await refreshCacheStatus(tier);
+    // Cache inspection is non-critical. Do not hold the ready state hostage to it.
+    refreshCacheStatus(tier).catch((error) => console.warn("K2-X cache status refresh failed:", error));
     showMessage(config.label + " activated. AI inference runs on this device.");
   } catch (error) {
     await releaseEngine();
