@@ -98,8 +98,15 @@
               </label>
             </div>
             <label>Second document / reference text
-              <textarea id="localAiReference" rows="3" placeholder="Paste the second document or reference text…"></textarea>
+              <textarea id="localAiReference" rows="3" placeholder="Paste the second document or attach a file…"></textarea>
             </label>
+            <div class="attachment-row">
+              <label class="attachment-picker">Attach reference file
+                <input id="localAiReferenceUpload" type="file" accept=".pdf,.docx,.pptx,.xlsx,.txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.xml,.rtf,.log,.yml,.yaml,text/*,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+              </label>
+              <button class="secondary compact" id="localAiAttachCurrent" type="button">Attach current document</button>
+            </div>
+            <p class="muted tiny attachment-status" id="localAiReferenceStatus" aria-live="polite">Attach a second file for comparisons, or use the current editor document for analysis and editing.</p>
             <button class="primary" id="localAiRun" type="button" disabled>Run selected AI</button>
           </div>
           <div class="local-ai-result" id="localAiResult" hidden>
@@ -168,6 +175,13 @@
             </div>
             <label for="docRequirements">Additional requirements <span class="optional">Optional</span></label>
             <textarea id="docRequirements" rows="2" placeholder="Specific sections, tone, terminology, equations, formatting, reference requirements..."></textarea>
+            <div class="attachment-row attachment-create">
+              <label class="attachment-picker">Attach reference documents
+                <input id="docCreateAttachments" type="file" multiple accept=".pdf,.docx,.pptx,.xlsx,.txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.xml,.rtf,.log,.yml,.yaml,text/*,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+              </label>
+              <button class="secondary compact" id="docCreateClearAttachments" type="button" disabled>Clear files</button>
+            </div>
+            <p class="muted tiny attachment-status" id="docCreateAttachmentStatus" aria-live="polite">Use source documents as references for either AI connection. Maximum 25 MB combined per task.</p>
             <label class="check"><input id="docUseInternet" type="checkbox" checked /> Research relevant online sources before drafting</label>
             <div class="generation-progress" id="docGenerationPanel" aria-live="polite">
               <div class="local-ai-progress-head"><span id="docGenerationLabel">Ready to create your document</span><strong id="docGenerationPercent">0%</strong></div>
@@ -187,10 +201,10 @@
           <label class="upload-zone" for="docUpload">
             <span class="upload-symbol">↑</span>
             <strong>Choose a document</strong>
-            <span class="muted small">PDF · DOCX · TXT · MD · CSV · JSON · HTML</span>
-            <input type="file" id="docUpload" accept=".pdf,.docx,.txt,.md,.markdown,.csv,.json,.html,.xml,.log,.yml,.yaml,text/*,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+            <span class="muted small">PDF · DOCX · PPTX · XLSX · TXT · MD · CSV · RTF</span>
+            <input type="file" id="docUpload" accept=".pdf,.docx,.pptx,.xlsx,.txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.xml,.rtf,.log,.yml,.yaml,text/*,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
           </label>
-          <p id="docImportStatus" class="muted small" aria-live="polite">PDF, DOCX, TXT, Markdown and data files are extracted in this browser. The original file is not uploaded until you choose Save changes. Scanned PDFs require OCR.</p>
+          <p id="docImportStatus" class="muted small" aria-live="polite">Select a file up to 25 MB. Text is extracted in your browser and can be edited or analysed with either AI connection. Scanned image-only PDFs need OCR.</p>
           <div class="divider"></div>
           <h3>Editing principles</h3>
           <ul class="principle-list">
@@ -228,6 +242,13 @@
         <form id="editForm" class="edit-controls">
           <label for="editInstructions">What should K2-X change?</label>
           <textarea id="editInstructions" rows="2" placeholder="Example: Rewrite only the introduction in a more formal academic tone. Preserve all other sections, numerical values and citations."></textarea>
+          <div class="attachment-row">
+            <label class="attachment-picker">Attach an editing reference
+              <input id="editReferenceUpload" type="file" accept=".pdf,.docx,.pptx,.xlsx,.txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.xml,.rtf,.log,.yml,.yaml,text/*,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+            </label>
+            <button class="secondary compact" id="editReferenceClear" type="button" disabled>Remove</button>
+          </div>
+          <p class="muted tiny attachment-status" id="editReferenceStatus" aria-live="polite">Optional: attach a style guide, second document or supporting source for the edit.</p>
           <div class="edit-bottom">
             <label class="mode-label">Editing approach
               <select id="editMode">
