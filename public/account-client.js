@@ -110,18 +110,19 @@
       const info=make("div",{class:"k2id-file-info"});
       info.append(make("strong",{class:"k2id-file-name",text:user.email||user.id}));
       info.append(make("span",{class:"k2id-file-meta",text:"Used "+bytes(user.storage_used_bytes)+" of "+bytes(user.quota_bytes)}));
+      const usageBar=make("div",{class:"k2id-admin-meter"});const usageFill=make("span",{});usageFill.style.width=Math.min(100,Number(user.storage_used_bytes||0)/Math.max(1,Number(user.quota_bytes||52428800))*100)+"%";usageBar.append(usageFill);info.append(usageBar);
       info.append(make("span",{class:"k2id-file-meta",text:user.email_confirmed_at?"Email verified":"Email not verified"}));
       if(user.banned_until)info.append(make("span",{class:"k2id-expiry soon",text:"Suspended until "+date(user.banned_until)}));
       const actions=make("div",{class:"k2id-file-actions"});
-      const quota=make("button",{type:"button",class:"k2id-quiet",text:"Quota"});
+      const quota=make("button",{type:"button",class:"k2id-quiet",text:"Change limit"});
       quota.addEventListener("click",async()=>{
         const current=(Number(user.quota_bytes)/1048576).toFixed(0);
-        const value=prompt("Storage allowance in MiB (1–5120):",current);
+        const value=prompt("New storage allowance (MiB). You can enter a decimal value. It cannot be lower than the user's current usage.",current);
         if(value===null)return;
         const mb=Number(value);
-        if(!Number.isInteger(mb)||mb<1||mb>5120){say("Enter a whole number from 1 to 5120 MiB.","error");return;}
+        const quotaBytes=Math.round(mb*1048576);if(!Number.isFinite(mb)||mb<=0||!Number.isSafeInteger(quotaBytes)){say("Enter a positive MiB value within the supported storage range.","error");return;}
         quota.disabled=true;
-        try{await adminRequest("/users/"+encodeURIComponent(user.id)+"/quota",{method:"PATCH",json:{quota_bytes:mb*1048576}});say("Storage allowance updated.","success");await loadAdmin();}
+        try{await adminRequest("/users/"+encodeURIComponent(user.id)+"/quota",{method:"PATCH",json:{quota_bytes:quotaBytes}});say("Storage allowance updated.","success");await loadAdmin();}
         catch(e){say(e.message,"error");}finally{quota.disabled=false;}
       });
       const ban=make("button",{type:"button",class:"k2id-quiet",text:user.banned_until?"Restore":"Suspend"});
@@ -179,6 +180,7 @@
   document.body.append(launcher,overlay);
   const notice=overlay.querySelector(".k2id-notice"), auth=overlay.querySelector("[data-view=auth]"), account=overlay.querySelector("[data-view=account]");
   let busy=false;
+  let adminLiveTimer=null;
   function say(msg,kind){notice.textContent=msg;notice.dataset.kind=kind||"info";notice.hidden=!msg;}
   function formShow(name){overlay.querySelectorAll("[data-form]").forEach(f=>f.hidden=f.dataset.form!==name);overlay.querySelectorAll("[data-tab]").forEach(b=>{const on=b.dataset.tab===name;b.classList.toggle("active",on);b.setAttribute("aria-selected",String(on));});say("");}
   function showAuth(name){auth.hidden=false;account.hidden=true;formShow(name||"login");launcher.dataset.signedIn="false";}
@@ -341,11 +343,14 @@
     }
   }
   function open(){
-    overlay.hidden=false;document.body.classList.add("k2id-lock-scroll");launcher.setAttribute("aria-expanded","true");
+    overlay.hidden=false;
+    if(adminLiveTimer)clearInterval(adminLiveTimer);
+    adminLiveTimer=setInterval(()=>{if(!overlay.hidden&&getToken())refresh().catch(()=>{});},15000);
+    document.body.classList.add("k2id-lock-scroll");launcher.setAttribute("aria-expanded","true");
     if(getToken())refresh().catch(()=>{clearToken();showAuth("login");});else showAuth("login");
     overlay.querySelector(".k2id-close").focus({preventScroll:true});
   }
-  function close(){overlay.hidden=true;document.body.classList.remove("k2id-lock-scroll");launcher.setAttribute("aria-expanded","false");launcher.focus({preventScroll:true});}
+  function close(){overlay.hidden=true;if(adminLiveTimer){clearInterval(adminLiveTimer);adminLiveTimer=null;}document.body.classList.remove("k2id-lock-scroll");launcher.setAttribute("aria-expanded","false");launcher.focus({preventScroll:true});}
   launcher.addEventListener("click",open);
   overlay.querySelector(".k2id-close").addEventListener("click",close);
   overlay.addEventListener("click",e=>{if(e.target===overlay)close();});
