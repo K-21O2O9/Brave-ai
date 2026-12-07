@@ -105,6 +105,7 @@
     "<form class='k2id-form' data-form='login'><h3>Welcome back</h3><label>Email address<input name='email' type='email' autocomplete='email' required maxlength='320' placeholder='you@example.com'></label><label>Password<input name='password' type='password' autocomplete='current-password' required minlength='12' maxlength='128'></label><button class='k2id-primary' type='submit'>Sign in</button><button class='k2id-link' type='button' data-action='forgot'>Forgot password?</button><button class='k2id-link' type='button' data-action='resend'>Resend verification email</button></form>",
     "<form class='k2id-form' data-form='register' hidden><h3>Create your Studio account</h3><p class='k2id-help'>Verify your email before signing in. Passwords must contain at least 12 characters.</p><label>Email address<input name='email' type='email' autocomplete='email' required maxlength='320' placeholder='you@example.com'></label><label>Password<input name='password' type='password' autocomplete='new-password' required minlength='12' maxlength='128'></label><label>Confirm password<input name='confirm' type='password' autocomplete='new-password' required minlength='12' maxlength='128'></label><button class='k2id-primary' type='submit'>Create account</button></form>",
     "<form class='k2id-form' data-form='forgot' hidden><h3>Reset your password</h3><p class='k2id-help'>We’ll send a time-limited reset link when an eligible account exists.</p><label>Email address<input name='email' type='email' autocomplete='email' required maxlength='320'></label><button class='k2id-primary' type='submit'>Send reset link</button><button class='k2id-link' type='button' data-action='back'>Back to sign in</button></form>",
+    "<form class='k2id-form' data-form='reset' hidden><h3>Choose a new password</h3><p class='k2id-help'>Use at least 12 characters. Your new password will replace the previous one.</p><label>New password<input name='password' type='password' autocomplete='new-password' required minlength='12' maxlength='128'></label><label>Confirm new password<input name='confirm' type='password' autocomplete='new-password' required minlength='12' maxlength='128'></label><button class='k2id-primary' type='submit'>Update password</button></form>",
     "<form class='k2id-form' data-form='resend' hidden><h3>Resend verification</h3><p class='k2id-help'>Enter the email address used to create your account.</p><label>Email address<input name='email' type='email' autocomplete='email' required maxlength='320'></label><button class='k2id-primary' type='submit'>Send verification email</button><button class='k2id-link' type='button' data-action='back'>Back to sign in</button></form>",
     "</section>",
     "<section class='k2id-account' data-view='account' hidden><div class='k2id-profile'><div class='k2id-avatar'>♤</div><div class='k2id-profile-copy'><strong data-email></strong><span>Verified Studio account</span></div><button class='k2id-quiet' type='button' data-action='logout'>Sign out</button></div>",
@@ -186,6 +187,10 @@
       }else if(type==="forgot"){
         await authRequest("/auth/v1/recover?redirect_to="+encodeURIComponent(location.origin),{email:v.email});
         form.reset();say("If an eligible account exists, a password-reset link will be sent.","success");
+      }else if(type==="reset"){
+        if(v.password!==v.confirm)throw new Error("The passwords do not match.");
+        await api("/auth/v1/user",{method:"PUT",json:{password:v.password}});
+        form.reset();await refresh();say("Your password has been updated successfully.","success");
       }else if(type==="resend"){
         await authRequest("/auth/v1/resend?redirect_to="+encodeURIComponent(location.origin),{type:"signup",email:v.email});
         form.reset();say("If an unverified account exists, a new verification email will be sent.","success");
@@ -290,4 +295,28 @@
     else if(a==="refresh"){b.disabled=true;try{await refresh();say("Your file list is up to date.","success");}catch(e){say(e.message,"error");}finally{b.disabled=false;}}
   }));
   overlay.querySelector("[data-upload]").addEventListener("change",e=>upload(e.target.files&&e.target.files[0]));
+  // Consume Supabase email-link credentials once and remove them from browser history.
+  const authFragment = new URLSearchParams(location.hash.startsWith("#") ? location.hash.slice(1) : "");
+  const redirectAccessToken = authFragment.get("access_token");
+  const redirectError = authFragment.get("error_description") || authFragment.get("error");
+  if (redirectAccessToken) {
+    setToken({
+      access_token: redirectAccessToken,
+      refresh_token: authFragment.get("refresh_token") || "",
+      expires_in: Number(authFragment.get("expires_in") || 3600),
+      expires_at: Number(authFragment.get("expires_at") || 0) || undefined
+    });
+    history.replaceState(null, "", location.pathname + location.search);
+    if (authFragment.get("type") === "recovery") {
+      showAuth("reset");
+      say("Your reset link is ready. Choose a new password to continue.", "success");
+    } else {
+      refresh().then(() => say("Your email has been verified. Your Studio account is ready.", "success"))
+        .catch(error => { clearToken(); showAuth("login"); say(error.message, "error"); });
+    }
+  } else if (redirectError) {
+    history.replaceState(null, "", location.pathname + location.search);
+    showAuth("login");
+    say(redirectError.replace(/\+/g, " "), "error");
+  }
 })();
