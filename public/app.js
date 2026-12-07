@@ -1021,9 +1021,20 @@ $('#kAdd').addEventListener('click',async()=>{
   }catch(error){toast(error.message,true);}
 });
 $('#kFile').addEventListener('change',async(event)=>{
-  const file=event.target.files?.[0];if(!file)return;if(file.size>4*1024*1024){toast('Knowledge text file must be 4 MB or smaller.',true);return;}
-  $('#kTitle').value=file.name.replace(/\.[^.]+$/,'');$('#kSource').value='file:'+file.name;$('#kContent').value=await file.text();event.target.value='';
-  toast('File loaded. Review it and add it to knowledge.');
+  const file=event.target.files?.[0];if(!file)return;
+  const button=$('#kAdd');const wasDisabled=button.disabled;button.disabled=true;
+  try {
+    const [item]=await extractAttachmentFiles([file],(message)=>toast(message),1);
+    $('#kTitle').value=file.name.replace(/\.[^.]+$/,'');
+    $('#kSource').value='file:'+file.name;
+    $('#kContent').value=item.content;
+    toast('Document extracted. Review the content and add it to knowledge.');
+  } catch(error) {
+    toast(error.message,true);
+  } finally {
+    event.target.value='';
+    button.disabled=wasDisabled;
+  }
 });
 let knowledgeSearchTimer;
 $('#kSearch').addEventListener('input',(event)=>{
