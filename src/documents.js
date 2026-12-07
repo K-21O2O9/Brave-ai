@@ -1,7 +1,13 @@
 import PDFDocument from 'pdfkit';
 
 function cleanMarkdown(markdown) {
-  return String(markdown || '')
+  // Keep URL underscores intact: emphasis stripping must not rewrite real links.
+  const urls = [];
+  const protectedText = String(markdown || '').replace(/https?:\/\/[^\s<>()]+/gi, (url) => {
+    urls.push(url);
+    return '\u0000U' + (urls.length - 1) + '\u0000';
+  });
+  const value = protectedText
     .replace(/```[a-z]*\n?/gi, '')
     .replace(/\*\*(.*?)\*\*/g, '$1')
     .replace(/__(.*?)__/g, '$1')
@@ -13,6 +19,7 @@ function cleanMarkdown(markdown) {
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+  return value.replace(/\u0000U(\d+)\u0000/g, (_, index) => urls[Number(index)] ?? '');
 }
 
 export function sendPdf(res, { title = 'K2-X Document', content = '' }) {

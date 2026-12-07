@@ -13,8 +13,10 @@ import {
   SHORT_DOCUMENT_MIN_WORDS,
   SHORT_DOCUMENT_MAX_WORDS,
   MAX_CORRECTION_ATTEMPTS,
+  RECOVERY_BLOCKING_CODES,
   runShortDocumentPipeline
 } from "./engine/document-pipeline.js";
+import { evaluateContentQuality, canonicalSubject } from "./engine/document-quality.js";
 
 const MODEL_TIERS = {
   lite: {
@@ -681,7 +683,8 @@ function parseDocumentBrief(rawTopic, rawInstructions) {
 
 function documentTitle(subject) {
   const value = String(subject || "Untitled document").replace(/\s+/g, " ").trim();
-  return value.replace(/(^|[\s(])([\p{L}])/gu, (_, prefix, letter) => prefix + letter.toLocaleUpperCase());
+  return value.replace(/(^|[\s(])([\p{L}])/gu, (_, prefix, letter) =>
+    prefix + (letter === letter.toLocaleLowerCase() ? letter.toLocaleUpperCase() : letter));
 }
 
 function stripReferenceTail(markdown) {
@@ -750,7 +753,7 @@ async function createDocumentInternal({
   const config = requireEngine();
   const rawTopic = String(topic || "").trim().slice(0, 1800);
   const parsedBrief = parseDocumentBrief(rawTopic, instructions);
-  const subject = parsedBrief.subject.slice(0, 1400);
+  let subject = parsedBrief.subject.slice(0, 1400);
   const extra = parsedBrief.instructions.slice(0, 2500);
   const targetWords = parsedBrief.targetWords;
   if (!subject) throw new Error("Describe the document you want to create.");
@@ -780,6 +783,7 @@ async function createDocumentInternal({
   report("Preparing online research and document plan…", 3);
   const research = await fetchResearch(subject + (extra ? " " + extra : ""), useInternet, report);
   const researchSources = (research.sources || []).slice(0, config === MODEL_TIERS.lite ? 4 : 8);
+  subject = canonicalSubject(subject, researchSources);
   const sourceContext = formatSourcesForPrompt(researchSources, config === MODEL_TIERS.lite ? 1500 : 5200);
   const brief = [
     "SUBJECT: " + subject,
@@ -811,6 +815,8 @@ async function createDocumentInternal({
       maxDraftTokens: draftTokens,
       maxRepairTokens: repairTokens,
       maxCorrections: MAX_CORRECTION_ATTEMPTS,
+      title,
+      polish: true,
       onProgress: (update) => report(update.message, update.progress, true)
     });
 
@@ -830,8 +836,19 @@ async function createDocumentInternal({
 
     const verifiedWords = countDocumentWords(pipelineResult.body);
     const exact = pipelineResult.status === "complete" && (!targetWords || verifiedWords === targetWords);
+    const blocking = pipelineResult.quality?.blocking || pipelineResult.blocking || [];
+    const unusableContent = blocking.some((code) => RECOVERY_BLOCKING_CODES.includes(code) || code === "subject-missing")
+      || blocking.includes("empty");
+    if (unusableContent) {
+      throw new Error(
+        "The selected local model did not produce a usable document about " + subject +
+        " (it repeated the brief or missed the subject). No document was exported. Try again, simplify the brief, or switch to a stronger model tier."
+      );
+    }
     const qualityReport = exact
-      ? "Word count verified: " + verifiedWords + " of " + targetWords + " words in the main body. The title and the reference list are excluded from that count." + (reviewNote ? " " + reviewNote.trim() : "")
+      ? "Verified: exactly " + verifiedWords + " of " + targetWords + " main-body words; the title, references and formatting are excluded. " +
+        "Content addresses the requested subject, uses document prose rather than prompt text, and satisfies the stated parameters." +
+        (reviewNote ? " " + reviewNote.trim() : "")
       : "K2-X could not satisfy all document requirements. Your draft has been preserved; the unresolved issues are listed below. " + pipelineResult.issues.join(" ") + (reviewNote ? " " + reviewNote.trim() : "");
     const content = "# " + (pipelineResult.title || title) + "\n\n" + pipelineResult.body + referenceList(researchSources);
     report(exact
@@ -931,7 +948,27 @@ async function createDocumentInternal({
       );
     }
   }
-  const mainContentIssues = draftQualityIssues(content, targetWords && targetWords > SHORT_DOCUMENT_MAX_WORDS && !longWordCountVerified ? null : targetWords);
+  const wordCheck = targetWords && targetWords > SHORT_DOCUMENT_MAX_WORDS && !longWordCountVerified ? null : targetWords;
+  const longQuality = evaluateContentQuality({
+    body: content,
+    title,
+    subject,
+    documentType,
+    targetWords: wordCheck,
+    instructions: extra,
+    promptFragments: [brief, depthConfig.guidance, extra]
+  });
+  const mainContentIssues = [
+    ...draftQualityIssues(content, wordCheck),
+    ...longQuality.issues
+  ];
+  const unusableLongContent = longQuality.blocking.some((code) => RECOVERY_BLOCKING_CODES.includes(code) || code === "subject-missing") || longQuality.blocking.includes("empty");
+  if (unusableLongContent) {
+    throw new Error(
+      "The selected local model did not produce a usable document about " + subject +
+      " (it repeated the brief or missed the subject). No document was exported. Try again, simplify the brief, or switch to a stronger model tier. " + longQuality.issues.join(" ")
+    );
+  }
   if (mainContentIssues.some((issue) => /placeholder|repeats a paragraph|too short/i.test(issue))) {
     throw new Error("K2-X rejected an incomplete or repetitive draft before export. " + mainContentIssues.join(" "));
   }

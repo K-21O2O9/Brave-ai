@@ -1,6 +1,7 @@
 import { generateWithAI } from './ai.js';
 import { countDocumentWords, reconcileWordCount, splitDocumentStructure } from '../public/engine/word-count.js';
-import { runShortDocumentPipeline, MAX_CORRECTION_ATTEMPTS } from '../public/engine/document-pipeline.js';
+import { runShortDocumentPipeline, MAX_CORRECTION_ATTEMPTS, buildStyleGuidance } from '../public/engine/document-pipeline.js';
+import { evaluateContentQuality } from '../public/engine/document-quality.js';
 
 const DEPTH = {
   concise: { sections: 5, words: 900, tokens: 3800 },
@@ -137,6 +138,8 @@ export async function generateDocument({
       model = generated.model || model;
       return generated.text;
     };
+    const title = subject.replace(/(^|[\s(])([\p{L}])/gu, (_, prefix, letter) =>
+      prefix + (letter === letter.toLowerCase() ? letter.toUpperCase() : letter));
     const result = await runShortDocumentPipeline({
       subject,
       documentType,
@@ -147,6 +150,8 @@ export async function generateDocument({
       format,
       sourceContext: context,
       researchAttempted: selectedSources.length > 0,
+      title,
+      polish: true,
       complete,
       maxDraftTokens: Math.min(1600, Math.max(500, Math.ceil(requestedWords * 2.5) + 180)),
       maxRepairTokens: Math.min(1800, Math.max(550, Math.ceil(requestedWords * 2.7) + 220)),
@@ -157,18 +162,18 @@ export async function generateDocument({
     const references = selectedSources.length
       ? `\n\n## References\n\n${selectedSources.map((source, index) => formatReference(source, index)).join('\n')}`
       : '';
-    const content = `# ${result.title || subject}\n\n${result.body}${references}`;
+    const content = `# ${result.title || title}\n\n${result.body}${references}`;
     const exact = result.status === 'complete' && countDocumentWords(content) === requestedWords;
-    await onProgress({ progress: 96, step: exact ? 'Exact word count verified' : 'Preserving draft with unresolved quality checks' });
+    await onProgress({ progress: 96, step: exact ? 'Content, parameters and exact word count verified' : 'Preserving draft with unresolved quality checks' });
     return {
-      title: result.title || subject,
+      title: result.title || title,
       content,
       format,
       provider,
       model,
-      outline: `# ${result.title || subject}\n\n## ${documentType}`,
+      outline: `# ${result.title || title}\n\n## ${documentType}`,
       qualityReport: exact
-        ? `Word count verified: exactly ${requestedWords} words in the main body. The title and references are excluded. Editorial validation passed.`
+        ? `Verified: exactly ${requestedWords} words in the main body. The title and references are excluded. Content addresses the requested subject, uses document prose rather than prompt text, and satisfies the stated parameters.`
         : `The document was preserved but could not satisfy every requirement. Actual main-body count: ${countDocumentWords(content)}. ${(result.issues || []).join(' ')}`,
       sourceCount: selectedSources.length,
       reviewStatus: exact ? 'exact-word-count-and-editorial-validation-passed' : 'incomplete-review-requires-user-check',
@@ -263,6 +268,21 @@ export async function generateDocument({
         ' words; exactly ' + requestedLongCount + ' were requested. The draft was preserved without meaningless filler.'
       );
       if (bestExpandedBody) content = `# ${title}\n\n${bestExpandedBody}${referenceBlock}`;
+    }
+  }
+
+  const contentQuality = evaluateContentQuality({
+    body: splitDocumentStructure(content).body,
+    title,
+    subject,
+    documentType,
+    targetWords: requestedLongCount >= 651 && requestedLongCount <= 5000 ? requestedLongCount : null,
+    instructions,
+    promptFragments: [brief, buildStyleGuidance(documentType, audience), instructions],
+  });
+  if (!contentQuality.acceptable) {
+    for (const issue of contentQuality.issues) {
+      if (!wordCountIssues.includes(issue)) wordCountIssues.push(issue);
     }
   }
 

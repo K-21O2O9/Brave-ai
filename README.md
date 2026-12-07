@@ -8,6 +8,9 @@ K2-X is a document-production and document-editing system by K210209♤ Studios.
 
 ### Document creation
 - Multi-stage production: plan the structure, draft sections in batches, then run an editorial review.
+- Content validation before completion: the draft must discuss the requested subject, carry a real subject title, use document prose (not the brief or prompt text), and satisfy explicit parameters such as lists, tables, headings, paragraph counts and a requested title.
+- A prompt-echo draft is rejected even when it happens to match the requested word count exactly; K2-X regenerates it from a clean instruction instead of exporting it.
+- A guarded final polish pass is applied only when it keeps the exact word count and still passes every content and parameter check.
 - Concise, standard, detailed and comprehensive depth settings.
 - Audience- and document-type-aware writing for reports, research papers, technical documentation, essays, business plans, case studies, manuals, study notes, proposals and more.
 - Uses relevant excerpts from connected K2-X knowledge where the topic matches.
@@ -93,6 +96,8 @@ Run the deterministic intent and PDF tests with:
 ```bash
 npm test
 ```
+
+The deterministic suite also covers content quality: prompt-echo rejection, subject coverage, prompt-derived or unrelated titles, explicit list/table/title parameters, the exact reported 50-word failure, guarded final polish, PDF/DOCX URL fidelity and table rendering.
 
 The database smoke test is skipped unless `TEST_DATABASE_URL` points to a separate disposable Neon test branch. Never use the production database for smoke tests.
 

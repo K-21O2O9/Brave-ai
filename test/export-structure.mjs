@@ -87,6 +87,23 @@ const plainPdf = await renderPdf(sendProfessionalPdf, { title: 'Single-page repo
 assert.equal(plainPdf.pages, 1, 'a document without references must not gain a reference page');
 console.log('  ✓ no empty references page when none exist');
 
+// C2. Reference URLs keep their underscores (emphasis stripping must not rewrite links).
+const urlContent = '# Pikachu\n\n' + BODY + '\n\n## References\n\n[1] List of Pokémon films. https://en.wikipedia.org/wiki/List_of_Pok%C3%A9mon_films';
+const urlPdf = await renderPdf(sendProfessionalPdf, { title: 'Pikachu', content: urlContent });
+assert.match(urlPdf.text, /List_of_/);
+assert.doesNotMatch(urlPdf.text, /ListofPok/);
+console.log('  ✓ reference URL underscores survive PDF rendering');
+
+// C3. Markdown tables render as a real table, not raw pipe characters.
+const tableContent = '# Pikachu\n\n' + BODY +
+  '\n\n| Attribute | Value |\n| --- | --- |\n| Type | Electric |\n| Debut | 1996 |';
+const tablePdf = await renderPdf(sendProfessionalPdf, { title: 'Pikachu', content: tableContent });
+assert.match(tablePdf.text, /Attribute/);
+assert.match(tablePdf.text, /Electric/);
+assert.match(tablePdf.text, /1996/);
+assert.doesNotMatch(tablePdf.text, /\|\s*---/);
+console.log('  ✓ Markdown tables render as formatted PDF tables');
+
 // D. The basic PDF export still produces a valid PDF.
 const basicPdf = await renderPdf(sendPdf, { title: 'Carrots', content: '# Carrots\n\n## Introduction\nCarrots are root vegetables.' });
 assert.ok(basicPdf.size > 500);
@@ -120,5 +137,18 @@ const referenceHeadingPosition = documentXml.indexOf('References and source note
 assert.ok(pageBreakPosition >= 0, 'DOCX must include a page break before the reference block');
 assert.ok(referenceHeadingPosition > pageBreakPosition, 'reference heading must follow the explicit page break');
 console.log('  ✓ DOCX references begin on a dedicated final page, including extended heading variants');
+
+// G. DOCX keeps URL underscores and emits a table structure.
+const structuredDocx = {
+  status(code) { this.statusCode = code; return this; },
+  setHeader() { return this; },
+  send(buffer) { this.body = buffer; return this; },
+};
+await sendDocx(structuredDocx, { title: 'Pikachu', content: tableContent + '\n\n' + urlContent });
+const structuredXml = readZipEntry(structuredDocx.body, 'word/document.xml');
+assert.match(structuredXml, /List_of_Pok/);
+assert.match(structuredXml, /<w:tbl>/);
+assert.match(structuredXml, /Electric/);
+console.log('  ✓ DOCX preserves URL underscores and renders tables');
 
 console.log('All export-structure tests passed.');

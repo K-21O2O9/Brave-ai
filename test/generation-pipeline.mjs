@@ -17,7 +17,9 @@ const BANK = (
 
 function bodyOf(count) {
   const words = [];
-  for (let i = 0; i < count; i++) words.push(BANK[i % BANK.length]);
+  for (let i = 0; i < count; i++) {
+    words.push(BANK[i % BANK.length] + ((i + 1) % 12 === 0 && i < count - 1 ? '.' : ''));
+  }
   return words.join(' ') + '.';
 }
 
@@ -26,13 +28,20 @@ function documentOf(count) {
 }
 
 /** Deterministic mock model: drafts and corrections follow a scripted word-count plan. */
-function mockModel({ drafts = [], corrections = [] } = {}) {
+function mockModel({ drafts = [], corrections = [], polish = [] } = {}) {
   const calls = [];
   let draftIndex = 0;
   let correctionIndex = 0;
+  let polishIndex = 0;
   const complete = async (system, user, maxTokens, temperature) => {
     calls.push({ system, user, maxTokens, temperature });
     const isCorrection = /CURRENT DRAFT/.test(user);
+    const isPolish = /DOCUMENT TO POLISH/.test(user);
+    if (isPolish && polish.length) {
+      const step = polish[Math.min(polishIndex, polish.length - 1)];
+      polishIndex += 1;
+      return typeof step === 'function' ? step(user) : step;
+    }
     if (isCorrection) {
       const step = corrections[Math.min(correctionIndex, corrections.length - 1)];
       correctionIndex += 1;
@@ -134,7 +143,7 @@ async function pipeline(options, extra = {}) {
   assert.equal(preserved.status, 'complete');
   assert.equal(preserved.wordCount, 30, 'the original draft is trimmed deterministically, never lost');
   assert.equal(preserved.reconciled, true);
-  assert.ok(preserved.corrections.every((entry) => entry.empty === true));
+  assert.ok(preserved.corrections.filter((entry) => entry.attempt !== 'polish').every((entry) => entry.empty === true));
   console.log('  ✓ empty correction keeps the previous draft and reconciles it');
 }
 
@@ -147,14 +156,14 @@ async function pipeline(options, extra = {}) {
   const result = await pipeline({}, { complete: placeholder });
   assert.equal(result.status, 'complete');
   assert.equal(result.wordCount, 30);
-  assert.equal(placeholder.correctionCalls().length, 1);
+  assert.ok(result.corrections.some((entry) => entry.recovery), 'placeholder draft is rewritten, not exported');
   console.log('  ✓ placeholder language corrected');
 
   const duplicate = 'Pikachu stores electricity in its cheek pouches and releases powerful electric attacks when threatened by danger. '.repeat(2);
   const duplicated = mockModel({ drafts: ['# Pikachu\n\n' + duplicate], corrections: [documentOf(30)] });
   const duplicateResult = await pipeline({}, { complete: duplicated });
   assert.equal(duplicateResult.status, 'complete');
-  assert.ok(duplicated.correctionCalls().length >= 1);
+  assert.ok(duplicateResult.corrections.length >= 1);
   console.log('  ✓ duplicated paragraph corrected');
 
   const truncated = mockModel({
@@ -286,6 +295,59 @@ async function pipeline(options, extra = {}) {
   tracker.update('validating', 'b', 0);
   assert.ok(tracker.percent >= 50);
   console.log('  ✓ validation uses the canonical counter');
+}
+
+// O. The reported failure: a 50-word draft that echoes the brief is not accepted.
+const REPORTED_ECHO =
+  'MAIN BODY WORD COUNT: EXACTLY 50 words. The title and any reference list are not part of this count. ' +
+  'Write a structured, factual report: state the subject plainly, support each claim with specific information, ' +
+  'and progress from context to meaning. No generic opening line about the importance of the topic.';
+{
+  const recovered = mockModel({ drafts: [REPORTED_ECHO, documentOf(50)], corrections: [documentOf(50)] });
+  const result = await pipeline({ targetWords: 50 }, { complete: recovered });
+  assert.equal(result.status, 'complete');
+  assert.equal(result.wordCount, 50);
+  assert.ok(result.corrections.some((entry) => entry.recovery && /prompt-echo/.test(entry.reason || '')), 'the echoed draft is recovered');
+  assert.match(result.body, /Pikachu/);
+  assert.doesNotMatch(result.body, /MAIN BODY WORD COUNT|generic opening line/);
+  console.log('  ✓ exact-length prompt echo is rejected and rewritten');
+}
+
+// P. If recovery also fails, the echo is never reported as complete.
+{
+  const stuck = mockModel({ drafts: [REPORTED_ECHO], corrections: [REPORTED_ECHO] });
+  const result = await pipeline({ targetWords: 50 }, { complete: stuck });
+  assert.equal(result.status, 'incomplete');
+  assert.ok(result.blocking.includes('prompt-echo'));
+  console.log('  ✓ an unrecovered prompt echo is reported incomplete, never exported as complete');
+}
+
+// Q. The final polish pass is accepted only when it still passes every check.
+{
+  const accepted = mockModel({ drafts: [documentOf(30)], polish: [documentOf(30)] });
+  const result = await pipeline({}, { complete: accepted, polish: true });
+  assert.equal(result.status, 'complete');
+  const polishEntry = result.corrections.find((entry) => entry.attempt === 'polish');
+  assert.ok(polishEntry && polishEntry.accepted === true, 'polish pass should be accepted');
+
+  const rejected = mockModel({ drafts: [documentOf(30)], polish: [REPORTED_ECHO] });
+  const kept = await pipeline({ targetWords: 30 }, { complete: rejected, polish: true });
+  assert.equal(kept.status, 'complete');
+  const rejectedEntry = kept.corrections.find((entry) => entry.attempt === 'polish');
+  assert.equal(rejectedEntry.accepted, false);
+  assert.match(kept.body, /Pikachu/);
+  console.log('  ✓ final polish is guarded by the same content and word-count checks');
+}
+
+// R. Explicit user parameters are enforced in the real pipeline loop.
+{
+  const bulleted = documentOf(30) + '\n\n- Yellow fur\n- Electric attacks';
+  const complete = mockModel({ drafts: [bulleted, documentOf(30)], corrections: [documentOf(30)] });
+  const result = await pipeline({ targetWords: null, instructions: 'Do not use bullet points.' }, { complete });
+  assert.equal(result.status, 'complete');
+  assert.ok(result.corrections.some((entry) => entry.recovery || entry.attempt > 0), 'a parameter violation triggers a rewrite or correction');
+  assert.doesNotMatch(result.body, /^- /m);
+  console.log('  ✓ a forbidden bullet list is corrected before completion');
 }
 
 console.log('All generation-pipeline tests passed.');

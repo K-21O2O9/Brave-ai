@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { Document, Packer, Paragraph, TextRun, HeadingLevel, Footer, AlignmentType } from 'docx';
+import { Document, Packer, Paragraph, TextRun, HeadingLevel, Footer, AlignmentType, Table, TableRow, TableCell, WidthType } from 'docx';
 import { REFERENCE_HEADING_PATTERN } from '../public/engine/word-count.js';
 
 const MAX_CONTENT = 150000;
@@ -33,9 +33,27 @@ function normaliseHeading(value) {
 }
 
 function stripInline(text) {
-  return String(text).replace(/\*\*(.*?)\*\*/g, '$1').replace(/__(.*?)__/g, '$1')
+  // Protect URLs and inline code first: emphasis rules must never remove the
+  // underscores that are part of a real link (for example List_of_Pokémon_films).
+  const protectedParts = [];
+  const protect = (value) => {
+    protectedParts.push(value);
+    return '\u0000K2X' + (protectedParts.length - 1) + '\u0000';
+  };
+  let value = String(text)
+    .replace(/https?:\/\/[^\s<>()]+/gi, (url) => protect(url))
+    .replace(/\x60([^\x60]+)\x60/g, (_, code) => protect(code));
+  value = value.replace(/\*\*(.*?)\*\*/g, '$1').replace(/__(.*?)__/g, '$1')
     .replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '$1').replace(/_([^_]+)_/g, '$1')
-    .replace(/\x60([^\x60]+)\x60/g, '$1').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+  return value.replace(/\u0000K2X(\d+)\u0000/g, (_, index) => protectedParts[Number(index)] ?? '');
+}
+
+const TABLE_ROW = /^\s*\|.*\|\s*$/;
+const TABLE_SEPARATOR = /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$/;
+
+function tableRowCells(line) {
+  return String(line).trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
 }
 
 export function sendPdf(res, { title = 'K2-X Document', content = '' }) {
@@ -63,45 +81,82 @@ export function sendPdf(res, { title = 'K2-X Document', content = '' }) {
   const { mainLines, referenceLines } = splitReferenceBlock(content);
   let mainHasContent = false;
   let skippedDuplicateTitle = false;
+  const renderTable = (rows) => {
+    if (!rows.length) return;
+    const columns = Math.max(...rows.map((row) => row.length));
+    const usable = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+    const columnWidth = usable / columns;
+    const startX = doc.page.margins.left;
+    rows.forEach((row, rowIndex) => {
+      if (doc.y > doc.page.height - doc.page.margins.bottom - 60) doc.addPage();
+      const y = doc.y;
+      let height = 0;
+      for (let column = 0; column < columns; column++) {
+        const cell = stripInline(row[column] || '');
+        const width = Math.max(24, columnWidth - 8);
+        doc.font(rowIndex === 0 ? 'Helvetica-Bold' : 'Helvetica').fontSize(9).fillColor('#292329');
+        doc.text(cell, startX + column * columnWidth, y, { width, lineGap: 1 });
+        height = Math.max(height, doc.heightOfString(cell, { width, lineGap: 1 }));
+      }
+      doc.y = y + height + 5;
+      if (rowIndex === 0) {
+        doc.moveTo(startX, doc.y - 2).lineTo(startX + usable, doc.y - 2).lineWidth(0.5).strokeColor('#D9C9D0').stroke();
+        doc.moveDown(0.2);
+      }
+    });
+    doc.moveDown(0.4);
+  };
   const renderLines = (lines, isReferences = false) => {
-    for (const raw of lines) {
-      const line = raw.trimEnd();
-    if (!line.trim()) { doc.moveDown(0.48); continue; }
-    const heading = /^(#{1,3})\s+(.+)$/.exec(line);
-    const bullet = /^\s*[-*+]\s+(.+)$/.exec(line);
-    const numbered = /^\s*\d+[.)]\s+(.+)$/.exec(line);
-    const quote = /^>\s?(.*)$/.exec(line);
-    const code = /^\s{4}(.*)$/.exec(line);
-    if (heading) {
-      const level = heading[1].length;
-      if (!isReferences && !skippedDuplicateTitle && level === 1 && normaliseHeading(heading[2]) === normaliseHeading(name)) {
-        skippedDuplicateTitle = true;
+    for (let index = 0; index < lines.length; index++) {
+      const line = lines[index].trimEnd();
+      if (!line.trim()) { doc.moveDown(0.48); continue; }
+      if (TABLE_ROW.test(line) && TABLE_SEPARATOR.test(lines[index + 1] || '')) {
+        if (!isReferences) mainHasContent = true;
+        const rows = [];
+        let cursor = index;
+        while (cursor < lines.length && TABLE_ROW.test(lines[cursor].trimEnd())) {
+          if (!TABLE_SEPARATOR.test(lines[cursor].trimEnd())) rows.push(tableRowCells(lines[cursor]));
+          cursor += 1;
+        }
+        renderTable(rows);
+        index = cursor - 1;
         continue;
       }
-      if (!isReferences) mainHasContent = true;
-      doc.moveDown(level === 1 ? 0.8 : 0.5);
-      doc.font('Helvetica-Bold').fontSize(level === 1 ? 19 : level === 2 ? 14 : 11.5)
-        .fillColor(level === 1 ? '#8F1232' : '#5E172D')
-        .text(stripInline(heading[2]), { lineGap: 2, paragraphGap: 4, keepWithNext: true });
-      doc.moveDown(0.2);
-    } else if (bullet || numbered) {
-      if (!isReferences) mainHasContent = true;
-      const text = stripInline((bullet || numbered)[1]);
-      doc.font('Helvetica').fontSize(10.2).fillColor('#292329')
-        .text(`•  ${text}`, { indent: 10, hanging: 4, lineGap: 2, paragraphGap: 3 });
-    } else if (quote) {
-      if (!isReferences) mainHasContent = true;
-      doc.font('Helvetica-Oblique').fontSize(10).fillColor('#5F5660')
-        .text(stripInline(quote[1]), { indent: 18, width: 450, lineGap: 3 });
-    } else if (code) {
-      if (!isReferences) mainHasContent = true;
-      doc.font('Courier').fontSize(8.5).fillColor('#3E2630')
-        .text(code[1], { indent: 12, lineGap: 2 });
-    } else {
-      if (!isReferences && line.trim()) mainHasContent = true;
-      doc.font('Helvetica').fontSize(10.2).fillColor('#292329')
-        .text(stripInline(line), { lineGap: 3.2, paragraphGap: 5, align: 'left' });
-    }
+      const heading = /^(#{1,3})\s+(.+)$/.exec(line);
+      const bullet = /^\s*[-*+]\s+(.+)$/.exec(line);
+      const numbered = /^\s*\d+[.)]\s+(.+)$/.exec(line);
+      const quote = /^>\s?(.*)$/.exec(line);
+      const code = /^\s{4}(.*)$/.exec(line);
+      if (heading) {
+        const level = heading[1].length;
+        if (!isReferences && !skippedDuplicateTitle && level === 1 && normaliseHeading(heading[2]) === normaliseHeading(name)) {
+          skippedDuplicateTitle = true;
+          continue;
+        }
+        if (!isReferences) mainHasContent = true;
+        doc.moveDown(level === 1 ? 0.8 : 0.5);
+        doc.font('Helvetica-Bold').fontSize(level === 1 ? 19 : level === 2 ? 14 : 11.5)
+          .fillColor(level === 1 ? '#8F1232' : '#5E172D')
+          .text(stripInline(heading[2]), { lineGap: 2, paragraphGap: 4, keepWithNext: true });
+        doc.moveDown(0.2);
+      } else if (bullet || numbered) {
+        if (!isReferences) mainHasContent = true;
+        const text = stripInline((bullet || numbered)[1]);
+        doc.font('Helvetica').fontSize(10.2).fillColor('#292329')
+          .text(`•  ${text}`, { indent: 10, hanging: 4, lineGap: 2, paragraphGap: 3 });
+      } else if (quote) {
+        if (!isReferences) mainHasContent = true;
+        doc.font('Helvetica-Oblique').fontSize(10).fillColor('#5F5660')
+          .text(stripInline(quote[1]), { indent: 18, width: 450, lineGap: 3 });
+      } else if (code) {
+        if (!isReferences) mainHasContent = true;
+        doc.font('Courier').fontSize(8.5).fillColor('#3E2630')
+          .text(code[1], { indent: 12, lineGap: 2 });
+      } else {
+        if (!isReferences && line.trim()) mainHasContent = true;
+        doc.font('Helvetica').fontSize(10.2).fillColor('#292329')
+          .text(stripInline(line), { lineGap: 3.2, paragraphGap: 5, align: 'left' });
+      }
     }
   };
 
@@ -144,10 +199,34 @@ export async function sendDocx(res, { title = 'K2-X Document', content = '' }) {
   let skippedDuplicateTitle = false;
   const appendLines = (sourceLines, isReferenceBlock = false) => {
     let firstReferenceParagraph = isReferenceBlock;
-    for (const line of sourceLines) {
+    for (let index = 0; index < sourceLines.length; index++) {
+      const line = sourceLines[index];
       const value = line.trim();
       if (!value) {
         children.push(new Paragraph({ text: '' }));
+        continue;
+      }
+      if (TABLE_ROW.test(value) && TABLE_SEPARATOR.test((sourceLines[index + 1] || '').trim())) {
+        const rows = [];
+        let cursor = index;
+        while (cursor < sourceLines.length && TABLE_ROW.test(sourceLines[cursor].trim())) {
+          if (!TABLE_SEPARATOR.test(sourceLines[cursor].trim())) rows.push(tableRowCells(sourceLines[cursor]));
+          cursor += 1;
+        }
+        if (firstReferenceParagraph) children.push(new Paragraph({ pageBreakBefore: true, text: '' }));
+        firstReferenceParagraph = false;
+        children.push(new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          rows: rows.map((cells, rowIndex) => new TableRow({
+            children: cells.map((cell) => new TableCell({
+              children: [new Paragraph({
+                children: [new TextRun({ text: stripInline(cell), bold: rowIndex === 0, size: 18 })],
+                spacing: { after: 40 },
+              })],
+            })),
+          })),
+        }));
+        index = cursor - 1;
         continue;
       }
       const heading = /^(#{1,3})\s+(.+)$/.exec(value);
