@@ -158,11 +158,12 @@ function killAI() {
   progressPort = null;
   $("localAiUnload").disabled = true;
   $("localAiRun").disabled = true;
-  $("localAiLoad").disabled = false;
+  $("localAiLoad").disabled = !navigator.gpu;
   $("localAiBadge").textContent = "Local AI · stopped";
   $("localAiBadge").classList.remove("is-error");
   setProgress(0, "Stopped safely. Model deactivated and GPU worker terminated.");
-  setStatus("Stopped safely. Activate a model again when you are ready.");
+  setStatus("Stopped safely. Activate a local model or explicitly start a supported server-side document task again.");
+  refreshRunAvailability();
   syncKillButton();
 }
 
@@ -338,6 +339,33 @@ function inspectDevice() {
   );
 }
 
+async function refreshRunAvailability() {
+  const runButton = $("localAiRun");
+  if (!runButton || engine || loading || generating) return;
+  let serverReady = false;
+  try {
+    const health = await window.K2XApp?.api?.("/api/health");
+    serverReady = Boolean(health?.ai?.ready);
+  } catch (error) {
+    console.warn("K2-X server AI availability check failed:", error);
+  }
+  if (engine || loading || generating) return;
+  if (serverReady) {
+    runButton.disabled = false;
+    runButton.textContent = "Run with K2-X server AI";
+    if (!navigator.gpu) {
+      setStatus("Local WebGPU is unavailable. Server-side AI is ready for document creation, editing, analysis and comparison.");
+    }
+  } else if (!navigator.gpu) {
+    runButton.disabled = true;
+    runButton.textContent = "AI unavailable in this browser";
+    setStatus("This browser has no WebGPU support and no server-side AI provider is configured. Configure Gemini or Groq on the K2-X server, or use a compatible WebGPU browser.", true);
+  } else {
+    runButton.disabled = true;
+    runButton.textContent = "Activate a model first";
+  }
+}
+
 async function releaseEngine() {
   if (engine) {
     try {
@@ -500,7 +528,9 @@ async function loadSelectedModel() {
       $("localAiLoad").disabled = !navigator.gpu;
       $("localAiUnload").disabled = !engine;
       $("localAiRun").disabled = !engine || generating;
+      $("localAiRun").textContent = engine ? "Run local AI" : "Checking available AI…";
       setStatus(activeTier ? MODEL_TIERS[activeTier].label + " active · ready" : "Local AI is not loaded.");
+      if (!engine) refreshRunAvailability();
       syncKillButton();
     }
   }
@@ -1202,7 +1232,12 @@ async function runLocalTask() {
     showMessage(error.message || "Local document operation failed.", true);
   } finally {
     generating = false;
-    $("localAiRun").disabled = !engine;
+    if (engine) {
+      $("localAiRun").disabled = false;
+      $("localAiRun").textContent = "Run local AI";
+    } else {
+      refreshRunAvailability();
+    }
     syncKillButton();
   }
 }
@@ -1282,6 +1317,7 @@ async function unloadSelectedModel() {
   $("localAiUnload").disabled = true;
   $("localAiRun").disabled = true;
   showMessage("Model unloaded from memory. Its cached files can be reused in this browser.");
+  refreshRunAvailability();
 }
 
 async function initialiseLocalAI() {
@@ -1311,6 +1347,7 @@ async function initialiseLocalAI() {
   await requestPersistentStorage();
   await refreshCacheStatus($("localAiTier").value);
   inspectDevice();
+  await refreshRunAvailability();
 }
 
 window.K2XLocalAI = Object.freeze({
