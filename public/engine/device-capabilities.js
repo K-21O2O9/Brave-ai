@@ -1,27 +1,82 @@
 /**
  * Runtime capability detection for K2-X local inference.
- * Feature detection is used instead of browser-name sniffing. Device-memory
- * reports are coarse hints, not guarantees of available GPU memory.
+ * Browser feature flags are only preliminary signals. WebGPU must return a
+ * real adapter before a local model can be activated.
  */
 export function inspectDeviceCapabilities(navigatorLike = globalThis.navigator, environment = globalThis) {
   const reportedMemory = Number(navigatorLike?.deviceMemory);
   return {
-    webgpu: Boolean(navigatorLike?.gpu),
+    webgpu: typeof navigatorLike?.gpu?.requestAdapter === 'function',
     workers: typeof environment?.Worker === 'function',
     messageChannel: typeof environment?.MessageChannel === 'function',
     webAssembly: typeof environment?.WebAssembly !== 'undefined',
     storage: Boolean(navigatorLike?.storage),
+    secureContext: environment?.isSecureContext !== false,
     deviceMemoryGB: Number.isFinite(reportedMemory) && reportedMemory > 0 ? reportedMemory : null,
   };
 }
 
 /**
+ * Ask the browser for a real adapter. navigator.gpu can exist even when the
+ * browser cannot create an adapter (blocked GPU, unsupported device/driver,
+ * iframe policy, or disabled hardware acceleration).
+ */
+export async function probeWebGPUAdapter(
+  navigatorLike = globalThis.navigator,
+  environment = globalThis,
+  { timeoutMs = 6000, powerPreference = 'low-power' } = {}
+) {
+  const capabilities = inspectDeviceCapabilities(navigatorLike, environment);
+  if (!capabilities.secureContext) {
+    return { available: false, adapter: null, features: [], reason: 'WebGPU requires HTTPS or another secure context.' };
+  }
+  if (!capabilities.webgpu) {
+    return { available: false, adapter: null, features: [], reason: 'This browser does not expose the WebGPU API.' };
+  }
+
+  let timer;
+  try {
+    const request = navigatorLike.gpu.requestAdapter({ powerPreference });
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('GPU adapter detection timed out.')), Math.max(500, timeoutMs));
+    });
+    const adapter = await Promise.race([request, timeout]);
+    if (!adapter) {
+      return {
+        available: false,
+        adapter: null,
+        features: [],
+        reason: 'The browser exposes WebGPU, but it could not create a compatible GPU adapter. Hardware acceleration may be disabled or blocked by browser or iframe policy.',
+      };
+    }
+    return {
+      available: true,
+      adapter,
+      features: Array.from(adapter.features || []),
+      reason: '',
+    };
+  } catch (error) {
+    return {
+      available: false,
+      adapter: null,
+      features: [],
+      reason: error?.message || 'The browser could not initialise WebGPU.',
+    };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/**
  * Recommend a safe first choice. Unknown memory is treated conservatively:
- * recommend Lite, but leave explicit selection to the user and actual GPU checks.
+ * recommend Lite, but leave actual GPU feature and memory checks to activation.
  */
 export function recommendModelTier(capabilities = {}) {
   if (!capabilities.webgpu) {
     return { tier: null, reason: 'This browser does not expose WebGPU; local WebLLM inference is unavailable.' };
+  }
+  if (capabilities.webgpuAdapterAvailable === false) {
+    return { tier: null, reason: capabilities.webgpuReason || 'No usable WebGPU adapter was detected; use the configured server AI fallback.' };
   }
   if (capabilities.workers === false) {
     return { tier: null, reason: 'This browser cannot create Web Workers required for local inference.' };
@@ -48,6 +103,9 @@ export function recommendModelTier(capabilities = {}) {
 /** Return a user-facing compatibility explanation for a selected local model. */
 export function modelTierWarning(tier, capabilities = {}) {
   if (!capabilities.webgpu) return 'Local models require WebGPU in this browser.';
+  if (capabilities.webgpuAdapterAvailable === false) {
+    return capabilities.webgpuReason || 'This browser did not provide a usable WebGPU adapter.';
+  }
   if (capabilities.workers === false) return 'Local models require Web Workers in this browser.';
   if (capabilities.webAssembly === false) return 'Local models require WebAssembly in this browser.';
   const memory = Number(capabilities.deviceMemoryGB);
