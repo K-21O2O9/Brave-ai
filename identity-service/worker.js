@@ -314,29 +314,77 @@ async function handleAuth(path, request, env, url) {
     const password = String(body.password || "");
     if (!validEmail(email)) return json(request, env, { error: "Enter a valid email address." }, 400);
     if (password.length < 12 || password.length > 128) return json(request, env, { error: "Use a password between 12 and 128 characters." }, 400);
+
     const isAdminRegistration = email === ADMIN_EMAIL;
+    let claimedAdminId = "";
     if (isAdminRegistration) {
-      if (!env.ADMIN_BOOTSTRAP_SECRET) return json(request, env, { error: "Administrator setup is not ready. Set the ADMIN_BOOTSTRAP_SECRET Worker secret first.", code: "ADMIN_SETUP_REQUIRED" }, 503);
+      if (!env.ADMIN_BOOTSTRAP_SECRET) return json(request, env, {
+        error: "Administrator setup is not ready. Set the ADMIN_BOOTSTRAP_SECRET Worker secret first.",
+        code: "ADMIN_SETUP_REQUIRED"
+      }, 503);
+      if (!safeEqual(String(body.adminBootstrapKey || ""), env.ADMIN_BOOTSTRAP_SECRET)) {
+        return json(request, env, { error: "The administrator setup key is incorrect." }, 403);
+      }
       const claimed = await env.DB.prepare("SELECT setting_value FROM platform_settings WHERE setting_key='admin_user_id'").first();
-      if (claimed?.setting_value) return json(request, env, { error: "The administrator account has already been claimed. Sign in to the existing administrator account.", code: "ADMIN_ALREADY_CLAIMED" }, 409);
-      if (!safeEqual(String(body.adminBootstrapKey || ""), env.ADMIN_BOOTSTRAP_SECRET)) return json(request, env, { error: "The administrator setup key is incorrect." }, 403);
+      claimedAdminId = String(claimed?.setting_value || "");
     }
+
     const exists = await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE LIMIT 1").bind(email).first();
-    if (exists) return json(request, env, { error: "An account with this email already exists. Sign in instead." }, 409);
-    const user = { id: crypto.randomUUID(), email };
     const now = nowSeconds();
     const passwordHash = await hashPassword(password);
+
+    if (exists) {
+      if (!isAdminRegistration) return json(request, env, { error: "An account with this email already exists. Sign in instead." }, 409);
+      if (claimedAdminId && claimedAdminId !== exists.id) {
+        return json(request, env, { error: "The administrator identity is already pinned to a different account. Contact the service maintainer for recovery." }, 409);
+      }
+      try {
+        await env.DB.batch([
+          env.DB.prepare("UPDATE users SET password_hash=?,email_verified=1,verified_at=?,status='active' WHERE id=?")
+            .bind(passwordHash, now, exists.id),
+          env.DB.prepare("INSERT OR IGNORE INTO storage_accounts(user_id,quota_bytes,used_bytes,created_at,updated_at) VALUES(?,?,0,?,?)")
+            .bind(exists.id, USER_QUOTA, now, now),
+          env.DB.prepare("INSERT INTO platform_settings(setting_key,setting_value,updated_at) VALUES('admin_user_id',?,?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=excluded.updated_at")
+            .bind(exists.id, now),
+          env.DB.prepare("DELETE FROM user_sessions WHERE user_id=?").bind(exists.id)
+        ]);
+      } catch {
+        return json(request, env, { error: "The administrator account could not be securely provisioned. Try again." }, 500);
+      }
+      return json(request, env, {
+        ok: true,
+        isAdmin: true,
+        message: "Administrator account credentials updated and owner access provisioned. Sign in with your new password."
+      }, 200);
+    }
+
+    const user = { id: crypto.randomUUID(), email };
     const statements = [
-      env.DB.prepare("INSERT INTO users(id,email,password_hash,email_verified,status,created_at,verified_at) VALUES(?,?,?,1,'active',?,?)").bind(user.id, user.email, passwordHash, now, now),
-      env.DB.prepare("INSERT OR IGNORE INTO storage_accounts(user_id,quota_bytes,used_bytes,created_at,updated_at) VALUES(?,?,0,?,?)").bind(user.id, USER_QUOTA, now, now)
+      env.DB.prepare("INSERT INTO users(id,email,password_hash,email_verified,status,created_at,verified_at) VALUES(?,?,?,1,'active',?,?)")
+        .bind(user.id, user.email, passwordHash, now, now),
+      env.DB.prepare("INSERT OR IGNORE INTO storage_accounts(user_id,quota_bytes,used_bytes,created_at,updated_at) VALUES(?,?,0,?,?)")
+        .bind(user.id, USER_QUOTA, now, now)
     ];
-    if (isAdminRegistration) statements.push(env.DB.prepare("INSERT OR IGNORE INTO platform_settings(setting_key,setting_value,updated_at) VALUES('admin_user_id',?,?)").bind(user.id, now));
-    try { await env.DB.batch(statements); }
-    catch { return json(request, env, { error: "The account could not be created. Check the details and try again." }, 409); }
+    if (isAdminRegistration) {
+      if (claimedAdminId) {
+        const pinnedAccount = await env.DB.prepare("SELECT id,email FROM users WHERE id=? LIMIT 1").bind(claimedAdminId).first();
+        if (pinnedAccount) return json(request, env, { error: "The administrator identity is already pinned to another account. Contact the service maintainer for recovery." }, 409);
+      }
+      statements.push(env.DB.prepare(
+        "INSERT INTO platform_settings(setting_key,setting_value,updated_at) VALUES('admin_user_id',?,?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=excluded.updated_at"
+      ).bind(user.id, now));
+    }
+    try {
+      await env.DB.batch(statements);
+    } catch {
+      return json(request, env, { error: "The account could not be created. Check the details and try again." }, 409);
+    }
     return json(request, env, {
       ok: true,
       isAdmin: isAdminRegistration,
-      message: isAdminRegistration ? "Administrator account created. Sign in to open the Admin Console." : "Account created. Sign in to access your shared storage."
+      message: isAdminRegistration
+        ? "Administrator account created and owner access provisioned. Sign in to open the Admin Console."
+        : "Account created. Sign in to access your shared storage."
     }, 201);
   }
 
