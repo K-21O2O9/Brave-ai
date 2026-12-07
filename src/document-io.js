@@ -19,7 +19,7 @@ function markdownLines(markdown) {
 function splitReferenceBlock(content) {
   const lines = markdownLines(content);
   const index = lines.findIndex((line) =>
-    /^\s*#{1,3}\s+(?:references|bibliography|works cited|source list|sources)\s*$/i.test(line)
+    /^\s*#{1,3}\s+(?:references?|bibliography|works cited|source list|sources?|source notes|references and source notes)\s*:?\s*$/i.test(line)
   );
   if (index < 0) return { mainLines: lines, referenceLines: [] };
   const mainLines = lines.slice(0, index);
@@ -207,10 +207,14 @@ export async function extractDocument({ filename, mimeType = '', base64 }) {
     const result = await mammoth.extractRawText({ buffer });
     text = result.value || '';
   } else if (ext === 'pdf' || mimeType === 'application/pdf') {
-    const pdfModule = await import('pdf-parse');
-    const parse = pdfModule.default || pdfModule;
-    const result = await parse(buffer);
-    text = result.text || '';
+    const { PDFParse } = await import('pdf-parse');
+    const parser = new PDFParse({ data: buffer });
+    try {
+      const result = await parser.getText();
+      text = result.text || '';
+    } finally {
+      await parser.destroy();
+    }
   } else {
     throw new Error('Supported imports: text-based PDF, DOCX, TXT, Markdown, CSV, JSON, HTML, XML and common text files.');
   }

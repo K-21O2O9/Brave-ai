@@ -85,13 +85,22 @@ sendProfessionalPdf(professionalResponse, {
 });
 await professionalFinished;
 const professionalPdf = Buffer.concat(professionalChunks);
-const pdfModule = await import('pdf-parse');
-const parsePdf = pdfModule.default || pdfModule;
+const { PDFParse } = await import('pdf-parse');
+async function parsePdf(buffer) {
+  const parser = new PDFParse({ data: buffer });
+  try {
+    const info = await parser.getInfo();
+    const text = await parser.getText();
+    return { numpages: info.total, text: text.text || '' };
+  } finally {
+    await parser.destroy();
+  }
+}
 const professionalInfo = await parsePdf(professionalPdf);
 assert.equal(professionalInfo.numpages, 2, 'References must use one separate final page without footer-only pages.');
 assert.match(professionalInfo.text, /Pikachu is an Electric-type Pokémon/);
 assert.match(professionalInfo.text, /References/);
-assert.match(professionalInfo.text, /pokemon\\.com/);
+assert.match(professionalInfo.text, /pokemon\.com/);
 
 const noReferenceResponse = new PassThrough();
 noReferenceResponse.status = () => noReferenceResponse;

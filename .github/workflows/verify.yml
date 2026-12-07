@@ -43,9 +43,19 @@ jobs:
         run: node --check public/local-ai.js
       - name: Syntax check public/local-ai.worker.js
         run: node --check public/local-ai.worker.js
+      - name: Syntax check public/engine/word-count.js
+        run: node --check public/engine/word-count.js
+      - name: Syntax check public/engine/document-pipeline.js
+        run: node --check public/engine/document-pipeline.js
       - name: Syntax check test/intent.mjs
         run: node --check test/intent.mjs
       - name: Syntax check test/smoke.mjs
         run: node --check test/smoke.mjs
       - name: Document intent and PDF tests
         run: node test/intent.mjs
+      - name: Word-count engine tests
+        run: node test/word-count.mjs
+      - name: Generation and correction pipeline tests
+        run: node test/generation-pipeline.mjs
+      - name: Export structure tests
+        run: node test/export-structure.mjs

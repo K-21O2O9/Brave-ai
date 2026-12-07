@@ -1,4 +1,5 @@
 import { generateWithAI } from './ai.js';
+import { countDocumentWords } from '../public/engine/word-count.js';
 
 const DEPTH = {
   concise: { sections: 5, words: 900, tokens: 3800 },
@@ -141,7 +142,7 @@ export async function generateDocument({
     qualityReport: review.text,
     sourceCount: selectedSources.length,
     reviewStatus: 'editorial-review-completed; external-verification-not-performed',
-    wordCount: content.split(/\s+/).filter(Boolean).length,
+    wordCount: countDocumentWords(content),
   };
 }
 

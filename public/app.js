@@ -142,12 +142,18 @@ async function waitForDocumentJob(jobId, onUpdate) {
   }
 }
 
+// Identifies the current generation so an older, cancelled or superseded run can
+// never write progress or results over a newer operation.
+let generationOperationId = 0;
+
 async function generateFromBrief(event) {
   event.preventDefault();
   const topic = $('#docTopic').value.trim();
   if (!topic) return toast('Describe the document you need.', true);
   if (!window.K2XLocalAI?.isReady?.()) return toast('Activate a Lite, Standard or Pro local model before creating documents.', true);
 
+  const operationId = ++generationOperationId;
+  const isCurrent = () => operationId === generationOperationId;
   activePdfExportController = new AbortController();
   const button = $('#createBtn');
   button.disabled = true;
@@ -170,6 +176,7 @@ async function generateFromBrief(event) {
       instructions: $('#docRequirements').value.trim(),
       useInternet: $('#docUseInternet')?.checked !== false,
       onProgress: (update) => {
+        if (!isCurrent()) return;
         const message = typeof update === 'string' ? update : (update?.message || 'Generating document…');
         const percent = typeof update === 'object' && Number.isFinite(update?.progress) ? Math.max(0, Math.min(99, update.progress)) : null;
         $('#docStatus').textContent = message;
@@ -180,18 +187,24 @@ async function generateFromBrief(event) {
         }
       }
     });
+    if (!isCurrent()) return;
 
     setCurrentDocument({
       title: result.title, content: result.content, format: result.format,
       sourceName: 'K2-X Local AI', localDraft: true
     });
-    $('#docBadge').textContent = 'LOCAL DRAFT · UNSAVED';
-    $('#docStatus').textContent = 'Created with ' + (window.K2XLocalAI.activeTier || 'local AI') + '. ' +
-      result.wordCount.toLocaleString() + ' words · ' + result.sourceCount + ' online sources. Save or export when ready.';
+    const wordSummary = result.wordCount.toLocaleString() + (result.targetWords ? ' of ' + result.targetWords.toLocaleString() + ' requested' : '') + ' words';
+    $('#docBadge').textContent = result.incomplete ? 'LOCAL DRAFT · REVIEW NEEDED' : 'LOCAL DRAFT · UNSAVED';
+    $('#docStatus').textContent = (result.incomplete
+      ? 'Draft preserved · ' + wordSummary + '. K2-X could not satisfy every requirement; review the quality report before exporting.'
+      : 'Created with ' + (window.K2XLocalAI.activeTier || 'local AI') + '. ' + wordSummary + ' · ' + result.sourceCount + ' online sources. Save or export when ready.');
     showQuality(result.qualityReport, 'Generated on this device · ' + result.sourceCount + ' research sources retrieved · ' + (result.researchNotice || ''));
     if (progress) progress.value = 100;
-    if (progressPercent) progressPercent.textContent = '100%';
-    if (progressLabel) progressLabel.textContent = 'Document content generated and reviewed.';
+    if (progressPercent) progressPercent.textContent = result.incomplete ? 'Incomplete' : '100%';
+    if (progressLabel) progressLabel.textContent = result.incomplete
+      ? 'Draft preserved · requirements not fully met'
+      : 'Document content generated, validated and reviewed.';
+    if (result.incomplete) toast('Draft preserved, but the requested word count was not fully met. Review before exporting.', true);
     if (result.format === 'pdf') {
       try {
         $('#docStatus').textContent = 'Creating your PDF file…';
@@ -229,15 +242,20 @@ async function generateFromBrief(event) {
       toast('Document created by the local K2-X model. Review before use.');
     }
   } catch (error) {
+    if (!isCurrent()) return;
     const stopped = error?.name === 'AbortError' || /stopped by user/i.test(error?.message || '');
-    const message = stopped ? 'Stopped safely. The local model has been deactivated.' : error.message;
+    const message = stopped ? 'Generation stopped. The model has been deactivated.' : error.message;
     $('#docStatus').textContent = message;
-    if (progressLabel) progressLabel.textContent = stopped ? 'Stopped · model deactivated' : 'Generation stopped: ' + message;
+    if (progressLabel) progressLabel.textContent = stopped ? 'STOPPED · model deactivated' : 'FAILED · ' + message;
+    if (progressPercent) progressPercent.textContent = stopped ? 'Stopped' : 'Failed';
+    if (progress) progress.setAttribute('aria-valuetext', (stopped ? 'Stopped' : 'Generation failed') + ': ' + message);
     toast(message, !stopped);
   } finally {
-    activePdfExportController = null;
-    button.disabled = false;
-    button.innerHTML = 'Create with local AI <span aria-hidden="true">→</span>';
+    if (isCurrent()) {
+      activePdfExportController = null;
+      button.disabled = false;
+      button.innerHTML = 'Create with local AI <span aria-hidden="true">→</span>';
+    }
   }
 }
 $('#createForm').addEventListener('submit',generateFromBrief);

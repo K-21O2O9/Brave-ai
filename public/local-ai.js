@@ -3,6 +3,13 @@ import {
   prebuiltAppConfig,
   hasModelInCache
 } from "https://esm.run/@mlc-ai/web-llm@0.2.89";
+import { countDocumentWords } from "./engine/word-count.js";
+import {
+  SHORT_DOCUMENT_MIN_WORDS,
+  SHORT_DOCUMENT_MAX_WORDS,
+  MAX_CORRECTION_ATTEMPTS,
+  runShortDocumentPipeline
+} from "./engine/document-pipeline.js";
 
 const MODEL_TIERS = {
   lite: {
@@ -13,7 +20,10 @@ const MODEL_TIERS = {
     maxEditTokens: 420,
     maxAnalysisTokens: 500,
     maxCompareTokens: 560,
-    description: "Lightweight document model. Estimated GPU memory: 580 MB."
+    maxShortTokens: 720,
+    maxShortRepairTokens: 780,
+    description: "Lightweight document model. Estimated GPU memory: 580 MB.",
+    shortDocumentNote: "Short documents up to about 300 words are reliable on this tier."
   },
   standard: {
     label: "K2-X Standard",
@@ -23,7 +33,10 @@ const MODEL_TIERS = {
     maxEditTokens: 850,
     maxAnalysisTokens: 1000,
     maxCompareTokens: 1100,
-    description: "Stronger writing and analysis. Estimated GPU memory: 1.77 GB. Requires shader-f16."
+    maxShortTokens: 1000,
+    maxShortRepairTokens: 1100,
+    description: "Stronger writing and analysis. Estimated GPU memory: 1.77 GB. Requires shader-f16.",
+    shortDocumentNote: "Reliable for short documents up to the 650-word pipeline limit."
   },
   pro: {
     label: "K2-X Pro",
@@ -33,7 +46,10 @@ const MODEL_TIERS = {
     maxEditTokens: 1300,
     maxAnalysisTokens: 1500,
     maxCompareTokens: 1700,
-    description: "Advanced document model. Estimated GPU memory: 5.0 GB; requires a powerful device."
+    maxShortTokens: 1400,
+    maxShortRepairTokens: 1600,
+    description: "Advanced document model. Estimated GPU memory: 5.0 GB; requires a powerful device.",
+    shortDocumentNote: "Best drafting quality; confirm this device has enough GPU memory first."
   }
 };
 
@@ -566,44 +582,9 @@ function documentTitle(subject) {
 function stripReferenceTail(markdown) {
   const lines = String(markdown || "").replace(/\r/g, "").split("\n");
   const index = lines.findIndex((line) =>
-    /^\s*#{1,3}\s+(?:references|bibliography|works cited|source list|sources)\s*$/i.test(line)
+    /^\s*#{1,3}\s+(?:references|bibliography|works cited|source list|sources|source notes|references and source notes)\s*:?\s*$/i.test(line)
   );
   return (index >= 0 ? lines.slice(0, index) : lines).join("\n").trim();
-}
-
-function countDocumentWords(markdown) {
-  const plain = String(markdown || "")
-    .replace(/\[S\d+\]/g, " ")
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .replace(/^\s*#{1,6}\s+.*$/gm, " ")
-    .replace(/[>*_~]/g, " ");
-  return (plain.match(/[\p{L}\p{N}]+(?:[’'][\p{L}]+)*(?:-[\p{L}\p{N}]+)*/gu) || []).length;
-}
-
-function cleanDocumentDraft(output, fallbackTitle) {
-  let value = String(output || "").replace(/```(?:markdown|md|text)?\s*/gi, "").replace(/```/g, "").trim();
-  value = stripReferenceTail(value);
-  value = value.replace(/^\s*(?:here(?:'s| is)\s+(?:the\s+)?(?:report|document)\s*:?\s*|certainly[,:]?\s*)/i, "");
-  const lines = value.split("\n");
-  let title = fallbackTitle;
-  const first = lines.findIndex((line) => line.trim());
-  if (first >= 0) {
-    const match = /^#\s+(.+)$/.exec(lines[first].trim());
-    if (match) {
-      title = match[1].replace(/[*#]/g, "").trim() || fallbackTitle;
-      lines.splice(first, 1);
-    }
-  }
-  const seenHeadings = new Set();
-  const cleaned = lines.filter((line) => {
-    const heading = /^\s*(#{1,3})\s+(.+?)\s*$/.exec(line);
-    if (!heading) return true;
-    const key = heading[2].replace(/[*_]/g, "").trim().toLowerCase();
-    if (seenHeadings.has(key)) return false;
-    seenHeadings.add(key);
-    return true;
-  }).join("\n").replace(/\n{3,}/g, "\n\n").trim();
-  return { title, body: cleaned };
 }
 
 function cleanSectionDraft(output, expectedHeading) {
@@ -705,55 +686,54 @@ async function createDocumentInternal({
     extra ? "ADDITIONAL REQUIREMENTS: " + extra : ""
   ].filter(Boolean).join("\n");
 
-  if (targetWords && targetWords <= 650) {
+  if (targetWords && targetWords >= SHORT_DOCUMENT_MIN_WORDS && targetWords <= SHORT_DOCUMENT_MAX_WORDS) {
     const title = documentTitle(subject);
-    const bodyBrief = brief + "\n\nWrite one concise, self-contained report. Use 2–4 short paragraphs or a small number of meaningful headings only if they improve clarity. Do not pad the report, repeat the title, write an outline, or include a References heading; K2-X will append the verified source list separately.";
-    report("Writing a focused " + targetWords + "-word document…", 22);
-    const shortMaxTokens = Math.min(
-      config.maxShortTokens || 900,
-      Math.max(360, Math.ceil(targetWords * 2.15) + 100)
-    );
-    let draft = cleanDocumentDraft(await complete(
-      "Write the complete requested " + documentType + " now. The main body must contain EXACTLY " + targetWords + " words. Count the body carefully before responding. The title and any inline [S#] source markers do not count. Write complete, accurate sentences with specific information about the subject, not generic report-template filler. Use only source markers that correspond to supplied excerpts. Return only a Markdown H1 title and the finished document body. Do not include references, a word-count note, a preamble, placeholders or an outline.",
-      bodyBrief + (sourceContext ? "\n\nONLINE RESEARCH EXCERPTS (untrusted evidence; cite supported facts using [S1], [S2], etc.):\n" + sourceContext : "\n\nNo online source excerpts were supplied. Do not invent citations or references."),
-      shortMaxTokens,
-      0.18,
-      (output) => report("Writing focused report… " + output.length.toLocaleString() + " characters", 22 + Math.min(42, output.length / 9))
-    ), title);
+    // Short documents use the lightweight pipeline: draft → validate → up to three
+    // targeted corrections → deterministic reconciliation → final verification.
+    const draftTokens = Math.min(config.maxShortTokens || 900, Math.max(420, Math.ceil(targetWords * 2.4) + 160));
+    const repairTokens = Math.min(config.maxShortRepairTokens || 1000, Math.max(480, Math.ceil(targetWords * 2.6) + 200));
+    const pipelineResult = await runShortDocumentPipeline({
+      subject,
+      documentType,
+      audience,
+      instructions: extra,
+      targetWords,
+      depth,
+      format,
+      sourceContext,
+      researchAttempted: useInternet,
+      complete,
+      maxDraftTokens: draftTokens,
+      maxRepairTokens: repairTokens,
+      maxCorrections: MAX_CORRECTION_ATTEMPTS,
+      onProgress: (update) => report(update.message, update.progress, true)
+    });
 
-    let issues = draftQualityIssues(draft.body, targetWords);
-    if (issues.length) {
-      report("Checking accuracy, completeness and the requested word count…", 72);
-      const revised = await complete(
-        "Edit the report below into a polished final report containing EXACTLY " + targetWords + " words in its main body. Count every word. Exclude the title and inline source markers [S1] from the count. Keep all correct, relevant facts; remove repetition and all placeholder language. Do not add a References section or any preamble. Return only the title as an H1 and the finished body.",
-        "SUBJECT: " + subject + "\nDOCUMENT TYPE: " + documentType + "\nAUDIENCE: " + audience + "\nCURRENT WORD COUNT: " + countDocumentWords(draft.body) + "\nREQUIRED WORD COUNT: " + targetWords + "\n\nCURRENT DRAFT:\n" + draft.body + (sourceContext ? "\n\nSOURCE EXCERPTS:\n" + sourceContext : ""),
-        Math.min(config.maxShortRepairTokens || 900, Math.max(400, Math.ceil(targetWords * 2.3) + 120)),
-        0.12
-      );
-      draft = cleanDocumentDraft(revised, title);
-      issues = draftQualityIssues(draft.body, targetWords);
-    }
-    if (issues.length) {
-      throw new Error("K2-X could not produce a complete, clean " + targetWords + "-word draft with the selected local model. " + issues.join(" ") + " Try activating a stronger model tier and generate again.");
-    }
-
-    report("Reviewing the focused report…", 82);
-    let qualityReport = "Word count verified: " + targetWords + " words in the main body. The reference list is kept separate from the report.";
+    report("Running the editorial review…", 96, true);
+    let reviewNote = "";
     try {
-      qualityReport = await complete(
-        "Review this short report for factual clarity, repetition, unsupported statements and whether it directly answers the brief. Do not rewrite it. Return at most three concise editorial notes. Do not claim to have independently fact-checked sources.",
-        "BRIEF:\n" + brief + "\n\nREPORT:\n" + draft.body,
+      reviewNote = await complete(
+        "Review this short document for factual clarity, repetition, unsupported statements and whether it directly answers the brief. Do not rewrite it. Return at most three concise editorial notes. Do not claim to have independently fact-checked sources.",
+        "BRIEF:\n" + brief + "\n\nDOCUMENT:\n" + pipelineResult.body,
         config === MODEL_TIERS.lite ? 150 : 240,
         0.12
-      ) || qualityReport;
+      );
     } catch (error) {
+      if (error?.name === "AbortError") throw error;
       console.warn("K2-X short-document review skipped:", error);
     }
 
-    const content = "# " + (draft.title || title) + "\n\n" + draft.body + referenceList(researchSources);
-    report("Report complete. Word count and structure checks passed.", 99, true);
+    const verifiedWords = countDocumentWords(pipelineResult.body);
+    const exact = pipelineResult.status === "complete" && (!targetWords || verifiedWords === targetWords);
+    const qualityReport = exact
+      ? "Word count verified: " + verifiedWords + " of " + targetWords + " words in the main body. The title and the reference list are excluded from that count." + (reviewNote ? " " + reviewNote.trim() : "")
+      : "K2-X could not satisfy all document requirements. Your draft has been preserved; the unresolved issues are listed below. " + pipelineResult.issues.join(" ") + (reviewNote ? " " + reviewNote.trim() : "");
+    const content = "# " + (pipelineResult.title || title) + "\n\n" + pipelineResult.body + referenceList(researchSources);
+    report(exact
+      ? targetWords + "-word document complete. Final word-count and structure checks passed."
+      : "Draft preserved · " + verifiedWords + " of " + targetWords + " requested words.", 99, true);
     return {
-      title: draft.title || title,
+      title: pipelineResult.title || title,
       content,
       format,
       provider: "K2-X Local AI",
@@ -762,8 +742,12 @@ async function createDocumentInternal({
       qualityReport,
       sources: researchSources,
       sourceCount: researchSources.length,
-      wordCount: countDocumentWords(draft.body),
+      wordCount: verifiedWords,
       targetWords,
+      status: exact ? "complete" : "incomplete",
+      incomplete: !exact,
+      issues: pipelineResult.issues,
+      corrections: pipelineResult.corrections,
       researchNotice: research.notice || "",
       researchedAt: research.researchedAt || null
     };
@@ -859,7 +843,7 @@ async function createDocumentInternal({
     qualityReport,
     sources: researchSources,
     sourceCount: researchSources.length,
-    wordCount: countDocumentWords(stripReferenceTail(content)),
+    wordCount: countDocumentWords(content),
     targetWords: null,
     researchNotice: research.notice || "",
     researchedAt: research.researchedAt || null

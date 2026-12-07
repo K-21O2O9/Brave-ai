@@ -10,14 +10,15 @@
   "scripts": {
     "start": "node src/server.js",
     "seed": "node src/seed.js",
-    "test": "node test/intent.mjs && node test/smoke.mjs"
+    "test": "node test/intent.mjs && node test/word-count.mjs && node test/generation-pipeline.mjs && node test/export-structure.mjs && node test/smoke.mjs",
+    "test:engine": "node test/word-count.mjs && node test/generation-pipeline.mjs && node test/export-structure.mjs"
   },
   "dependencies": {
-    "express": "^4.21.2",
-    "pg": "^8.16.3",
-    "pdfkit": "^0.17.2",
     "docx": "^9.5.1",
+    "express": "^4.21.2",
     "mammoth": "^1.9.0",
-    "pdf-parse": "^1.1.1"
+    "pdf-parse": "^2.4.5",
+    "pdfkit": "^0.17.2",
+    "pg": "^8.16.3"
   }
 }
