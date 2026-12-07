@@ -1385,7 +1385,7 @@ async function runLocalTask() {
   $("localAiSave").disabled = true;
   $("localAiOutput").value = "";
   $("localAiResult").hidden = false;
-  $("localAiOutputStatus").textContent = "Working locally…";
+  $("localAiOutputStatus").textContent = getConnectionMode() === "cloudflare" ? "Connecting to Cloudflare…" : "Working on this device…";
   lastOutput = "";
   const useInternet = $("localAiUseInternet")?.checked !== false;
   let output = "";
@@ -1424,27 +1424,8 @@ async function runLocalTask() {
     }
     $("localAiUse").disabled = false;
     $("localAiSave").disabled = false;
-  } catch (initialError) {
-    let error = initialError;
+  } catch (error) {
     if (error?.name !== "AbortError") {
-      try {
-        $("localAiOutputStatus").textContent = "Local inference encountered an error. Checking the server-side fallback…";
-        usedServerFallback = true;
-        const remoteResult = await runCancellableOperation(() => runServerFallbackTask(task));
-        output = remoteResult.content;
-        lastOutput = output;
-        $("localAiOutput").value = output;
-        $("localAiOutputStatus").textContent = remoteResult.incomplete
-          ? "Server draft saved, but exact word count was not achieved. Actual: " + remoteResult.wordCount + (remoteResult.targetWords ? " / " + remoteResult.targetWords : "") + ". Review before export."
-          : "Completed using the configured K2-X server provider after local inference failed. Inference was not run locally.";
-        $("localAiUse").disabled = false;
-        $("localAiSave").disabled = false;
-        error = null;
-      } catch (fallbackError) {
-        error = fallbackError;
-      }
-    }
-    if (error) {
       $("localAiOutputStatus").textContent = error.message || "Document operation failed.";
       showMessage(error.message || "Document operation failed.", true);
     }
@@ -1452,7 +1433,7 @@ async function runLocalTask() {
     generating = false;
     if (engine) {
       $("localAiRun").disabled = false;
-      $("localAiRun").textContent = "Run local AI";
+      $("localAiRun").textContent = "Run with " + MODEL_TIERS[activeTier].label;
     } else {
       refreshRunAvailability();
     }
