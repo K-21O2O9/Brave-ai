@@ -581,8 +581,7 @@ function countDocumentWords(markdown) {
 }
 
 function cleanDocumentDraft(output, fallbackTitle) {
-  const fence = String.fromCharCode(96).repeat(3);
-  let value = String(output || "").split(fence).join("").trim();
+  let value = String(output || "").replace(/```(?:markdown|md|text)?\\s*/gi, "").replace(/```/g, "").trim();
   value = stripReferenceTail(value);
   value = value.replace(/^\s*(?:here(?:'s| is)\s+(?:the\s+)?(?:report|document)\s*:?\s*|certainly[,:]?\s*)/i, "");
   const lines = value.split("\n");
@@ -608,8 +607,7 @@ function cleanDocumentDraft(output, fallbackTitle) {
 }
 
 function cleanSectionDraft(output, expectedHeading) {
-  const fence = String.fromCharCode(96).repeat(3);
-  const value = stripReferenceTail(String(output || "").split(fence).join(""));
+  const value = stripReferenceTail(String(output || "").replace(/```(?:markdown|md|text)?\\s*/gi, "").replace(/```/g, ""));
   const expected = String(expectedHeading || "").trim().toLowerCase();
   const seen = new Set();
   const lines = value.split("\n").filter((line) => {
@@ -627,7 +625,7 @@ function draftQualityIssues(body, targetWords = null) {
   const value = String(body || "").trim();
   const words = countDocumentWords(value);
   const issues = [];
-  if (!value || words < 40) issues.push("The draft is too short to be a complete document.");
+  if (!value || words < 20) issues.push("The draft is too short to be a complete document.");
   if (/the report will detail|the following \d+ words|this section will (?:detail|explore|discuss)|insert (?:text|content)|lorem ipsum|to be completed/i.test(value)) {
     issues.push("The draft contains placeholder or template language.");
   }
