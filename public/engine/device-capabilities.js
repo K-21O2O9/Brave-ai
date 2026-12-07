@@ -23,6 +23,12 @@ export function recommendModelTier(capabilities = {}) {
   if (!capabilities.webgpu) {
     return { tier: null, reason: 'This browser does not expose WebGPU; local WebLLM inference is unavailable.' };
   }
+  if (capabilities.workers === false) {
+    return { tier: null, reason: 'This browser cannot create Web Workers required for local inference.' };
+  }
+  if (capabilities.webAssembly === false) {
+    return { tier: null, reason: 'This browser does not support WebAssembly required by the local inference runtime.' };
+  }
   const memory = Number(capabilities.deviceMemoryGB);
   if (!Number.isFinite(memory) || memory <= 0) {
     return { tier: 'lite', reason: 'Device memory is not reported by this browser, so Lite is the safest starting point.' };
@@ -42,6 +48,8 @@ export function recommendModelTier(capabilities = {}) {
 /** Return a user-facing compatibility explanation for a selected local model. */
 export function modelTierWarning(tier, capabilities = {}) {
   if (!capabilities.webgpu) return 'Local models require WebGPU in this browser.';
+  if (capabilities.workers === false) return 'Local models require Web Workers in this browser.';
+  if (capabilities.webAssembly === false) return 'Local models require WebAssembly in this browser.';
   const memory = Number(capabilities.deviceMemoryGB);
   if (!Number.isFinite(memory) || memory <= 0) {
     return tier === 'lite'
