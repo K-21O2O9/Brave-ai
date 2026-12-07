@@ -92,7 +92,7 @@ assert.equal((cut.text.match(/\*\*/g) || []).length % 2, 0, 'unbalanced emphasis
 // 8. Exact reconciliation scales to the supported long-document request range.
 for (const length of [1000, 2500, 5000]) {
   const draft = bodyOf(length + 120);
-  const result = reconcileWordCount('# Long report\\n\\n' + draft + '\\n\\n## References\\n\\n[1] Source record.', length);
+  const result = reconcileWordCount('# Long report\n\n' + draft + '\n\n## References\n\n[1] Source record.', length);
   assert.equal(result.status, 'ok');
   assert.equal(countWords(result.text), length);
   assert.match(result.references, /References/);
