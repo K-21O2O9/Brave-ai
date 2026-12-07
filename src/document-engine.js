@@ -55,14 +55,21 @@ function compactSources(sources = []) {
   const selected = [];
   const seen = new Set();
   let budget = 9800;
-  for (const source of (Array.isArray(sources) ? sources : []).slice(0, 10)) {
+  const sourceList = Array.isArray(sources) ? sources : [];
+  const attachmentCount = sourceList.filter((source) =>
+    source?.isAttachment === true || String(source?.source || '').toLowerCase() === 'user attachment'
+  ).length;
+  const attachmentExcerptLimit = attachmentCount
+    ? Math.floor(Math.min(9000, budget) / Math.min(3, attachmentCount))
+    : 0;
+  for (const source of sourceList.slice(0, 10)) {
     if (budget <= 0) break;
     const raw = String(source?.text || '').replace(/\s+/g, ' ').trim();
     const signature = raw.slice(0, 220).toLowerCase();
     if (!raw || seen.has(signature)) continue;
     seen.add(signature);
     const isAttachment = source?.isAttachment === true || String(source?.source || '').toLowerCase() === 'user attachment';
-    const excerpt = raw.slice(0, Math.min(isAttachment ? 9000 : 2300, budget));
+    const excerpt = raw.slice(0, Math.min(isAttachment ? attachmentExcerptLimit : 2300, budget));
     const rawUrl = String(source?.url || '').trim();
     selected.push({
       title: cleanText(source?.title || 'Untitled source', 140),
