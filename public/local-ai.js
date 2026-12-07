@@ -573,7 +573,8 @@ async function loadSelectedModel() {
       if (!window.confirm(warning + " Standard may be unstable on this device. Try anyway?")) return;
     }
 
-    await requestPersistentStorage();
+    // Storage persistence is optional and must not block the compatibility probe.
+    void requestPersistentStorage();
     if (attempt !== modelLoadGeneration) throw cancellationError();
     const cached = await refreshCacheStatus(tier);
     if (attempt !== modelLoadGeneration) throw cancellationError();
