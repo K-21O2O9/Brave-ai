@@ -165,16 +165,22 @@ async function waitForDocumentJob(jobId, onUpdate, signal) {
 }
 
 async function resolveDocumentAIMode() {
-  if (window.K2XLocalAI?.isReady?.()) return 'local';
   let health;
   try {
     health = await api('/api/health');
   } catch (error) {
+    if (window.K2XLocalAI?.isReady?.()) return 'local';
     throw new Error('K2-X could not reach its server AI service. Check your connection and try again. ' + (error.message || ''));
   }
+
+  // Prefer server inference when Cloudflare Workers AI is configured. This keeps
+  // model execution off low-memory phones even if a WebLLM model is already loaded.
+  if (health?.ai?.ready && health.ai.provider === 'Cloudflare Workers AI') return 'server';
+  if (window.K2XLocalAI?.isReady?.()) return 'local';
   if (health?.ai?.ready) return 'server';
+
   throw new Error(
-    'This browser does not have an active local WebGPU model, and K2-X has no server AI provider configured. To make AI work on browsers without WebGPU, add GEMINI_API_KEY or GROQ_API_KEY to the K2-X Render environment. Document editing, importing and exporting remain available.'
+    'This browser does not have an active local WebGPU model, and K2-X has no server AI provider configured. Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN, or configure GEMINI_API_KEY or GROQ_API_KEY, in the K2-X Render environment. Document editing, importing and exporting remain available.'
   );
 }
 
