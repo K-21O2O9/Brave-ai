@@ -72,7 +72,9 @@ async function checkHealth() {
     const data = await api('/api/health');
     $('#dot').className = 'dot ok';
     const localReady = window.K2XLocalAI?.isReady?.();
-    $('#statusText').textContent = (data.locked ? 'locked · ' : '') + (localReady ? 'local document AI active' : 'local document AI · activate a model');
+    const serverReady = Boolean(data.ai?.ready);
+    $('#statusText').textContent = (data.locked ? 'locked · ' : '') +
+      (localReady ? 'local document AI active' : serverReady ? 'server document AI ready' : 'document tools ready · AI provider not configured');
   } catch {
     $('#dot').className = 'dot err';
     $('#statusText').textContent = 'document services offline';
@@ -131,14 +133,81 @@ function renderPendingChanges() {
     buttons.append(accept,reject); item.append(details,buttons); box.appendChild(item);
   });
 }
-async function waitForDocumentJob(jobId, onUpdate) {
+function createStoppedError() {
+  const error = new Error('Stopped by user.');
+  error.name = 'AbortError';
+  return error;
+}
+
+async function waitForDocumentJob(jobId, onUpdate, signal) {
   while (true) {
-    await new Promise((resolve) => setTimeout(resolve, 1600));
-    const job = await api('/api/jobs/' + encodeURIComponent(jobId));
+    if (signal?.aborted) throw signal.reason || createStoppedError();
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(done, 1200);
+      function done() {
+        signal?.removeEventListener('abort', abort);
+        resolve();
+      }
+      function abort() {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', abort);
+        reject(signal?.reason || createStoppedError());
+      }
+      signal?.addEventListener('abort', abort, { once: true });
+    });
+    const job = await api('/api/jobs/' + encodeURIComponent(jobId), { signal });
     if (typeof onUpdate === 'function') onUpdate(job);
     if (job.status === 'completed') return job;
     if (job.status === 'failed') throw new Error(job.error || 'The document operation failed.');
+    if (job.status === 'cancelled') throw createStoppedError();
     if (!['queued', 'running'].includes(job.status)) throw new Error('Unexpected document job status: ' + job.status);
+  }
+}
+
+async function resolveDocumentAIMode() {
+  if (window.K2XLocalAI?.isReady?.()) return 'local';
+  let health;
+  try {
+    health = await api('/api/health');
+  } catch (error) {
+    throw new Error('K2-X could not reach its server AI service. Check your connection and try again. ' + (error.message || ''));
+  }
+  if (health?.ai?.ready) return 'server';
+  throw new Error(
+    'This browser does not have an active local WebGPU model, and K2-X has no server AI provider configured. To make AI work on browsers without WebGPU, add GEMINI_API_KEY or GROQ_API_KEY to the K2-X Render environment. Document editing, importing and exporting remain available.'
+  );
+}
+
+async function runServerDocumentJob(endpoint, payload, onProgress, signal) {
+  const queued = await api(endpoint, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    signal
+  });
+  if (!queued?.jobId) throw new Error('K2-X did not return a server job identifier.');
+
+  const cancelQueuedJob = () => {
+    api('/api/jobs/' + encodeURIComponent(queued.jobId) + '/cancel', {
+      method: 'POST',
+      body: JSON.stringify({})
+    }).catch((error) => console.warn('K2-X server job cancellation failed:', error));
+  };
+  if (signal?.aborted) {
+    cancelQueuedJob();
+    throw signal.reason || createStoppedError();
+  }
+  signal?.addEventListener('abort', cancelQueuedJob, { once: true });
+  try {
+    return await waitForDocumentJob(queued.jobId, (job) => {
+      if (typeof onProgress === 'function') {
+        onProgress({
+          progress: Number(job.progress),
+          message: job.step || job.status || 'Working on the K2-X server…'
+        });
+      }
+    }, signal);
+  } finally {
+    signal?.removeEventListener('abort', cancelQueuedJob);
   }
 }
 
@@ -150,15 +219,13 @@ async function generateFromBrief(event) {
   event.preventDefault();
   const topic = $('#docTopic').value.trim();
   if (!topic) return toast('Describe the document you need.', true);
-  if (!window.K2XLocalAI?.isReady?.()) return toast('Activate a Lite, Standard or Pro local model before creating documents.', true);
-
   const operationId = ++generationOperationId;
   const isCurrent = () => operationId === generationOperationId;
   activePdfExportController = new AbortController();
   const button = $('#createBtn');
   button.disabled = true;
-  button.textContent = 'Creating with local AI…';
-  $('#docStatus').textContent = 'The selected model will plan, write and review this document on your device.';
+  button.textContent = 'Preparing AI…';
+  $('#docStatus').textContent = 'Checking the best available document engine for this browser…';
 
   const progress = $('#docGenerationProgress');
   const progressLabel = $('#docGenerationLabel');
@@ -167,37 +234,82 @@ async function generateFromBrief(event) {
   if (progressLabel) progressLabel.textContent = 'Preparing document…';
   if (progressPercent) progressPercent.textContent = '0%';
   try {
-    const result = await window.K2XLocalAI.createDocument({
-      topic,
-      documentType: $('#docType').value,
-      audience: $('#docAudience').value,
-      depth: $('#docLength').value,
-      format: $('#docFormat').value,
-      instructions: $('#docRequirements').value.trim(),
-      useInternet: $('#docUseInternet')?.checked !== false,
-      onProgress: (update) => {
-        if (!isCurrent()) return;
-        const message = typeof update === 'string' ? update : (update?.message || 'Generating document…');
-        const percent = typeof update === 'object' && Number.isFinite(update?.progress) ? Math.max(0, Math.min(99, update.progress)) : null;
-        $('#docStatus').textContent = message;
-        if (progressLabel) progressLabel.textContent = message;
-        if (percent !== null && progress) {
-          progress.value = percent;
-          if (progressPercent) progressPercent.textContent = Math.round(percent) + '%';
-        }
+    const aiMode = await resolveDocumentAIMode();
+    button.textContent = aiMode === 'local' ? 'Creating with local AI…' : 'Creating with server AI…';
+    $('#docStatus').textContent = aiMode === 'local'
+      ? 'The selected model will plan, write and review this document on your device.'
+      : 'K2-X server AI is preparing your document.';
+
+    const onProgress = (update) => {
+      if (!isCurrent()) return;
+      const message = typeof update === 'string' ? update : (update?.message || 'Generating document…');
+      const percent = typeof update === 'object' && Number.isFinite(update?.progress) ? Math.max(0, Math.min(99, update.progress)) : null;
+      $('#docStatus').textContent = message;
+      if (progressLabel) progressLabel.textContent = message;
+      if (percent !== null && progress) {
+        progress.value = percent;
+        if (progressPercent) progressPercent.textContent = Math.round(percent) + '%';
       }
-    });
+    };
+
+    let result;
+    if (aiMode === 'local') {
+      result = await window.K2XLocalAI.createDocument({
+        topic,
+        documentType: $('#docType').value,
+        audience: $('#docAudience').value,
+        depth: $('#docLength').value,
+        format: $('#docFormat').value,
+        instructions: $('#docRequirements').value.trim(),
+        useInternet: $('#docUseInternet')?.checked !== false,
+        onProgress
+      });
+    } else {
+      const job = await runServerDocumentJob('/api/documents/generate', {
+        topic,
+        documentType: $('#docType').value,
+        audience: $('#docAudience').value,
+        depth: $('#docLength').value,
+        format: $('#docFormat').value,
+        instructions: $('#docRequirements').value.trim(),
+        useInternet: $('#docUseInternet')?.checked !== false
+      }, onProgress, activePdfExportController?.signal);
+      if (!job.document?.content) throw new Error('The server job finished without returning the generated document.');
+      result = {
+        title: job.document.title || job.result?.title || topic,
+        content: job.document.content,
+        format: job.document.format || $('#docFormat').value,
+        wordCount: Number(job.result?.wordCount) || job.document.content.trim().split(/\\s+/).filter(Boolean).length,
+        targetWords: Number(job.result?.targetWords) || null,
+        sourceCount: Number(job.result?.sourceCount) || 0,
+        qualityReport: String(job.result?.qualityReport || ''),
+        incomplete: Boolean(job.result?.incomplete),
+        researchNotice: 'Generated by the configured K2-X server provider.',
+        serverDocument: job.document
+      };
+    }
     if (!isCurrent()) return;
 
-    setCurrentDocument({
-      title: result.title, content: result.content, format: result.format,
-      sourceName: 'K2-X Local AI', localDraft: true
-    });
+    if (aiMode === 'server') {
+      const saved = result.serverDocument;
+      setCurrentDocument({
+        ...saved,
+        id: saved.id || saved.documentId,
+        documentId: saved.id || saved.documentId,
+        sourceName: saved.source_name || saved.sourceName || 'K2-X server AI',
+        localDraft: false
+      });
+    } else {
+      setCurrentDocument({
+        title: result.title, content: result.content, format: result.format,
+        sourceName: 'K2-X Local AI', localDraft: true
+      });
+    }
     const wordSummary = result.wordCount.toLocaleString() + (result.targetWords ? ' of ' + result.targetWords.toLocaleString() + ' requested' : '') + ' words';
     $('#docBadge').textContent = result.incomplete ? 'LOCAL DRAFT · REVIEW NEEDED' : 'LOCAL DRAFT · UNSAVED';
     $('#docStatus').textContent = (result.incomplete
       ? 'Draft preserved · ' + wordSummary + '. K2-X could not satisfy every requirement; review the quality report before exporting.'
-      : 'Created with ' + (window.K2XLocalAI.activeTier || 'local AI') + '. ' + wordSummary + ' · ' + result.sourceCount + ' online sources. Save or export when ready.');
+      : 'Created with ' + (aiMode === 'local' ? (window.K2XLocalAI.activeTier || 'local AI') : 'K2-X server AI') + '. ' + wordSummary + ' · ' + result.sourceCount + ' research sources. Save or export when ready.');
     showQuality(result.qualityReport, 'Generated on this device · ' + result.sourceCount + ' research sources retrieved · ' + (result.researchNotice || ''));
     if (progress) progress.value = 100;
     if (progressPercent) progressPercent.textContent = result.incomplete ? 'Incomplete' : '100%';
@@ -239,7 +351,7 @@ async function generateFromBrief(event) {
         toast('Document created, but PDF export failed: ' + pdfError.message, true);
       }
     } else {
-      toast('Document created by the local K2-X model. Review before use.');
+      toast(aiMode === 'local' ? 'Document created by the local K2-X model. Review before use.' : 'Document created by K2-X server AI. Review before use.');
     }
   } catch (error) {
     if (!isCurrent()) return;
@@ -254,7 +366,7 @@ async function generateFromBrief(event) {
     if (isCurrent()) {
       activePdfExportController = null;
       button.disabled = false;
-      button.innerHTML = 'Create with local AI <span aria-hidden="true">→</span>';
+      button.innerHTML = 'Create with AI <span aria-hidden="true">→</span>';
     }
   }
 }
@@ -360,36 +472,63 @@ $('#editForm').addEventListener('submit', async (event) => {
   const instructions = $('#editInstructions').value.trim();
   if (!original.trim()) return toast('Open or create a document before editing.', true);
   if (!instructions) return toast('Describe the changes you want K2-X to make.', true);
-  if (!window.K2XLocalAI?.isReady?.()) return toast('Activate a local AI model before editing.', true);
-
   const button = $('#editBtn');
   button.disabled = true;
-  button.textContent = 'Editing locally…';
+  button.textContent = 'Preparing AI…';
+  activePdfExportController = new AbortController();
   try {
-    const result = await window.K2XLocalAI.editDocument({
-      content: original,
-      instructions,
-      mode: $('#editMode').value,
-      useInternet: $('#docUseInternet')?.checked !== false,
-      onProgress: (message) => {
-        $('#docStatus').textContent = message;
-        button.textContent = message.length > 32 ? message.slice(0, 29) + '…' : message;
-      }
-    });
+    const aiMode = await resolveDocumentAIMode();
+    button.textContent = aiMode === 'local' ? 'Editing locally…' : 'Editing on server…';
+    const onProgress = (update) => {
+      const message = typeof update === 'string' ? update : (update?.message || 'Editing document…');
+      $('#docStatus').textContent = message;
+      button.textContent = message.length > 32 ? message.slice(0, 29) + '…' : message;
+    };
+    let result;
+    if (aiMode === 'local') {
+      result = await window.K2XLocalAI.editDocument({
+        content: original,
+        instructions,
+        mode: $('#editMode').value,
+        useInternet: $('#docUseInternet')?.checked !== false,
+        onProgress
+      });
+    } else {
+      const job = await runServerDocumentJob('/api/document/edit', {
+        documentId: $('#docId').value || null,
+        title: $('#docTitle').value.trim() || 'Edited document',
+        newTitle: $('#docTitle').value.trim() || 'Edited document',
+        sourceName: state.currentDocument?.sourceName || state.currentDocument?.source_name || 'K2-X server AI edit',
+        format: state.currentDocument?.format || 'markdown',
+        content: original,
+        instructions,
+        mode: $('#editMode').value
+      }, onProgress, activePdfExportController.signal);
+      if (!job.document?.content) throw new Error('The server edit finished without returning the revised document.');
+      setCurrentDocument(job.document);
+      result = {
+        content: job.document.content,
+        summary: job.result?.summary || 'The document was revised by K2-X server AI.',
+        changedSections: Number(job.result?.changedSections) || 0,
+        totalSections: Number(job.result?.totalSections) || 0,
+        changes: Array.isArray(job.result?.changes) ? job.result.changes : []
+      };
+    }
 
     $('#docContent').value = result.content;
     updatePreview();
     state.pendingChanges = result.changes || [];
     renderPendingChanges();
     showComparison(original, result.content);
-    showQuality(result.summary, 'Edited locally with ' + (window.K2XLocalAI.activeTier || 'K2-X Local AI') + ' · ' + result.changedSections + ' of ' + result.totalSections + ' parts changed.');
+    showQuality(result.summary, 'Edited with ' + (aiMode === 'local' ? (window.K2XLocalAI.activeTier || 'K2-X Local AI') : 'K2-X server AI') + ' · ' + result.changedSections + ' of ' + result.totalSections + ' parts changed.');
     $('#docBadge').textContent = 'LOCAL REVISION · UNSAVED';
     $('#docStatus').textContent = result.summary + ' Save changes to keep this revision in your library.';
     $('#editInstructions').value = '';
-    toast('Local AI edits are ready. Review the changes before saving.');
+    toast(aiMode === 'local' ? 'Local AI edits are ready. Review the changes before saving.' : 'Server AI edits are ready. Review the changes before saving.');
   } catch (error) {
     toast(error.message, true);
   } finally {
+    activePdfExportController = null;
     button.disabled = false;
     button.textContent = 'Apply AI edits';
   }
@@ -573,7 +712,6 @@ function appendToolMessage(text,role='bot'){
 async function ask(question) {
   const text = String(question || '').trim();
   if (!text || state.busy) return;
-  if (!window.K2XLocalAI?.isReady?.()) return toast('Activate a local model in the Workspace first.', true);
   const documentText = $('#docContent').value.trim();
   if (!documentText) return toast('Open a document first. K2-X Tools analyses documents; it is not a general chat bot.', true);
 
@@ -585,23 +723,40 @@ async function ask(question) {
   appendToolMessage(text, 'user');
   const waiting = document.createElement('div');
   waiting.className = 'msg bot';
-  waiting.textContent = 'The local model is analysing the open document…';
+  waiting.textContent = 'Preparing document analysis…';
   $('#chat').appendChild(waiting);
+  activePdfExportController = new AbortController();
 
   try {
-    const answer = await window.K2XLocalAI.analyzeDocument({
-      content: documentText,
-      question: text,
-      useInternet: $('#docUseInternet')?.checked !== false,
-      onProgress: (message) => { waiting.textContent = message; }
-    });
+    const aiMode = await resolveDocumentAIMode();
+    waiting.textContent = aiMode === 'local'
+      ? 'The local model is analysing the open document…'
+      : 'K2-X server AI is analysing the open document…';
+    let answer;
+    if (aiMode === 'local') {
+      answer = await window.K2XLocalAI.analyzeDocument({
+        content: documentText,
+        question: text,
+        useInternet: $('#docUseInternet')?.checked !== false,
+        onProgress: (message) => { waiting.textContent = message; }
+      });
+    } else {
+      const job = await runServerDocumentJob('/api/document/analyze', {
+        content: documentText,
+        question: text,
+        title: $('#docTitle').value.trim() || 'Document analysis'
+      }, (update) => { waiting.textContent = update.message || 'Analysing document…'; }, activePdfExportController.signal);
+      answer = String(job.document?.content || '');
+      if (!answer.trim()) throw new Error('The server analysis finished without returning a report.');
+    }
     waiting.remove();
-    appendToolMessage(answer || 'The local model did not return an analysis.');
-    state.lastAnswer = { answer, ai: true, provider: 'K2-X Local AI', model: window.K2XLocalAI.activeTier };
+    appendToolMessage(answer || 'The model did not return an analysis.');
+    state.lastAnswer = { answer, ai: true, provider: aiMode === 'local' ? 'K2-X Local AI' : 'K2-X server AI', model: aiMode === 'local' ? window.K2XLocalAI.activeTier : null };
   } catch (error) {
     waiting.remove();
     appendToolMessage('Document analysis failed: ' + error.message);
   } finally {
+    activePdfExportController = null;
     state.busy = false;
     $('#sendBtn').disabled = false;
   }
