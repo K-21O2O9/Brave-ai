@@ -1035,7 +1035,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   border-radius:12px;
   background:#160b10;
   color:#ff718a;
-  font:600 .82rem/1.2 inherit;
+  font-family:inherit;
+  font-size:.82rem;
+  font-weight:600;
+  line-height:1.2;
   letter-spacing:.01em;
   box-shadow:none;
   white-space:nowrap;
