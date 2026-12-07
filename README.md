@@ -2,7 +2,7 @@
 
 K2-X is a document-production and document-editing system by K210209♤ Studios. Its primary output is the finished document: the conversational knowledge-query tool is secondary.
 
-**Runtime:** Node.js 20+ · **Hosting:** Render · **Database:** Neon PostgreSQL · **AI:** Gemini with Groq fallback
+**Runtime:** Node.js 20+ · **Hosting:** Render · **Database:** Neon PostgreSQL · **Primary AI:** WebLLM in the user's browser (WebGPU)
 
 ## Core capabilities
 
@@ -33,7 +33,8 @@ K2-X is a document-production and document-editing system by K210209♤ Studios.
 - Persistent Neon knowledge library and user-approved learning.
 - Import public or private GitHub repositories.
 - Source excerpts are included only when relevant; unrelated repository files are ignored.
-- The editorial review is not external fact-checking. Live web research is not performed by the server-side document engine. Claims requiring current or primary-source verification are explicitly flagged.
+- The browser-local model can request research from public web and scholarly indexes (DuckDuckGo web results/instant answers, Wikipedia, Crossref and OpenAlex). Retrieved excerpts and source URLs are passed into the local model; the model does not browse autonomously.
+- The editorial review is not independent fact-checking. Search coverage and source availability vary; users should verify important claims against primary sources.
 
 ## Run locally
 
@@ -57,18 +58,10 @@ Set `DATABASE_URL` to your **pooled Neon PostgreSQL connection string**. K2-X cr
 |---|---|
 | `DATABASE_URL` | Neon pooled connection string |
 | `K2X_ACCESS_KEY` | Private instance lock |
-| `GEMINI_API_KEY` | Primary generative model |
-| `GROQ_API_KEY` | Automatic fallback model |
-| `AI_PROVIDER` | `auto`, `gemini` or `groq` |
-| `GEMINI_MODEL` | Optional Gemini model override |
-| `GROQ_MODEL` | Optional Groq model override |
-| `AI_REQUEST_TIMEOUT_MS` | Per-provider request timeout; defaults to 90 seconds |
 | `K2X_AUTO_SEED` | Seed initial reference data; default `true` |
 | `K2X_AUTO_IMPORT_DOCU` | Import Docu-Blend Studio knowledge on first boot; default enabled |
 
-API keys and database credentials stay on the server. Never commit them to GitHub or paste them into browser code.
-
-In `auto` mode, K2-X tries the configured Gemini provider first and falls back to Groq if Gemini fails. Each document stage can fall back independently. The health endpoint reports provider names and model identifiers, not keys.
+The current browser Workspace does not require Gemini or Groq API keys for document creation, editing, analysis or comparison. `DATABASE_URL` is still used for the optional hosted document library, and `K2X_ACCESS_KEY` still protects that service. Legacy server-side AI endpoints remain in the codebase for backward compatibility; their Gemini/Groq keys are optional and are not used by the main local document workflow. Never commit API keys or database credentials to GitHub.
 
 ## Document APIs
 
@@ -108,9 +101,9 @@ The database smoke test is skipped unless `TEST_DATABASE_URL` points to a separa
 K2-X can generate extensive drafts, organise and revise extracted text, and retrieve information stored in its connected knowledge base. Prompt construction now caps and deduplicates retrieved excerpts and recent history to reduce avoidable input-token use across ordinary answers and multi-stage document generation. It does not train or fine-tune Gemini/Groq weights; its persistent learning consists of approved knowledge, aliases and feedback stored in Neon. The built-in review checks editorial qualities and internal consistency, not independent factual truth. No live web search, OCR, scanned-page understanding or exact-layout PDF/DOCX round-tripping is currently included.
 
 
-## Browser-based local AI (optional)
+## Browser-based local AI (primary document engine)
 
-The Workspace includes an optional WebLLM engine. It downloads model files directly into each visitor's browser cache when they choose Download & activate; model weights are not stored in this Git repository or on the Render server.
+The Workspace's Create, Edit and document-analysis actions use the selected WebLLM model directly in the user's browser. Model files are downloaded from the WebLLM model repository into that browser's origin-scoped cache when the user activates a tier; model weights are not stored in this Git repository or on the Render server.
 
 - Lite: SmolLM2-360M-Instruct-q4f32_1-MLC (catalogue GPU-memory estimate: 579.61 MB).
 - Standard: SmolLM2-1.7B-Instruct-q4f16_1-MLC (1,774.19 MB; requires WebGPU shader-f16).
@@ -118,6 +111,17 @@ The Workspace includes an optional WebLLM engine. It downloads model files direc
 
 These are WebLLM catalogue GPU-memory estimates, not total-device RAM guarantees. Browser, operating-system, WebGPU and context memory add overhead. Pro is not intended for low-memory phones. The model is loaded on demand, one tier at a time, in a Web Worker. Downloaded files are cached per browser/device and may be removed by the browser's storage management.
 
-The local model can create, analyse, edit, compare and answer questions about document text in the Workspace. Generation itself stays in the browser. Choosing Save to library uploads the resulting text to the existing K2-X server/database; using Download .md keeps that output local. Existing Gemini/Groq routes remain available and unchanged.
+The local model plans and writes documents, revises text, analyses and compares documents, and synthesises retrieved online research. Inference stays in the browser. Choosing Save to library uploads the document text to the existing K2-X server/database; exporting downloads the result. The main Workspace does not call Gemini or Groq.
 
 The local engine requires HTTPS and a browser/device with compatible WebGPU support. The Standard tier additionally requires shader-f16. Verify real device RAM use and performance on target Android devices before advertising a tier as compatible.
+
+
+### Model-cache persistence and device boundaries
+
+K2-X requests persistent browser storage and uses WebLLM's origin-scoped Cache API backend. On the same browser profile and K2-X origin, the model should be reused after reloads and future visits without a full re-download. The browser may deny persistent storage or the user may clear site data.
+
+A device ID cannot grant one browser access to another browser's private cache. Chrome, Firefox, Edge and other browser profiles keep separate origin storage. Cross-browser reuse requires transferring the model files through a user-controlled mechanism or downloading them again; K2-X does not fingerprint devices to bypass browser storage isolation.
+
+### Online research path
+
+The local model does not make network requests itself. K2-X's server retrieves query-specific source records from public search and scholarly services, then sends titles, excerpts and source URLs to the local model. Document generation and reasoning remain local. The source mix can include DuckDuckGo search results, Wikipedia, Crossref and OpenAlex. This has no Gemini/Groq API key requirement, but public services can rate-limit requests or return incomplete results.
