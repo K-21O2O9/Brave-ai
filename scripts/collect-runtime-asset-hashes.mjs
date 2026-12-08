@@ -26,10 +26,12 @@ const output = {
   method: "Hugging Face immutable revision tree metadata; LFS SHA-256 OIDs are used where published, otherwise bytes are fetched and hashed.",
   models: [],
   runtime: null,
+  modelLibraries: null,
   limitations: [
     "File hashes prove byte identity only; they do not establish the licence of a converted model, conversion provenance, or permission to redistribute it.",
     "Hugging Face LFS OIDs are SHA-256 digests supplied by the immutable repository's Git LFS metadata.",
-    "The runtime entry hashes the resolved esm.run entry response only; it does not attest to every transitive runtime dependency or the browser's actual response."
+    "The runtime entry hashes the resolved esm.run entry response only; it does not attest to every transitive runtime dependency or the browser's actual response.",
+    "The model-library WASM files are pinned to an immutable binary repository commit and hashed, but the binary repository has no root licence file and the model-specific compiled-library terms remain under review."
   ]
 };
 
@@ -70,6 +72,36 @@ for (const model of provenance.models || []) {
   });
   console.log(`${model.tier}: ${files.length} files; complete SHA-256 manifest: ${complete}`);
 }
+
+const binaryRevision = "5b7251f3bdce957be2a7bf73a6f6c560d9874df4";
+const binaryBase = `https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/${binaryRevision}/web-llm-models/v0_2_87/base/`;
+const libraryFiles = [
+  { tier: "Lite", file: "SmolLM2-360M-Instruct-q4f32_1_cs1k-webgpu.wasm" },
+  { tier: "Standard", file: "SmolLM2-1.7B-Instruct-q4f16_1_cs1k-webgpu.wasm" },
+  { tier: "Pro", file: "Llama-3_1-8B-Instruct-q4f16_1_cs1k-webgpu.wasm" }
+];
+const libraries = [];
+for (const item of libraryFiles) {
+  const url = binaryBase + item.file;
+  const asset = await fetchBytes(url);
+  libraries.push({
+    tier: item.tier,
+    file: item.file,
+    requestedUrl: url,
+    resolvedUrl: asset.finalUrl,
+    bytes: asset.bytes.length,
+    sha256: sha256(asset.bytes)
+  });
+}
+output.modelLibraries = {
+  repository: "https://github.com/mlc-ai/binary-mlc-llm-libs",
+  revision: binaryRevision,
+  modelVersionDirectory: "v0_2_87/base",
+  fileCount: libraries.length,
+  manifestSha256: sha256(JSON.stringify(libraries.map(({tier,file,bytes,sha256}) => ({tier,file,bytes,sha256})))),
+  files: libraries,
+  licenceNote: "The binary repository has no root LICENSE file in the inspected revision. These model-specific compiled libraries must be reviewed with the corresponding model and MLC/WebLLM terms; hashing is not licence clearance."
+};
 
 const runtimeUrl = "https://esm.run/@mlc-ai/web-llm@0.2.89";
 const runtime = await fetchBytes(runtimeUrl);
