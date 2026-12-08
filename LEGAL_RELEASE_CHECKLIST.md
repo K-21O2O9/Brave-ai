@@ -11,7 +11,7 @@
 - [ ] Verify actual configured Cloudflare/Gemini/Groq endpoints and cloud AI disclosures.
 - [ ] Verify GitHub repository import permission and public research-service use.
 - [ ] Map personal-data flows, logs, retention, Neon backups, Supabase identity records and external transfers.
-- [ ] Ask the Mauritius Data Protection Office whether registration as controller, processor or both is required for the actual operation.
+- [ ] Ask the Mauritius Data Protection Office whether registration as controller, processor or both is required for the actual operation; follow DATA_PROTECTION_MAURITIUS.md.
 - [ ] Ask about DPO requirements under the Data Protection (Designation, Tasks and Position of Data Protection Officers) Regulations 2026, which commence on 1 January 2027.
 - [x] Add Neon RLS/force-RLS policies for documents, revisions and jobs; verify owner-only access with the restricted k2x_app role on the integration branch and production database.
 - [ ] Switch the Render runtime from neondb_owner (BYPASSRLS) to k2x_app and set K2X_SKIP_SCHEMA_INIT=true.
