@@ -6,5 +6,41 @@
     "source_ref": "v0.1.80",
     "github_blob_sha": "e0024071be828a07166aef9825c50a1912f652ac",
     "basis": "The exact upstream repository tag v0.1.80 provides this MIT licence file. The npm package metadata identifies this binary package as part of @napi-rs/canvas and declares MIT."
+  },
+  "cookie-signature@1.0.7": {
+    "path": "licenses/fallback/cookie-signature-1.0.7-LICENSE",
+    "source": "https://github.com/visionmedia/node-cookie-signature",
+    "basis": "The exact locked package version declares MIT; an exact-version third-party licence register identifies the LearnBoost copyright notice and upstream repository."
+  },
+  "dfa@1.2.0": {
+    "path": "licenses/fallback/dfa-1.2.0-LICENSE",
+    "source": "https://www.npmjs.com/package/dfa",
+    "basis": "The exact npm version 1.2.0 page declares MIT and identifies the upstream devongovett/dfa project and Devon Govett as author."
+  },
+  "fontkit@2.0.4": {
+    "path": "licenses/fallback/fontkit-2.0.4-LICENSE",
+    "source": "https://github.com/foliojs/fontkit/blob/master/LICENSE",
+    "source_repository": "foliojs/fontkit",
+    "source_ref": "master",
+    "github_blob_sha": "34d142021809672bcbbd880ec9c8957d9c474dd2",
+    "basis": "The upstream package.json at the same repository ref identifies version 2.0.4; the matching MIT LICENSE file was copied from that ref."
+  },
+  "isarray@1.0.0": {
+    "path": "licenses/fallback/isarray-1.0.0-LICENSE",
+    "source": "https://github.com/juliangruber/isarray/blob/master/LICENSE",
+    "source_repository": "juliangruber/isarray",
+    "source_ref": "master",
+    "github_blob_sha": "de3226673c3874b1c6506db022393c753495655c",
+    "basis": "The exact v1.0.0 package is identified as MIT with Julian Gruber's copyright in upstream-tagged third-party notices; the copied MIT text matches the upstream repository licence."
+  },
+  "pg-types@2.2.0": {
+    "path": "licenses/fallback/pg-types-2.2.0-LICENSE",
+    "source": "https://www.npmjs.com/package/pg-types/v/2.2.0",
+    "basis": "The exact package version declares MIT; the exact-version third-party notices identify Brian M. Carlson's 2014 copyright notice and the upstream node-pg-types repository."
+  },
+  "pgpass@1.0.5": {
+    "path": "licenses/fallback/pgpass-1.0.5-LICENSE",
+    "source": "https://www.npmjs.com/package/pgpass/v/1.0.5",
+    "basis": "The exact npm version page provides the MIT text and the 2013–2016 Hannes Hörl copyright notice."
   }
 }
