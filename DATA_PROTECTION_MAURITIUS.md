@@ -46,13 +46,16 @@ The operator is 17. Involve a parent or legal guardian and a qualified Mauritius
 
 - [Mauritius Data Protection Office](https://dataprotection.govmu.org/)
 - [eDPO portal and application guides, including the individual application route](https://dataprotection.govmu.org/Pages/eDPO.aspx)
+- [Official Basic Steps for Individuals (2026 PDF)](https://dataprotection.govmu.org/Documents/2026/Basic%20Steps%20to%20submit%20application%20for%20Individuals.pdf)
 - [Controller registration information](https://dataprotection.govmu.org/Pages/Home%20-%20Pages/Take%20Action/Data-Controller.aspx)
 - [Processor registration information](https://dataprotection.govmu.org/Pages/Home%20-%20Pages/Take%20Action/Data-Processor.aspx)
 - [Registration and renewal of controllers/processors](https://dataprotection.govmu.org/Pages/Home%20-%20Pages/Take%20Action/RegistrationRenewal-of-ControllersProcessors.aspx)
 - [Data Protection Act 2017](https://dataprotection.govmu.org/Pages/The%20Law/Data-Protection-Act-2017.aspx)
 - [Data Protection Office — 2026 guidance and regulations](https://dataprotection.govmu.org/Pages/Downloads/Guidelines-Data-Protection-Act-2017.aspx)
 
-**Important:** the Office's eDPO page publishes guides for individuals as well as organisations. Do not assume incorporation is the only possible route. The correct applicant, required evidence, role and any minor/guardian arrangements must still be confirmed directly with the Office. Section 14 of the Act states the registration rule subject to section 44; the statutory exception must be assessed against the actual facts, not inferred from the service being free or small. Confirm current forms, fees and evidence requirements directly; do not rely on old screenshots or third-party summaries.
+**Important:** the Office's eDPO portal publishes an individual application guide, but the current official guide says an individual applicant must select an individual BRN beginning with `I`, upload the BRN and/or certificate of incorporation plus a National Identity Card, then use MauPass to submit a controller and/or processor application. The published fee schedule currently lists Rs 1,000 for applicants with 0–5 employees. The guide does not explain how a 17-year-old applicant should obtain the BRN, whether a parent/guardian must apply, or whether a different route is available. Do not invent a BRN, use another person's identity, or submit an application under an assumed legal role. Ask the Office in writing and have a parent/guardian and Mauritius-qualified counsel confirm the lawful applicant and authority first.
+
+Section 14 of the Act states the registration rule subject to section 44; the statutory exception must be assessed against the actual facts, not inferred from the service being free or small. Confirm current forms, fees and evidence requirements directly; do not rely on old screenshots or third-party summaries.
 
 ## Evidence to retain
 
