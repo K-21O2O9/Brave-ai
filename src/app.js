@@ -62,7 +62,7 @@ export async function createApp() {
   const SUPABASE_URL = String(process.env.SUPABASE_URL || '').replace(/\\/+$/, '');
   const SUPABASE_ANON_KEY = String(process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || '').trim();
   const USER_API = [
-    /^\\/health$/,
+    /^\\/health$/,\n    /^\\/me$/,
     /^\\/research$/,
     /^\\/documents(?:\\/.*)?$/,
     /^\\/jobs\\/\\d+(?:\\/cancel)?$/,
@@ -90,19 +90,16 @@ export async function createApp() {
         return res.status(403).json({ error: 'Verify your Studio email address before using K2-X.' });
       }
       req.user = { id: identity.id, email: identity.email };
-      const userRoute = USER_API.some(pattern => pattern.test(req.path));
-      if (userRoute) return next();
-
       const permissionResponse = await fetch(SUPABASE_URL + '/functions/v1/studio-admin/authz', {
         headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + token },
         signal: AbortSignal.timeout(10000),
       });
-      if (!permissionResponse.ok) return res.status(403).json({ error: 'Administrator permissions could not be verified.' });
+      if (!permissionResponse.ok) return res.status(403).json({ error: 'Account permissions could not be verified.' });
       const permission = await permissionResponse.json();
-      if (!permission.is_admin || permission.user_id !== identity.id) {
-        return res.status(403).json({ error: 'This section is available to administrators only.' });
-      }
-      req.user.isAdmin = true;
+      if (permission.user_id !== identity.id) return res.status(403).json({ error: 'Account identity mismatch.' });
+      req.user.isAdmin = permission.is_admin === true;
+      const userRoute = USER_API.some(pattern => pattern.test(req.path));
+      if (!userRoute && !req.user.isAdmin) return res.status(403).json({ error: 'This section is available to administrators only.' });
       next();
     } catch (error) {
       console.error('[K2-X] Account verification failed:', error.message);
@@ -136,7 +133,7 @@ export async function createApp() {
     })();
   }
 
-  app.get('/api/health', (req, res) => {
+  app.get('/api/me', (req, res) => res.json({ id: req.user.id, is_admin: Boolean(req.user.isAdmin) }));\n\n  app.get('/api/health', (req, res) => {
     res.json({ ok: true, name: 'K2-X AI', version: '3.0.0', locked: Boolean(ACCESS_KEY), ai: aiStatus(), time: new Date().toISOString() });
   });
 
