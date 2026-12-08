@@ -59,3 +59,10 @@ Ask the Office for the current Controller Guide, Processor Guide, Data Protectio
 - Retention/deletion tests and breach-response records
 
 **Release rule:** do not claim the service is “fully compliant” or “approved by the DPO” unless the relevant authority has actually issued the applicable evidence.
+
+
+## DPO designation rules effective 1 January 2027
+
+The Data Protection Office's August 2026 communiqué describes a general rule: a controller must designate a staff member as DPO, and the designated DPO must complete the Office's certification programme. The communiqué also provides a limited case-by-case assessment route for specified situations, including sole traders, companies with no employees, and certain micro/small organisations with very limited personnel and no suitable staff member. This is **not a blanket exemption**. The operator should submit the actual staffing, management, processing and data-risk facts to the Office and obtain its assessment; do not assume that being a one-person or under-18 project automatically qualifies.
+
+Official communiqué: [Designation and Certification of Data Protection Officers — August 2026](https://dataprotection.govmu.org/Communique/DPO_Communique_Designation_Certification.pdf)
