@@ -65,6 +65,7 @@
               <option value="pro">Pro · Llama 3.1 8B · 5 GB</option>
             </select>
           </label>
+          <p class="muted tiny local-model-only" id="llamaAttribution">The Pro model uses Meta Llama 3.1. <strong>Built with Llama.</strong> <a href="/third-party-notices.html">Licence and usage details</a>.</p>
           <div class="local-ai-buttons">
             <button class="primary local-model-only" id="localAiLoad" type="button">Download &amp; activate</button>
             <button class="secondary local-model-only" id="localAiUnload" type="button" disabled>Unload</button>
@@ -360,7 +361,7 @@
     </section>
   </main>
 
-  <footer class="studio-mark">Made by <strong>K210209♤ Studios</strong><nav class="legal-links" aria-label="Legal information"><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a><a href="/third-party-notices.html">Third-party notices</a></nav></footer>
+  <footer class="studio-mark">Made by <strong>K210209♤ Studios</strong><span class="llama-attribution">Built with Llama · <a href="https://llama.meta.com/llama3_1/use-policy" target="_blank" rel="noopener noreferrer">Meta Llama 3.1 terms</a></span><nav class="legal-links" aria-label="Legal information"><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a><a href="/third-party-notices.html">Third-party notices</a></nav></footer>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="/app.js" defer></script>
   <script type="module" src="/local-ai.js"></script>
