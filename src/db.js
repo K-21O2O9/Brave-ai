@@ -17,8 +17,28 @@ export const db = new Pool({
 });
 
 const now = () => Date.now();
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function withUserContext(ownerId, operation) {
+  const userId = String(ownerId || '').trim();
+  if (!UUID_RE.test(userId)) throw new Error('A verified account ID is required for this document operation.');
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("SELECT set_config('app.k2x_user_id', $1, true)", [userId]);
+    const result = await operation(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
 
 export async function initializeDatabase() {
+  if (process.env.K2X_SKIP_SCHEMA_INIT === 'true') return;
   await db.query(`
     CREATE TABLE IF NOT EXISTS knowledge (
       id BIGSERIAL PRIMARY KEY,
@@ -289,30 +309,33 @@ export async function updateKnowledgeContent(id,{title,content,trust}){
 export { normalizeForMatch };
 
 
-/* K2-X document library: every row is scoped to the verified Supabase account. */
+/* K2-X document library: each request carries the verified account ID into a transaction-local database context. */
 export async function saveDocument({ ownerId, id = null, title, content, format = 'markdown', sourceName = '', note = 'Saved document' }) {
-  if (!ownerId) throw new Error('A verified account is required to save documents.');
+  const userId = String(ownerId || '').trim();
+  if (!UUID_RE.test(userId)) throw new Error('A verified account is required to save documents.');
   const name = String(title || 'Untitled document').slice(0, 300);
   const body = String(content || '');
   if (!body.trim()) throw new Error('Document content is required.');
   if (body.length > 150000) throw new Error('Document content exceeds the 150,000 character limit.');
   const fmt = ['pdf', 'docx', 'markdown', 'txt'].includes(format) ? format : 'markdown';
   const ts = now();
-  const client = await db.connect();
-  let row;
-  try {
-    await client.query('BEGIN');
+
+  return withUserContext(userId, async (client) => {
+    let row;
     if (id) {
-      const existing = await client.query('SELECT * FROM k2_documents WHERE id=$1 AND owner_id=$2 FOR UPDATE', [Number(id), ownerId]);
+      const existing = await client.query(
+        'SELECT * FROM k2_documents WHERE id=$1 AND owner_id=$2 FOR UPDATE',
+        [Number(id), userId]
+      );
       if (existing.rows[0]) {
         const current = existing.rows[0];
         await client.query(
-          'INSERT INTO k2_document_revisions(document_id,title,content,format,note,created_at) VALUES($1,$2,$3,$4,$5,$6)',
-          [current.id, current.title, current.content, current.format, String(note || 'Updated document').slice(0, 300), ts]
+          'INSERT INTO k2_document_revisions(owner_id,document_id,title,content,format,note,created_at) VALUES($1,$2,$3,$4,$5,$6,$7)',
+          [userId, current.id, current.title, current.content, current.format, String(note || 'Updated document').slice(0, 300), ts]
         );
         const updated = await client.query(
           'UPDATE k2_documents SET title=$1,content=$2,format=$3,source_name=$4,updated_at=$5 WHERE id=$6 AND owner_id=$7 RETURNING *',
-          [name, body, fmt, String(sourceName || current.source_name || '').slice(0, 240), ts, current.id, ownerId]
+          [name, body, fmt, String(sourceName || current.source_name || '').slice(0, 240), ts, current.id, userId]
         );
         row = updated.rows[0];
       }
@@ -320,89 +343,95 @@ export async function saveDocument({ ownerId, id = null, title, content, format 
     if (!row) {
       const created = await client.query(
         'INSERT INTO k2_documents(owner_id,title,content,format,source_name,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$6) RETURNING *',
-        [ownerId, name, body, fmt, String(sourceName || '').slice(0, 240), ts]
+        [userId, name, body, fmt, String(sourceName || '').slice(0, 240), ts]
       );
       row = created.rows[0];
     }
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally { client.release(); }
-  return row;
+    return row;
+  });
 }
 
 export async function listDocuments(ownerId, { q = '', limit = 40 } = {}) {
   const term = String(q || '').trim();
   const cap = Math.max(1, Math.min(Number(limit) || 40, 100));
-  const result = term
-    ? await db.query(
-      'SELECT id,title,format,source_name,length(content) AS characters,created_at,updated_at FROM k2_documents WHERE owner_id=$1 AND (title ILIKE $2 OR source_name ILIKE $2) ORDER BY updated_at DESC LIMIT $3',
-      [ownerId, '%' + term + '%', cap])
-    : await db.query(
-      'SELECT id,title,format,source_name,length(content) AS characters,created_at,updated_at FROM k2_documents WHERE owner_id=$1 ORDER BY updated_at DESC LIMIT $2',
-      [ownerId, cap]);
-  return result.rows;
+  return withUserContext(ownerId, async (client) => {
+    const result = term
+      ? await client.query(
+        'SELECT id,title,format,source_name,length(content) AS characters,created_at,updated_at FROM k2_documents WHERE owner_id=$1 AND (title ILIKE $2 OR source_name ILIKE $2) ORDER BY updated_at DESC LIMIT $3',
+        [ownerId, '%' + term + '%', cap])
+      : await client.query(
+        'SELECT id,title,format,source_name,length(content) AS characters,created_at,updated_at FROM k2_documents WHERE owner_id=$1 ORDER BY updated_at DESC LIMIT $2',
+        [ownerId, cap]);
+    return result.rows;
+  });
 }
 
 export async function getDocument(id, ownerId) {
-  const result = await db.query('SELECT * FROM k2_documents WHERE id=$1 AND owner_id=$2', [Number(id), ownerId]);
-  return result.rows[0] || null;
+  return withUserContext(ownerId, async (client) => {
+    const result = await client.query('SELECT * FROM k2_documents WHERE id=$1 AND owner_id=$2', [Number(id), ownerId]);
+    return result.rows[0] || null;
+  });
 }
 
 export async function deleteDocument(id, ownerId) {
-  return (await db.query('DELETE FROM k2_documents WHERE id=$1 AND owner_id=$2', [Number(id), ownerId])).rowCount > 0;
+  return withUserContext(ownerId, async (client) => {
+    const result = await client.query('DELETE FROM k2_documents WHERE id=$1 AND owner_id=$2', [Number(id), ownerId]);
+    return result.rowCount > 0;
+  });
 }
 
 export async function listDocumentRevisions(documentId, ownerId) {
-  return (await db.query(
-    'SELECT r.id,r.document_id,r.title,r.format,r.note,r.created_at,length(r.content) AS characters FROM k2_document_revisions r JOIN k2_documents d ON d.id=r.document_id WHERE r.document_id=$1 AND d.owner_id=$2 ORDER BY r.created_at DESC,r.id DESC LIMIT 30',
-    [Number(documentId), ownerId]
-  )).rows;
+  return withUserContext(ownerId, async (client) => {
+    const result = await client.query(
+      'SELECT r.id,r.document_id,r.title,r.format,r.note,r.created_at,length(r.content) AS characters FROM k2_document_revisions r JOIN k2_documents d ON d.id=r.document_id WHERE r.document_id=$1 AND d.owner_id=$2 ORDER BY r.created_at DESC,r.id DESC LIMIT 30',
+      [Number(documentId), ownerId]
+    );
+    return result.rows;
+  });
 }
 
 export async function getDocumentRevision(documentId, revisionId, ownerId) {
-  const result = await db.query(
-    'SELECT r.* FROM k2_document_revisions r JOIN k2_documents d ON d.id=r.document_id WHERE r.document_id=$1 AND r.id=$2 AND d.owner_id=$3',
-    [Number(documentId), Number(revisionId), ownerId]
-  );
-  return result.rows[0] || null;
+  return withUserContext(ownerId, async (client) => {
+    const result = await client.query(
+      'SELECT r.* FROM k2_document_revisions r JOIN k2_documents d ON d.id=r.document_id WHERE r.document_id=$1 AND r.id=$2 AND d.owner_id=$3',
+      [Number(documentId), Number(revisionId), ownerId]
+    );
+    return result.rows[0] || null;
+  });
 }
 
 /* Persistent operation status is private to the account that started the operation. */
 export async function createDocumentJob(kind, ownerId) {
-  const ts = now();
-  const result = await db.query(
-    "INSERT INTO k2_document_jobs(owner_id,kind,status,progress,step,created_at,updated_at) VALUES($1,$2,'queued',0,'Queued',$3,$3) RETURNING *",
-    [ownerId, String(kind || 'document').slice(0, 40), ts]
-  );
-  return result.rows[0];
+  return withUserContext(ownerId, async (client) => {
+    const ts = now();
+    const result = await client.query(
+      "INSERT INTO k2_document_jobs(owner_id,kind,status,progress,step,created_at,updated_at) VALUES($1,$2,'queued',0,'Queued',$3,$3) RETURNING *",
+      [ownerId, String(kind || 'document').slice(0, 40), ts]
+    );
+    return result.rows[0];
+  });
 }
 
 export async function updateDocumentJob(id, ownerId, {
   status, progress, step, documentId, error = null, result,
 }) {
-  const row = await db.query(
-    `UPDATE k2_document_jobs SET
-      status=COALESCE($3,status),
-      progress=COALESCE($4,progress),
-      step=COALESCE($5,step),
-      document_id=COALESCE($6,document_id),
-      error=$7,
-      result=COALESCE($8::jsonb,result),
-      updated_at=$9
-     WHERE id=$1 AND owner_id=$2 RETURNING *`,
-    [
-      Number(id), ownerId, status ?? null,
-      Number.isFinite(progress) ? Math.max(0, Math.min(100, Math.round(progress))) : null,
-      step ?? null, documentId ?? null, error,
-      result === undefined ? null : JSON.stringify(result), now(),
-    ]
-  );
-  return row.rows[0] || null;
+  return withUserContext(ownerId, async (client) => {
+    const row = await client.query(
+      'UPDATE k2_document_jobs SET status=COALESCE($3,status), progress=COALESCE($4,progress), step=COALESCE($5,step), document_id=COALESCE($6,document_id), error=$7, result=COALESCE($8::jsonb,result), updated_at=$9 WHERE id=$1 AND owner_id=$2 RETURNING *',
+      [
+        Number(id), ownerId, status ?? null,
+        Number.isFinite(progress) ? Math.max(0, Math.min(100, Math.round(progress))) : null,
+        step ?? null, documentId ?? null, error,
+        result === undefined ? null : JSON.stringify(result), now(),
+      ]
+    );
+    return row.rows[0] || null;
+  });
 }
 
 export async function getDocumentJob(id, ownerId) {
-  const row = await db.query('SELECT * FROM k2_document_jobs WHERE id=$1 AND owner_id=$2', [Number(id), ownerId]);
-  return row.rows[0] || null;
+  return withUserContext(ownerId, async (client) => {
+    const row = await client.query('SELECT * FROM k2_document_jobs WHERE id=$1 AND owner_id=$2', [Number(id), ownerId]);
+    return row.rows[0] || null;
+  });
 }
