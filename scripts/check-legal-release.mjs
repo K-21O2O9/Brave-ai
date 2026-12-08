@@ -29,7 +29,7 @@ for (const model of models.models || []) {
   }
 }
 if (models.runtime?.status !== 'verified') {
-  blockers.push('WebLLM runtime licence/version/integrity evidence has not been fully release-verified.');
+  blockers.push('WebLLM entry and discovered module graph hashes are recorded, but compiled model-library licence review and actual browser-delivery verification remain outstanding.');
 }
 
 console.log('K2-X legal release gate');
