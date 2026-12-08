@@ -75,7 +75,9 @@
       ],
       "fileCount": 50,
       "totalBytes": 2166323294,
-      "fileManifestPath": "licenses/runtime-asset-hashes.json"
+      "fileManifestPath": "licenses/runtime-asset-hashes.json",
+      "runtimeEnabled": false,
+      "disabledUntil": "operator review and acceptance of Meta Llama 3.1 Community License and Acceptable Use Policy, plus legal review of the exact MLC-converted artifact"
     }
   ],
   "releasePolicy": "Model repositories are pinned to immutable Hugging Face commits and WebLLM to its upstream v0.2.89 tag. Do not treat the base-model licence as proof that every converted artifact is independently cleared. The full per-file SHA-256 manifest, conversion provenance, runtime integrity evidence and applicable terms review must be completed before model redistribution or an unrestricted legal-clearance claim."
