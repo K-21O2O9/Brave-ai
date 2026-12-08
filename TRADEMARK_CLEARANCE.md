@@ -40,3 +40,12 @@ A trademark application should identify the actual applicant/owner, not merely t
 - Written agreements if the mark is owned by a parent, guardian or another legal person
 
 Do not describe any mark as registered, protected or cleared until the official record supports that statement. Trademark registration is separate from copyright ownership of source code and from permission to use third-party assets.
+
+
+## Additional search resources
+
+- [WIPO Global Brand Database](https://www.wipo.int/en/web/global-brand-database) supports searches by brand name, owner, country, Nice class and goods/services.
+- [WIPO Mauritius country profile](https://www.wipo.int/en/web/country-profiles/mu) identifies national and international trademark collections for Mauritius.
+- [Mauritius Industrial Property Office — Guidelines to Applicants for Registration of Marks](https://foreign.govmu.org/Documents/2020%20-%20migrated%20data/Industrial%20Property%20Office/IPO/Trademark/Guidelines%20Trademarks.pdf) advises a pre-filing search at the Office.
+
+WIPO warns that database coverage can be incomplete for some countries and recommends checking national registers as well. Therefore an online search is preliminary only; request an official Mauritius IPO search and written advice on similar marks before claiming availability or filing.
