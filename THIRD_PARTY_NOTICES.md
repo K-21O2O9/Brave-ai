@@ -4,7 +4,20 @@
 
 ## npm dependencies
 
-The committed `package-lock.json` currently contains **141 installed package instances**. A lockfile scan found a declared licence field for 140 package entries and no declared licence for `png-js@1.1.0`. An earlier exact-version comparison with the Docu Blend Studio shared licence archive recorded 34 exact-version notice texts already present, 106 notice texts still required and 1 item for manual review. Those counts are an audit snapshot, not proof of distribution compliance.
+The committed `package-lock.json` currently contains **141 installed package instances**. A lockfile scan found a declared licence field for 140 package entries and no declared licence for `png-js@1.1.0`. An earlier exact-version comparison with the Docu Blend Studio shared archive recorded 34 exact-version notice texts already present and 106 not present in that shared archive. That was an archive-coverage comparison, not a check of files shipped in each K2-X package.
+
+A new K2-X build-time scan on 8 December 2026 examined **131 unique installed package name/version pairs** (the count is lower than 141 because repeated identical versions are deduplicated). It copied package-supplied licence/notice files for 123 pairs and flagged the following 8 pairs for manual review because no matching file was included in the installed package:
+
+- `@napi-rs/canvas-linux-x64-gnu@0.1.80`
+- `brotli@1.3.3`
+- `cookie-signature@1.0.7`
+- `dfa@1.2.0`
+- `fontkit@2.0.4`
+- `isarray@1.0.0`
+- `pg-types@2.2.0`
+- `pgpass@1.0.5`
+
+The generator publishes copied files and a missing-file warning at `/third-party-licenses.html` during Render builds. It does not manufacture a licence text for missing packages. The eight items above remain open until exact upstream licence files and provenance are verified.
 
 ### Must be resolved before redistributing K2-X source/builds
 
@@ -15,7 +28,7 @@ The committed `package-lock.json` currently contains **141 installed package ins
 | `pako@1.0.11` | `(MIT AND Zlib)` | Preserve and comply with both licence texts/conditions. |
 | Other 106 notice records | A licence identifier exists but an exact-version notice was not found in the shared archive in the earlier comparison | Download/verify the exact publisher notice and provenance for each exact package version. |
 
-140 lockfile licence identifiers do not establish that the corresponding notice text is already shipped. The source lockfile, actual bundled modules and final production artifact must be inspected together.
+140 lockfile licence identifiers do not establish that the corresponding notice text is already shipped. The source lockfile, actual bundled modules and final production artifact must be inspected together. The 8 missing-package-file entries above are not necessarily unlicensed; they require an authoritative exact-version source and provenance before being treated as satisfied.
 
 ## Models and browser assets
 
