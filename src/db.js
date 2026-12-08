@@ -390,7 +390,7 @@ export async function deleteUserData(ownerId) {
       [ownerId]
     );
     const revisions = await client.query(
-      'DELETE FROM k2_document_revisions r USING k2_documents d WHERE r.document_id=d.id AND d.owner_id=$1 RETURNING r.id',
+      'DELETE FROM k2_document_revisions WHERE owner_id=$1 RETURNING id',
       [ownerId]
     );
     const documents = await client.query(
