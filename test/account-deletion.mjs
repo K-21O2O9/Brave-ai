@@ -16,7 +16,7 @@ assert.match(cleanup, /k2_document_revisions/);
 
 assert.match(app, /app\.delete\('\/api\/admin\/users\/:id\/data'/);
 assert.match(app, /if \(!req\.user\?\.isAdmin\)/);
-assert.match(app, /deleteUserData\(targetId\)/);
+assert.match(app, /deleteUserData\(targetId\)/);\nassert.match(app, /admin\\\\/users/);\nassert.match(app, /ACCESS_KEY/);
 assert.doesNotMatch(app, /USER_API[\s\S]{0,500}admin\/users/);
 
 console.log('PASS account deletion is admin-only and removes owner-scoped Neon jobs, documents and cascading revisions.');
