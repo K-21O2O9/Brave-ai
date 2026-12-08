@@ -195,6 +195,10 @@ K2-X verifies Studio accounts through Supabase Auth and the Studio authorisation
 
 This source-level description does not establish production database permissions, backups, retention or actual provider configuration. K2-X application-level owner filters are not proof that database row-level security is enabled.
 
+### On-device model licences and Meta attribution
+
+The pinned WebLLM runtime is `@mlc-ai/web-llm@0.2.89` (Apache-2.0). The selectable models are SmolLM2 360M and 1.7B MLC quantisations (based on Apache-2.0 HuggingFaceTB models), and Llama 3.1 8B MLC quantisation (Meta Llama 3.1 Community License). The Pro tier requires compliance with Meta's Llama 3.1 Community License/AUP, including the relevant “Built with Llama” product attribution; the selector displays this notice. Exact upstream model revisions and hashes still need to be recorded. Model weights are downloaded to the user's browser and are not kept in this repository. See THIRD_PARTY_NOTICES.md.
+
 ### Dependency licence gate
 
 The committed lockfile contains 141 package instances. One transitive dependency, `png-js@1.1.0`, has no declared licence field in the lockfile. Run:
