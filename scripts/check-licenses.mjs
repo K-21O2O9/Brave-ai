@@ -32,10 +32,15 @@ const missingMetadata = packages.filter(([, item]) => !String(item.license || ''
 const unresolvedMetadata = missingMetadata.filter(([lockPath, item]) => !hasValidFallback(lockPath, item));
 const provisional = Object.entries(provenance).filter(([, record]) => record?.evidence_level === 'provisional');
 const uniquePackages = new Set(packages.map(([lockPath, item]) => packageNameFromLockPath(lockPath) + '@' + item.version));
+const generatedRegisterPath = path.join(root, 'THIRD_PARTY_LICENSES.md');
+const generatedRegister = fs.existsSync(generatedRegisterPath) ? fs.readFileSync(generatedRegisterPath, 'utf8') : '';
 const missingPublishedNotices = [...uniquePackages].filter((key) => {
-  const folder = path.join(outputRoot, safeName(key));
-  if (!fs.existsSync(folder) || !fs.statSync(folder).isDirectory()) return true;
-  return !fs.readdirSync(folder, { withFileTypes: true }).some((entry) => entry.isFile());
+  const heading = '## ' + key;
+  const start = generatedRegister.indexOf(heading);
+  if (start < 0) return true;
+  const next = generatedRegister.indexOf('\n## ', start + heading.length);
+  const section = generatedRegister.slice(start, next < 0 ? undefined : next);
+  return section.includes('Copied notice files: NONE — manual review required');
 });
 
 console.log('K2-X dependency licence verification');
