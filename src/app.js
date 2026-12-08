@@ -184,7 +184,6 @@ export async function createApp() {
         if (!res.writableEnded) controller.abort(new DOMException('Research request cancelled.', 'AbortError'));
       });
       const result = await researchWeb(query, { limit: req.body?.limit || 8, signal: controller.signal });
-      res.setHeader('Cache-Control', 'private, max-age=60');
       res.json(result);
     } catch (error) {
       res.status(502).json({ error: error.message || 'Online research is temporarily unavailable.' });
