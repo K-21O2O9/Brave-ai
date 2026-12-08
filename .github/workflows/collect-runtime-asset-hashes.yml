@@ -29,7 +29,16 @@ jobs:
           node-version: 22
       - name: Collect hashes from immutable upstream revisions
         run: node scripts/collect-runtime-asset-hashes.mjs
+      - name: Upload pull-request evidence for review
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: runtime-asset-hash-evidence
+          path: licenses/runtime-asset-hashes.json
+          if-no-files-found: error
+
       - name: Commit generated evidence
+        if: github.event_name == 'push'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
