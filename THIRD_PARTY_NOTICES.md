@@ -1,0 +1,58 @@
+# Third-Party Software and Model Notices — K2-X
+
+**Review date:** 8 December 2026
+
+This repository contains proprietary original materials and third-party dependencies. The proprietary notice does not override third-party licences.
+
+## npm dependency inventory
+
+The committed `package-lock.json` contains 141 package instances. In that lockfile, 140 package records include a declared `license` field. One dependency record has no declared licence field:
+
+| Package | Version | Parent / role | Status |
+|---|---:|---|---|
+| png-js | 1.1.0 | Transitive dependency of PDFKit 0.17.2 | **UNRESOLVED — no licence field in the lockfile** |
+
+Do not assume that `png-js@1.1.0` is MIT solely because other versions, similar packages, downstream registries or a package's current README appear to use MIT text. Verify the exact 1.1.0 source archive and upstream rights-holder evidence, or replace/remove the dependency. The release metadata check intentionally fails while this entry is unresolved:
+
+```bash
+npm ci
+npm run licenses:check
+```
+
+This is a guard for missing metadata, not a legal opinion. A declared SPDX string still needs review, and a licence text must be retained with the distributed product where required.
+
+## Direct runtime dependencies recorded in the lockfile
+
+| Package | Locked version | Declared licence |
+|---|---:|---|
+| docx | 9.16.2 | MIT |
+| express | 4.22.3 | MIT |
+| mammoth | 1.13.1 | BSD-2-Clause |
+| pdf-parse | 2.4.5 | Apache-2.0 |
+| pdfkit | 0.17.2 | MIT |
+| pg | 8.23.1 | MIT |
+
+These versions are read from the lockfile dated 8 December 2026 and must be refreshed after dependency changes.
+
+## WebLLM and model materials
+
+The browser-side WebLLM runtime and any selected model weights are separate intellectual-property items. The model selection, exact model ID, source host, version, hash, use restrictions, redistribution permission and any acceptable-use policy must be checked independently. Do not assume a permissive JavaScript package licence grants rights to use or redistribute every model hosted by a model provider.
+
+K2-X may also use Cloudflare Workers AI, Gemini or Groq depending on configuration. These are hosted services; their API terms, model terms, pricing/quotas and privacy policies apply to the configured use. The current project has no user fee, but the infrastructure/model provider may charge the operator.
+
+## Other external sources
+
+K2-X may retrieve content from GitHub repositories when an authorised administrator imports them, and may query public research services identified in code (DuckDuckGo, Wikipedia, Crossref and OpenAlex) when online research is enabled. A source being public on the internet does not automatically mean all text, images or repository contents can be republished or used without restrictions. Check source licences and respect access restrictions.
+
+## Required release actions
+
+1. Resolve or remove `png-js@1.1.0` and rerun `npm run licenses:check`.
+2. Generate a complete third-party notice bundle from the exact npm install tree, including every transitive package's actual licence text.
+3. Record the exact WebLLM runtime version and every model ID, source URL, hash and applicable licence/terms.
+4. Verify redistribution/hosting terms for each model; obtain written rights-holder permission where required.
+5. Retain all required licence/NOTICE text in the distributed build.
+6. Re-run all checks after every dependency, model or provider change.
+
+## Permissions
+
+No new individual third-party permission has been obtained by this repository update. Where an exact asset/model has no adequate licence for the intended use, do not distribute or use it until the rights holder has granted written permission or the asset is replaced with a properly licensed alternative.
