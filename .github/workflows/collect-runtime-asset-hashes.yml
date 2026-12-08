@@ -1,0 +1,35 @@
+name: Collect immutable K2-X model and runtime hashes
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'licenses/model-provenance.json'
+      - 'scripts/collect-runtime-asset-hashes.mjs'
+      - '.github/workflows/collect-runtime-asset-hashes.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Collect hashes from immutable upstream revisions
+        run: node scripts/collect-runtime-asset-hashes.mjs
+      - name: Commit generated evidence
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add licenses/runtime-asset-hashes.json
+          if git diff --cached --quiet; then
+            echo "Evidence is unchanged."
+          else
+            git commit -m "Record immutable model and runtime asset hashes"
+            git push
+          fi
