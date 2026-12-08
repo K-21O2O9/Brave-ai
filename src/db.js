@@ -382,6 +382,29 @@ export async function deleteDocument(id, ownerId) {
   });
 }
 
+/* Account deletion: run as the verified owner context so FORCE RLS remains active. */
+export async function deleteUserData(ownerId) {
+  return withUserContext(ownerId, async (client) => {
+    const revisions = await client.query(
+      'SELECT COUNT(*)::int AS count FROM k2_document_revisions r JOIN k2_documents d ON d.id=r.document_id WHERE d.owner_id=$1',
+      [ownerId]
+    );
+    const jobs = await client.query(
+      'DELETE FROM k2_document_jobs WHERE owner_id=$1 RETURNING id',
+      [ownerId]
+    );
+    const documents = await client.query(
+      'DELETE FROM k2_documents WHERE owner_id=$1 RETURNING id',
+      [ownerId]
+    );
+    return {
+      documents_deleted: documents.rowCount || 0,
+      revisions_deleted: Number(revisions.rows[0]?.count || 0),
+      jobs_deleted: jobs.rowCount || 0,
+    };
+  });
+}
+
 export async function listDocumentRevisions(documentId, ownerId) {
   return withUserContext(ownerId, async (client) => {
     const result = await client.query(
