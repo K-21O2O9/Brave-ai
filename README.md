@@ -205,3 +205,17 @@ npm run licenses:check
 ```
 
 The check intentionally fails until the exact-version licence is authoritatively verified or the dependency is replaced/removed. Do not guess a licence. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+
+## Legal and release documentation
+
+- [K2-X Terms](public/terms.html)
+- [K2-X Privacy Policy](public/privacy.html)
+- [Third-party software and model notices](public/third-party-notices.html)
+- [Security reporting policy](SECURITY.md)
+- [Copyright and ownership record](COPYRIGHT.md)
+- [Public release checklist](LEGAL_RELEASE_CHECKLIST.md)
+- [Outstanding release blockers](RELEASE_BLOCKERS.md)
+- [Identity service legal notices](identity-service/)
+
+The legal documents are working notices, not legal clearance or proof of ownership. K2-X is currently intended to be free with no user fees, subscriptions, paid features or advertising. The operator must verify the live provider configuration and obtain the required Mauritius data-protection/legal guidance before unrestricted public release.
