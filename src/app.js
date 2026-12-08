@@ -59,7 +59,7 @@ export async function createApp() {
     res.status(401).json({ error: 'Locked. Enter the K2-X access key.' });
   });
 
-  const SUPABASE_URL = String(process.env.SUPABASE_URL || 'https://qfkbvwtpbjqodaqlhixu.supabase.co').replace(/\\/+$/, '');
+  const SUPABASE_URL = String(process.env.SUPABASE_URL || 'https://qfkbvwtpbjqodaqlhixu.supabase.co').replace(/\/+$/, '');
   const SUPABASE_ANON_KEY = String(process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_vkfzBl6G_SCY62baatQ1ig_qb1IDnXF').trim();
   const USER_API = [
     /^\/health$/,
@@ -76,7 +76,7 @@ export async function createApp() {
     if (req.path === '/health') return next();
     try {
       const authorization = req.get('authorization') || '';
-      const token = authorization.match(/^Bearer\\s+(.+)$/i)?.[1] || '';
+      const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1] || '';
       if (!token) return res.status(401).json({ error: 'Sign in to your Studio account to continue.' });
       if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
         return res.status(503).json({ error: 'Account authentication is not configured on this K2-X deployment.' });
