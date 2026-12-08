@@ -41,5 +41,7 @@ jobs:
       - run: npm ci
       - name: Generate exact installed-package licence register
         run: npm run licenses
-      - name: Require licence metadata for every locked package
+      - name: Require complete dependency notices and non-provisional metadata
         run: npm run licenses:check
+      - name: Enforce exact model and runtime provenance release gate
+        run: npm run licenses:release-check
