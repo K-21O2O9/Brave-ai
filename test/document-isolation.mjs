@@ -28,6 +28,9 @@ for (const method of methods) {
 if (!db.includes("set_config('app.k2x_user_id', $1, true)")) {
   throw new Error('The account context must be transaction-local.');
 }
+if (!db.includes('ALTER TABLE k2_document_revisions ADD COLUMN IF NOT EXISTS owner_id UUID')) {
+  throw new Error('Local development schema must include the revision owner column.');
+}
 if (!db.includes("K2X_SKIP_SCHEMA_INIT === 'true'")) {
   throw new Error('The restricted runtime role must be able to skip startup DDL.');
 }
