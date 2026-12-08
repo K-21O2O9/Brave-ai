@@ -5,6 +5,7 @@
   const SUPABASE_URL = String(script.dataset.supabaseUrl || "").replace(/\/+$/, "");
   const SUPABASE_KEY = String(script.dataset.supabaseKey || "");
   const BUCKET = "studio-shared";
+  const TERMS_VERSION = "2026-12-08-v1";
   const APP = script.dataset.app === "docu-blend" ? "docu-blend" : "k2-x";
   if (!SUPABASE_URL || !SUPABASE_KEY) return;
   const KEY = "k210209_studio_supabase_session_v1";
@@ -83,13 +84,19 @@
     const headers = new Headers(opts.headers || {});
     headers.set("apikey",SUPABASE_KEY);
     headers.set("Authorization","Bearer "+session.access_token);
+    const rawResponse = opts.rawResponse === true;
     if (opts.json !== undefined) { headers.set("Content-Type","application/json"); opts = {...opts,body:JSON.stringify(opts.json)}; delete opts.json; }
+    if (opts.rawResponse !== undefined) { opts = {...opts}; delete opts.rawResponse; }
     const response = await fetch(SUPABASE_URL+path,{...opts,headers,cache:"no-store"});
-    const data = await responseData(response);
     if (response.status===401 && !retried && session.refresh_token) {
       await refreshSession();
-      return api(path,opts,true);
+      return api(path,{...opts,rawResponse},true);
     }
+    if (rawResponse) {
+      if (!response.ok) throw fail(await responseData(response.clone()),response);
+      return {response,data:null};
+    }
+    const data = await responseData(response);
     if (!response.ok) throw fail(data,response);
     return {response,data};
   };
@@ -178,10 +185,85 @@
     "<footer class='k2id-footer'><span>Secure account services</span><span>K210209♤ Studios</span></footer></section>"
   ].join("");
   document.body.append(launcher,overlay);
+  const termsGate=make("div",{id:"k2id-terms-gate",class:"k2id-terms-overlay",hidden:"",role:"presentation"});
+  termsGate.innerHTML="<section class='k2id-terms-dialog' role='dialog' aria-modal='true' aria-labelledby='k2id-terms-title'><header class='k2id-terms-header'><span class='k2id-brand'>K210209 STUDIOS</span><h2 id='k2id-terms-title'>Terms and Conditions</h2><p>Review the Studio terms before accessing your account. Your decision is saved to your account and applies across Docu Blend Studio and K2-X.</p></header><iframe class='k2id-terms-frame' src='/terms.html' title='Studio Terms and Conditions'></iframe><div class='k2id-terms-error' data-terms-error role='alert' hidden></div><label class='k2id-terms-check'><input type='checkbox' data-terms-check><span>I have read and agree to the Terms and Conditions.</span></label><footer class='k2id-terms-actions'><button type='button' class='k2id-quiet danger' data-terms-decline>I do not agree</button><button type='button' class='k2id-primary' data-terms-accept disabled>I agree and continue</button></footer></section>";
+  document.body.append(termsGate);
   const notice=overlay.querySelector(".k2id-notice"), auth=overlay.querySelector("[data-view=auth]"), account=overlay.querySelector("[data-view=account]");
   let busy=false;
   let adminLiveTimer=null;
+  let termsMode="",termsPayload=null,termsResolver=null,termsPendingPromise=null,termsBusy=false;
   function say(msg,kind){notice.textContent=msg;notice.dataset.kind=kind||"info";notice.hidden=!msg;}
+  function showTermsGate(mode,payload){
+    if(termsPendingPromise)return termsPendingPromise;
+    termsMode=mode;termsPayload=payload||{};
+    const checkbox=termsGate.querySelector("[data-terms-check]"),accept=termsGate.querySelector("[data-terms-accept]"),error=termsGate.querySelector("[data-terms-error]");
+    checkbox.checked=false;accept.disabled=true;error.hidden=true;error.textContent="";
+    accept.textContent=mode==="signup"?"Agree and create account":"I agree and continue";
+    termsGate.querySelector("[data-terms-decline]").textContent=mode==="signup"?"Cancel account creation":"Decline and sign out";
+    termsGate.hidden=false;document.body.classList.add("k2id-terms-lock");
+    termsPendingPromise=new Promise(resolve=>{termsResolver=resolve;});
+    return termsPendingPromise;
+  }
+  function finishTermsGate(result){
+    termsGate.hidden=true;document.body.classList.remove("k2id-terms-lock");
+    const resolve=termsResolver;termsResolver=null;termsPendingPromise=null;termsPayload=null;termsBusy=false;
+    if(resolve)resolve(result);
+  }
+  async function acceptTermsFromGate(){
+    if(termsBusy||!termsGate.querySelector("[data-terms-check]").checked)return;
+    termsBusy=true;
+    const accept=termsGate.querySelector("[data-terms-accept]"),decline=termsGate.querySelector("[data-terms-decline]"),error=termsGate.querySelector("[data-terms-error]");
+    accept.disabled=true;decline.disabled=true;accept.textContent="Saving acceptance…";error.hidden=true;
+    try{
+      if(termsMode==="signup"){
+        const redirect=encodeURIComponent(location.origin);
+        const result=await authRequest("/auth/v1/signup?redirect_to="+redirect,{
+          email:termsPayload.email,password:termsPayload.password,
+          data:{studio_terms_accepted:true,studio_terms_version:TERMS_VERSION}
+        });
+        finishTermsGate({accepted:true,data:result.data});
+      }else{
+        const me=termsPayload.user||(await api("/auth/v1/user")).data;
+        await api("/rest/v1/studio_terms_acceptances",{method:"POST",headers:{"Prefer":"return=minimal"},json:{
+          user_id:me.id,terms_version:TERMS_VERSION,source:"existing_account"
+        }});
+        finishTermsGate({accepted:true,user:me});
+      }
+    }catch(e){
+      termsBusy=false;accept.disabled=false;decline.disabled=false;
+      accept.textContent=termsMode==="signup"?"Agree and create account":"I agree and continue";
+      error.textContent=e.message||"Your acceptance could not be saved. Please try again.";error.hidden=false;
+    }
+  }
+  async function declineTermsFromGate(){
+    if(termsBusy)return;
+    const mode=termsMode;
+    if(mode==="existing"){
+      termsBusy=true;try{await api("/auth/v1/logout",{method:"POST"});}catch{}clearToken();
+    }
+    finishTermsGate({accepted:false});
+    if(mode==="signup"){
+      overlay.querySelector("[data-form=register]")?.reset();formShow("login");
+      say("An account cannot be created unless you accept the Terms and Conditions.","error");
+    }else{
+      showAuth("login");say("You have been signed out. You must accept the Terms and Conditions to use this account.","error");
+    }
+  }
+  async function hasAcceptedTerms(userId){
+    const path="/rest/v1/studio_terms_acceptances?select=terms_version&user_id=eq."+encodeURIComponent(userId)+"&terms_version=eq."+encodeURIComponent(TERMS_VERSION);
+    const rows=(await api(path)).data||[];
+    return rows.some(row=>row.terms_version===TERMS_VERSION);
+  }
+  async function ensureTermsAccepted(user){
+    if(await hasAcceptedTerms(user.id))return true;
+    const result=await showTermsGate("existing",{user});
+    return !!result?.accepted;
+  }
+  termsGate.querySelector("[data-terms-check]").addEventListener("change",e=>{
+    termsGate.querySelector("[data-terms-accept]").disabled=!e.target.checked||termsBusy;
+  });
+  termsGate.querySelector("[data-terms-accept]").addEventListener("click",acceptTermsFromGate);
+  termsGate.querySelector("[data-terms-decline]").addEventListener("click",declineTermsFromGate);
   function formShow(name){overlay.querySelectorAll("[data-form]").forEach(f=>f.hidden=f.dataset.form!==name);overlay.querySelectorAll("[data-tab]").forEach(b=>{const on=b.dataset.tab===name;b.classList.toggle("active",on);b.setAttribute("aria-selected",String(on));});say("");}
   function showAuth(name){auth.hidden=false;account.hidden=true;formShow(name||"login");launcher.dataset.signedIn="false";}
   function busySet(value){busy=value;overlay.querySelectorAll("button[type=submit],[data-upload]").forEach(b=>b.disabled=value);}
@@ -219,7 +301,7 @@
   async function downloadFile(file,button){
     button.disabled=true;
     try{
-      const result=await api("/storage/v1/object/authenticated/"+BUCKET+"/"+storagePath(file.object_path));
+      const result=await api("/storage/v1/object/authenticated/"+BUCKET+"/"+storagePath(file.object_path),{rawResponse:true});
       const blob=await result.response.blob(),url=URL.createObjectURL(blob),a=make("a",{href:url,download:file.file_name});
       document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
     }catch(e){say(e.message,"error");}finally{button.disabled=false;}
@@ -239,24 +321,34 @@
     try{
       if(type==="register"){
         if(v.password!==v.confirm)throw new Error("The passwords do not match.");
-        const redirect=encodeURIComponent(location.origin);
-        const result=await authRequest("/auth/v1/signup?redirect_to="+redirect,{email:v.email,password:v.password});
+        const decision=await showTermsGate("signup",{email:v.email,password:v.password});
+        if(!decision?.accepted){form.reset();return;}
+        const result={data:decision.data};
         form.reset();
         if(result.data.access_token){
-          setToken(result.data);await refresh();say("Your account is ready. You are signed in.","success");
+          setToken(result.data);
+          const user=result.data.user||(await api("/auth/v1/user")).data;
+          if(!await ensureTermsAccepted(user))return;
+          await refresh();say("Your account is ready. You are signed in.","success");
         }else{
           formShow("login");say("Account created. Check your inbox for the verification link, then sign in.","success");
         }
       }else if(type==="login"){
         const data=(await authRequest("/auth/v1/token?grant_type=password",{email:v.email,password:v.password})).data;
-        setToken(data);form.reset();await refresh();say("You are signed in. Your storage is shared across both apps.","success");
+        setToken(data);form.reset();
+        const user=data.user||(await api("/auth/v1/user")).data;
+        if(!await ensureTermsAccepted(user))return;
+        await refresh();say("You are signed in. Your storage is shared across both apps.","success");
       }else if(type==="forgot"){
         await authRequest("/auth/v1/recover?redirect_to="+encodeURIComponent(location.origin),{email:v.email});
         form.reset();say("If an eligible account exists, a password-reset link will be sent.","success");
       }else if(type==="reset"){
         if(v.password!==v.confirm)throw new Error("The passwords do not match.");
         await api("/auth/v1/user",{method:"PUT",json:{password:v.password}});
-        form.reset();await refresh();say("Your password has been updated successfully.","success");
+        form.reset();
+        const user=(await api("/auth/v1/user")).data;
+        if(!await ensureTermsAccepted(user))return;
+        await refresh();say("Your password has been updated successfully.","success");
       }else if(type==="resend"){
         await authRequest("/auth/v1/resend?redirect_to="+encodeURIComponent(location.origin),{type:"signup",email:v.email});
         form.reset();say("If an unverified account exists, a new verification email will be sent.","success");
@@ -342,12 +434,15 @@
       overlay.querySelector("[data-upload]").value="";
     }
   }
-  function open(){
+  async function open(){
     overlay.hidden=false;
     if(adminLiveTimer)clearInterval(adminLiveTimer);
     adminLiveTimer=setInterval(()=>{if(!overlay.hidden&&getToken())refresh().catch(()=>{});},15000);
     document.body.classList.add("k2id-lock-scroll");launcher.setAttribute("aria-expanded","true");
-    if(getToken())refresh().catch(()=>{clearToken();showAuth("login");});else showAuth("login");
+    if(getToken()){
+      try{const me=(await api("/auth/v1/user")).data;if(await ensureTermsAccepted(me))await refresh();}
+      catch(e){clearToken();showAuth("login");say(e.message,"error");}
+    }else showAuth("login");
     overlay.querySelector(".k2id-close").focus({preventScroll:true});
   }
   function close(){overlay.hidden=true;if(adminLiveTimer){clearInterval(adminLiveTimer);adminLiveTimer=null;}document.body.classList.remove("k2id-lock-scroll");launcher.setAttribute("aria-expanded","false");launcher.focus({preventScroll:true});}
@@ -387,8 +482,10 @@
       showAuth("reset");
       say("Your reset link is ready. Choose a new password to continue.", "success");
     } else {
-      refresh().then(() => say("Your email has been verified. Your Studio account is ready.", "success"))
-        .catch(error => { clearToken(); showAuth("login"); say(error.message, "error"); });
+      (async()=>{
+        const me=(await api("/auth/v1/user")).data;
+        if(await ensureTermsAccepted(me)){await refresh();say("Your email has been verified. Your Studio account is ready.","success");}
+      })().catch(error=>{clearToken();showAuth("login");say(error.message,"error");});
     }
   } else if (redirectError) {
     history.replaceState(null, "", location.pathname + location.search);
@@ -397,5 +494,12 @@
     launcher.setAttribute("aria-expanded","true");
     showAuth("login");
     say(redirectError.replace(/\+/g, " "), "error");
+  } else if(getToken()) {
+    document.body.classList.add("k2id-lock-scroll");
+    (async()=>{
+      const me=(await api("/auth/v1/user")).data;
+      await ensureTermsAccepted(me);
+    })().catch(error=>{clearToken();showAuth("login");say(error.message,"error");})
+      .finally(()=>document.body.classList.remove("k2id-lock-scroll"));
   }
 })();
