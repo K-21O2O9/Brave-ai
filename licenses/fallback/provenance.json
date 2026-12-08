@@ -1,0 +1,71 @@
+{
+  "@napi-rs/canvas-linux-x64-gnu@0.1.80": {
+    "path": "licenses/fallback/canvas-linux-x64-gnu-0.1.80-LICENSE",
+    "source": "https://github.com/Brooooooklyn/canvas/blob/v0.1.80/LICENSE",
+    "source_repository": "Brooooooklyn/canvas",
+    "source_ref": "v0.1.80",
+    "github_blob_sha": "e0024071be828a07166aef9825c50a1912f652ac",
+    "basis": "The exact upstream repository tag v0.1.80 provides this MIT licence file. The npm package metadata identifies this binary package as part of @napi-rs/canvas and declares MIT."
+  },
+  "cookie-signature@1.0.7": {
+    "path": "licenses/fallback/cookie-signature-1.0.7-LICENSE",
+    "source": "https://github.com/visionmedia/node-cookie-signature",
+    "basis": "The exact locked package version declares MIT; an exact-version third-party licence register identifies the LearnBoost copyright notice and upstream repository.",
+    "evidence_level": "documented"
+  },
+  "dfa@1.2.0": {
+    "path": "licenses/fallback/dfa-1.2.0-LICENSE",
+    "source": "https://www.npmjs.com/package/dfa",
+    "basis": "The exact npm version 1.2.0 page declares MIT and identifies the upstream devongovett/dfa project and Devon Govett as author.",
+    "evidence_level": "documented"
+  },
+  "fontkit@2.0.4": {
+    "path": "licenses/fallback/fontkit-2.0.4-LICENSE",
+    "source": "https://github.com/foliojs/fontkit/blob/master/LICENSE",
+    "source_repository": "foliojs/fontkit",
+    "source_ref": "master",
+    "github_blob_sha": "34d142021809672bcbbd880ec9c8957d9c474dd2",
+    "basis": "The upstream package.json at the same repository ref identifies version 2.0.4; the matching MIT LICENSE file was copied from that ref."
+  },
+  "isarray@1.0.0": {
+    "path": "licenses/fallback/isarray-1.0.0-LICENSE",
+    "source": "https://github.com/juliangruber/isarray/blob/master/LICENSE",
+    "source_repository": "juliangruber/isarray",
+    "source_ref": "master",
+    "github_blob_sha": "de3226673c3874b1c6506db022393c753495655c",
+    "basis": "The exact v1.0.0 package is identified as MIT with Julian Gruber's copyright in upstream-tagged third-party notices; the copied MIT text matches the upstream repository licence."
+  },
+  "pg-types@2.2.0": {
+    "path": "licenses/fallback/pg-types-2.2.0-LICENSE",
+    "source": "https://www.npmjs.com/package/pg-types/v/2.2.0",
+    "basis": "The exact package version declares MIT; the exact-version third-party notices identify Brian M. Carlson's 2014 copyright notice and the upstream node-pg-types repository.",
+    "evidence_level": "documented"
+  },
+  "pgpass@1.0.5": {
+    "path": "licenses/fallback/pgpass-1.0.5-LICENSE",
+    "source": "https://www.npmjs.com/package/pgpass/v/1.0.5",
+    "basis": "The exact npm version page provides the MIT text and the 2013–2016 Hannes Hörl copyright notice.",
+    "evidence_level": "documented"
+  },
+  "png-js@1.1.0": {
+    "path": "licenses/fallback/png-js-1.1.0-LICENSE",
+    "source": "https://github.com/foliojs/png.js/blob/master/LICENSE",
+    "basis": "The current upstream project LICENSE is MIT and matches the retained fallback text exactly (GitHub blob SHA f39665ad80ef87d7446c72699c491b65b9de9564). An independent published third-party notice identifies png-js 1.1.0 as MIT and gives the same 2017 Devon Govett copyright. The exact 1.1.0 npm tarball or immutable source tag was not independently retrieved, so this is project-level plus third-party exact-version evidence, not a direct rights-holder permission or complete exact-artifact provenance.",
+    "evidence_level": "provisional",
+    "sha256": "bdb26a2ec815931ed6a38f3416362566204ee85ecdef96702b636402da4c75c3",
+    "source_repository": "foliojs/png.js",
+    "source_ref": "master",
+    "github_blob_sha": "f39665ad80ef87d7446c72699c491b65b9de9564",
+    "secondary_exact_version_source": "https://forxell.com/notice.html"
+  },
+  "brotli@1.3.3": {
+    "path": "licenses/fallback/brotli-1.3.3-LICENSE",
+    "source": "https://github.com/google/brotli/blob/master/LICENSE",
+    "source_repository": "google/brotli",
+    "source_ref": "master",
+    "github_blob_sha": "33b7cdd2dbaeddce1e35aa1a13f63d71154dc42f",
+    "basis": "The exact locked brotli 1.3.3 package is identified as MIT in the package inventory and third-party notices. The notice includes the Devon Govett wrapper MIT notice and the upstream Google Brotli Authors MIT notice; the Google decoder licence file was copied from the upstream repository.",
+    "evidence_level": "documented",
+    "sha256": "cb7370d708da23796d6d78e19bf9a0365b434144c01d472767c154712787b780"
+  }
+}

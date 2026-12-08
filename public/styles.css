@@ -1124,3 +1124,16 @@ button,select,input,textarea{font-size:inherit}
 .attachment-status{margin:.25rem 0 .5rem;line-height:1.45;overflow-wrap:anywhere}
 .attachment-create{margin-top:.75rem}
 @media(max-width:560px){.attachment-row{align-items:stretch}.attachment-picker{width:100%;justify-content:space-between}.attachment-picker input{width:min(62%,230px)}.attachment-row button{min-height:40px}}
+
+
+/* Public legal footer links */
+.legal-links{display:flex;justify-content:center;flex-wrap:wrap;gap:.6rem;margin-top:.55rem;font-size:.72rem}
+.legal-links a{color:#f08da5;text-decoration:underline;text-underline-offset:3px}
+
+
+/* Meta Llama attribution required for the optional Pro model. */
+#llamaAttribution{margin:.35rem 0 .65rem;line-height:1.45;max-width:48rem}
+#llamaAttribution strong{color:#fff}
+#llamaAttribution a{color:#f08da5;text-decoration:underline;text-underline-offset:3px}
+.llama-attribution{display:block;margin-top:.4rem;color:#b9aeb5;font-size:.68rem;line-height:1.4}
+.llama-attribution a{color:#f08da5;text-decoration:underline;text-underline-offset:3px}

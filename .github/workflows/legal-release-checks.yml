@@ -1,0 +1,45 @@
+name: Legal release checks
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - legal-security-hardening-2026-12-08
+
+permissions:
+  contents: read
+
+jobs:
+  application-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Report npm dependency advisories
+        shell: bash
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e "const a=require('./npm-audit.json'); console.log('npm audit summary:', JSON.stringify(a.metadata?.vulnerabilities||{})); for (const [name,v] of Object.entries(a.vulnerabilities||{})) { console.log(name + ': severity=' + v.severity + ', range=' + v.range + ', fix=' + JSON.stringify(v.fixAvailable)); for (const item of (v.via||[])) if (typeof item === 'object') console.log('  advisory: ' + item.title + ' | ' + item.url); }"
+      - name: Run K2-X regression suite
+        run: npm test
+      - name: Check server JavaScript syntax
+        run: node --check src/app.js && node --check src/db.js && node --check src/server.js
+
+  dependency-license-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Generate exact installed-package licence register
+        run: npm run licenses
+      - name: Require licence metadata for every locked package
+        run: npm run licenses:check

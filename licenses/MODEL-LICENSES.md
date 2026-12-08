@@ -1,0 +1,39 @@
+# K2-X Model and Runtime Licences
+
+This file records the AI runtime and model tiers referenced by the K2-X source documentation. The model files are downloaded from upstream services at runtime and are not included in this repository.
+
+## WebLLM runtime
+
+- Version referenced by the browser module: `@mlc-ai/web-llm@0.2.89`
+- Licence: Apache License 2.0
+- Official repository: https://github.com/mlc-ai/web-llm
+- Licence text: [Apache-2.0.txt](./Apache-2.0.txt)
+- Official licence file: https://github.com/mlc-ai/web-llm/blob/v0.2.89/LICENSE
+
+Apache-2.0 requires retaining copyright, patent, trademark and attribution notices as applicable, providing a copy of the licence with distributions, marking modified files, and reproducing any applicable NOTICE content. Read the complete licence; this short summary is not a substitute.
+
+## SmolLM2 models
+
+The Lite and Standard tiers use SmolLM2 model family weights converted for MLC/WebLLM. The original Hugging Face model cards identify the SmolLM2 family as Apache-2.0:
+
+- 360M: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
+- 1.7B: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct
+- Model family repository: https://github.com/huggingface/smollm
+
+**Required verification:** K2-X uses MLC-quantized model IDs. Confirm the exact MLC model repository, conversion source, bundled files, and licence/NOTICE for the exact artifacts delivered to the browser. The original model-family licence alone is not enough to verify the conversion bundle.
+
+## Llama 3.1 8B
+
+The Pro tier uses `Llama-3.1-8B-Instruct-q4f16_1-MLC`.
+
+- Official Meta licence: https://github.com/meta-llama/llama-models/blob/main/models/llama3_1/LICENSE
+- Official Acceptable Use Policy: https://llama.meta.com/llama3_1/use-policy
+- Official model card: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+
+The Meta Llama 3.1 Community License is a custom agreement, not an OSI standard licence. It includes use, redistribution, attribution, acceptable-use and additional commercial terms. Review the complete agreement and policy before enabling the model for users or redistributing any weights. Meta's licence includes a special threshold condition for products with more than 700 million monthly active users; other obligations may apply regardless of scale.
+
+If you distribute Llama Materials, preserve the required attribution notice and provide the agreement. If the model is only fetched directly by each end user from an authorized upstream source, determine whether the integration and distribution path triggers any separate obligations. Obtain legal review rather than assuming.
+
+## General rule
+
+Do not mark a model as fully cleared solely because WebLLM can load it. Runtime compatibility and legal permission are separate checks. Record exact upstream URLs, commit/revision identifiers, hashes, licence text and required notices for every quantized model release.

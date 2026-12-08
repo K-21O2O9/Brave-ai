@@ -49,7 +49,7 @@ cp .env.example .env
 npm start
 ```
 
-Set `DATABASE_URL` to your **pooled Neon PostgreSQL connection string**. K2-X creates its tables on startup. The database uses existing knowledge tables and adds `k2_documents`, `k2_document_revisions` and `k2_document_jobs` for document storage, history and persistent operation progress.
+Set `DATABASE_URL` to your **pooled Neon PostgreSQL connection string**. For local development, K2-X can create its schema on startup. Production must apply the reviewed migration in `migrations/20261208_k2x_document_row_security.sql`, use the restricted `k2x_app` role (NOBYPASSRLS), and set `K2X_SKIP_SCHEMA_INIT=true`. The migration enforces owner-scoped row-level security for documents, revisions and jobs. Never run production with the `neondb_owner` role.
 
 ## Optional server-side Cloudflare Workers AI provider
 
@@ -84,7 +84,7 @@ The local model tier selector is separate from the connection selector. Changing
 ## Deploy on Render
 
 1. Connect this GitHub repository to a Render Web Service or use the included Blueprint.
-2. Build command: `npm install`; start command: `npm start`.
+2. Build command: `npm ci`; start command: `npm start`.
 3. Configure these private environment variables:
 
 | Variable | Purpose |
@@ -93,6 +93,7 @@ The local model tier selector is separate from the connection selector. Changing
 | `K2X_ACCESS_KEY` | Private instance lock |
 | `K2X_AUTO_SEED` | Seed initial reference data; default `true` |
 | `K2X_AUTO_IMPORT_DOCU` | Import Docu-Blend Studio knowledge on first boot; default enabled |
+| `K2X_SKIP_SCHEMA_INIT` | Set to `true` in production when using the restricted Neon runtime role; schema changes must be applied via migrations |
 
 The current browser Workspace does not require Gemini or Groq API keys for document creation, editing, analysis or comparison. `DATABASE_URL` is still used for the optional hosted document library, and `K2X_ACCESS_KEY` still protects that service. Legacy server-side AI endpoints remain in the codebase for backward compatibility; their Gemini/Groq keys are optional and are not used by the main local document workflow. Never commit API keys or database credentials to GitHub.
 
@@ -175,3 +176,57 @@ The Workspace provides a **Kill AI** control beside the model controls and the d
 ## Licensing and third-party notices
 
 K2-X's consolidated third-party licence inventory, model terms, coverage tracker and AI user guide are maintained in the [Docu Blend Studio shared licence archive](https://github.com/K-21O2O9/Docu-Blend-Studio/tree/main/licenses/K2-X). This is a documentation-only index; the K2-X source and application code are unchanged by that archive update. Review the coverage tracker before redistributing dependencies or model assets.
+
+
+## Public-service model and legal notices
+
+As at 8 December 2026, K2-X is intended to be free to use with no subscriptions, paid features or advertising. This describes the current model and is not a promise of perpetual operation, unlimited storage or permanent availability.
+
+Public notices are available in the deployed application:
+- [Shared Studio Terms](/terms.html) — Version 2026-12-08-v2
+- [K2-X Privacy Policy](/privacy.html) — Version 2026-12-08-v1
+- [K2-X Third-Party Notices](/third-party-notices.html)
+- [Security Policy](SECURITY.md)
+- [K2-X public release checklist](LEGAL_RELEASE_CHECKLIST.md)
+- [Copyright and ownership record](COPYRIGHT.md)
+
+### Data-flow summary
+
+K2-X verifies Studio accounts through Supabase Auth and the Studio authorisation service. User documents and revisions are stored in Neon PostgreSQL; document operations in application code are scoped to the verified account ID. The primary WebLLM workflow is intended to run in the browser. Optional/legacy server AI providers may send prompts and document text to Cloudflare Workers AI, Gemini or Groq depending on configuration. Online research sends queries to public research/search services. Read the Privacy Policy before submitting confidential information.
+
+This source-level description does not establish production database permissions, backups, retention or actual provider configuration. K2-X application-level owner filters are not proof that database row-level security is enabled.
+
+### Dependency licence gate
+
+The committed lockfile contains 141 package instances. One transitive dependency, `png-js@1.1.0`, has no declared licence field in the lockfile. Run:
+
+```bash
+npm ci
+npm run licenses:check
+```
+
+The check intentionally fails until the exact-version licence is authoritatively verified or the dependency is replaced/removed. Do not guess a licence. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+
+## Legal and release documentation
+
+- [K2-X Terms](public/terms.html)
+- [K2-X Privacy Policy](public/privacy.html)
+- [Third-party software and model notices](public/third-party-notices.html)
+- [Security reporting policy](SECURITY.md)
+- [Copyright and ownership record](COPYRIGHT.md)
+- [Public release checklist](LEGAL_RELEASE_CHECKLIST.md)
+- [Outstanding release blockers](RELEASE_BLOCKERS.md)
+- [Account-data deletion and deployment order](ACCOUNT_DELETION.md)
+- [Identity service legal notices](identity-service/)
+
+The legal documents are working notices, not legal clearance or proof of ownership. K2-X is currently intended to be free with no user fees, subscriptions, paid features or advertising. The operator must verify the live provider configuration and obtain the required Mauritius data-protection/legal guidance before unrestricted public release.
+
+Trademark availability has not been verified. See [TRADEMARK_CLEARANCE.md](TRADEMARK_CLEARANCE.md) before adopting or registering the K2-X and Studio marks.
+
+Mauritius data-protection readiness: [DATA_PROTECTION_MAURITIUS.md](DATA_PROTECTION_MAURITIUS.md).
+
+
+### On-device model licences and Meta attribution
+
+The pinned browser runtime is @mlc-ai/web-llm@0.2.89 (Apache-2.0). The selectable models are SmolLM2 360M and 1.7B MLC quantisations (based on Apache-2.0 HuggingFaceTB models), and Llama 3.1 8B MLC quantisation (Meta Llama 3.1 Community License). The Pro tier displays the required “Built with Llama” attribution in the model selector and footer. Exact upstream model revisions, manifests and file hashes still need to be recorded. Model weights are downloaded to the user's browser and are not kept in this repository. See THIRD_PARTY_NOTICES.md and licenses/MODEL-LICENSES.md.

@@ -5,7 +5,7 @@
   const SUPABASE_URL = String(script.dataset.supabaseUrl || "").replace(/\/+$/, "");
   const SUPABASE_KEY = String(script.dataset.supabaseKey || "");
   const BUCKET = "studio-shared";
-  const TERMS_VERSION = "2026-12-08-v1";
+  const TERMS_VERSION = "2026-12-08-v2";
   const APP = script.dataset.app === "docu-blend" ? "docu-blend" : "k2-x";
   if (!SUPABASE_URL || !SUPABASE_KEY) return;
   const KEY = "k210209_studio_supabase_session_v1";

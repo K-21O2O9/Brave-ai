@@ -22,6 +22,7 @@ import {
   listDocuments,
   getDocument,
   deleteDocument,
+  deleteUserData,
   listDocumentRevisions,
   getDocumentRevision,
   sources,
@@ -47,14 +48,31 @@ export async function createApp() {
   const app = express();
   const jobControllers = new Map();
   app.disable('x-powered-by');
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    if (req.headers['x-forwarded-proto'] === 'https') {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    next();
+  });
+  app.use('/api', (req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   // A 25 MB file becomes about 33.4 MB when base64-encoded in JSON.
   app.use(express.json({ limit: '36mb' }));
 
   // Optional single-user lock. Set K2X_ACCESS_KEY on Render to protect your instance.
   app.use('/api', (req, res, next) => {
     if (!ACCESS_KEY) return next();
-    if (req.path === '/health') return next();
-    const supplied = req.get('x-k2-x-key') || req.query.key;
+    // This admin-only account cleanup route uses a verified Supabase administrator
+    // bearer token in the next middleware; the optional shared instance key is not
+    // a second authorization mechanism for this narrowly scoped server-to-server call.
+    if (req.path === '/health' || /^\/admin\/users\/[0-9a-f-]+\/data$/i.test(req.path)) return next();
+    const supplied = req.get('x-k2-x-key');
     if (supplied && supplied === ACCESS_KEY) return next();
     res.status(401).json({ error: 'Locked. Enter the K2-X access key.' });
   });
@@ -170,7 +188,6 @@ export async function createApp() {
         if (!res.writableEnded) controller.abort(new DOMException('Research request cancelled.', 'AbortError'));
       });
       const result = await researchWeb(query, { limit: req.body?.limit || 8, signal: controller.signal });
-      res.setHeader('Cache-Control', 'private, max-age=60');
       res.json(result);
     } catch (error) {
       res.status(502).json({ error: error.message || 'Online research is temporarily unavailable.' });
@@ -709,6 +726,25 @@ export async function createApp() {
       });
     } catch (err) {
       res.status(400).json({ error: err.message });
+    }
+  });
+
+  // This route is deliberately excluded from USER_API and is administrator-only.
+  // The caller must be a verified Studio administrator; only the target account's
+  // Neon document library, revisions and jobs are removed.
+  app.delete('/api/admin/users/:id/data', async (req, res) => {
+    if (!req.user?.isAdmin) return res.status(403).json({ error: 'Administrator access required.' });
+    const targetId = String(req.params.id || '').trim();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(targetId)) {
+      return res.status(400).json({ error: 'A valid target account ID is required.' });
+    }
+    if (targetId === req.user.id) return res.status(400).json({ error: 'You cannot delete your own administrator data.' });
+    try {
+      const removed = await deleteUserData(targetId);
+      return res.json({ success: true, ...removed });
+    } catch (error) {
+      console.error('[K2-X] Admin account-data cleanup failed:', error.message);
+      return res.status(500).json({ error: 'K2-X account data could not be fully removed.' });
     }
   });
 
