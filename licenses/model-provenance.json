@@ -32,10 +32,8 @@
       "baseModelLicense": "Apache-2.0",
       "artifactLicense": "not independently verified",
       "resolvedRevision": "1e6b2ca3684e2bc8a6d39eb36e8d6cd51eb12bda",
-      "fileManifestSha256": "8562616e97b7ccaf5c8cce1d78e146c84523a7994810592e8b9ba481d5fdc369",
-      "status": "revision-pinned; complete file SHA-256 manifest recorded; conversion provenance and artifact licence review pending",
+      "status": "revision-pinned; complete immutable-revision file manifest and per-file SHA-256 hashes recorded; conversion provenance and exact artifact licence review pending",
       "requiredEvidence": [
-        "complete immutable-revision file list and SHA-256 hashes",
         "conversion/build provenance and WebLLM compatibility evidence",
         "exact model-card and base-model licence terms",
         "required attribution and notices"
@@ -45,7 +43,8 @@
       "fileManifestPath": "licenses/runtime-asset-hashes.json",
       "modelLibraryFile": "SmolLM2-360M-Instruct-q4f32_1_cs1k-webgpu.wasm",
       "modelLibrarySha256": "f7a7faecbf17327e66d5cef5a013eaec6ba667de929280078c87beed1a4eb868",
-      "modelLibraryBytes": 6581364
+      "modelLibraryBytes": 6581364,
+      "manifestPath": "licenses/runtime-asset-hashes.json"
     },
     {
       "tier": "Standard",
@@ -55,10 +54,8 @@
       "baseModelLicense": "Apache-2.0",
       "artifactLicense": "not independently verified",
       "resolvedRevision": "84f57f8580a9d8d623266b600ad4273bb9fd84c1",
-      "fileManifestSha256": "67fb6476bf86e445f9671f8ab10662fc214f6af5ff89183a5c7e6967c48fee3b",
-      "status": "revision-pinned; complete file SHA-256 manifest recorded; conversion provenance and artifact licence review pending",
+      "status": "revision-pinned; complete immutable-revision file manifest and per-file SHA-256 hashes recorded; conversion provenance and exact artifact licence review pending",
       "requiredEvidence": [
-        "complete immutable-revision file list and SHA-256 hashes",
         "conversion/build provenance and WebLLM compatibility evidence",
         "exact model-card and base-model licence terms",
         "required attribution and notices"
@@ -68,7 +65,8 @@
       "fileManifestPath": "licenses/runtime-asset-hashes.json",
       "modelLibraryFile": "SmolLM2-1.7B-Instruct-q4f16_1_cs1k-webgpu.wasm",
       "modelLibrarySha256": "a1018e99fde3effb6e3c07ca5fbda47ad450c3666e623b52118ea3284f899acf",
-      "modelLibraryBytes": 6662445
+      "modelLibraryBytes": 6662445,
+      "manifestPath": "licenses/runtime-asset-hashes.json"
     },
     {
       "tier": "Pro",
@@ -78,11 +76,9 @@
       "baseModelLicense": "Meta Llama 3.1 Community License",
       "artifactLicense": "not independently verified",
       "resolvedRevision": "ac109a0e5f6dc3c2f4fbe02c20192f9f4665900d",
-      "fileManifestSha256": "2d6dab24ab6d1956cbe70bf06e9d4aec05d0be13b9cd5104f60ee87995f46087",
       "operatorAcceptedMetaTerms": false,
-      "status": "revision-pinned; complete file SHA-256 manifest recorded; conversion provenance and artifact licence review pending",
+      "status": "revision-pinned; complete immutable-revision file manifest and per-file SHA-256 hashes recorded; conversion provenance and exact artifact licence review pending",
       "requiredEvidence": [
-        "complete immutable-revision file list and SHA-256 hashes",
         "conversion/build provenance and WebLLM compatibility evidence",
         "exact model-card and base-model licence terms",
         "operator review and acceptance of Meta Llama 3.1 Community License and Acceptable Use Policy",
@@ -95,7 +91,8 @@
       "disabledUntil": "operator review and acceptance of Meta Llama 3.1 Community License and Acceptable Use Policy, plus legal review of the exact MLC-converted artifact",
       "modelLibraryFile": "Llama-3_1-8B-Instruct-q4f16_1_cs1k-webgpu.wasm",
       "modelLibrarySha256": "df6ffc0f7c303d49b2a426457f18f823632b9fe2d014c764ca6f7e9a46b5bf2e",
-      "modelLibraryBytes": 7106226
+      "modelLibraryBytes": 7106226,
+      "manifestPath": "licenses/runtime-asset-hashes.json"
     }
   ],
   "releasePolicy": "Model repositories are pinned to immutable Hugging Face commits and WebLLM to its upstream v0.2.89 tag. Do not treat the base-model licence as proof that every converted artifact is independently cleared. The full per-file SHA-256 manifest, conversion provenance, runtime integrity evidence and applicable terms review must be completed before model redistribution or an unrestricted legal-clearance claim."
