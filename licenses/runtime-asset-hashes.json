@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-08T18:45:47.602Z",
+  "generatedAt": "2026-12-08T18:50:52.238Z",
   "method": "Hugging Face immutable revision tree metadata; LFS SHA-256 OIDs are used where published, otherwise bytes are fetched and hashed.",
   "models": [
     {
@@ -836,9 +836,44 @@
     "sha256": "f87bcc4df7e6d545106fa28bd6804770a9be5451319a946986de443b447c3f2d",
     "scope": "entry response only; transitive module graph not covered"
   },
+  "modelLibraries": {
+    "repository": "https://github.com/mlc-ai/binary-mlc-llm-libs",
+    "revision": "5b7251f3bdce957be2a7bf73a6f6c560d9874df4",
+    "modelVersionDirectory": "v0_2_87/base",
+    "fileCount": 3,
+    "manifestSha256": "d526c685f631eb0bf2d07b03cd1a9b5638231f478eefb37782f0c080e6e110cf",
+    "files": [
+      {
+        "tier": "Lite",
+        "file": "SmolLM2-360M-Instruct-q4f32_1_cs1k-webgpu.wasm",
+        "requestedUrl": "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/5b7251f3bdce957be2a7bf73a6f6c560d9874df4/web-llm-models/v0_2_87/base/SmolLM2-360M-Instruct-q4f32_1_cs1k-webgpu.wasm",
+        "resolvedUrl": "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/5b7251f3bdce957be2a7bf73a6f6c560d9874df4/web-llm-models/v0_2_87/base/SmolLM2-360M-Instruct-q4f32_1_cs1k-webgpu.wasm",
+        "bytes": 6581364,
+        "sha256": "f7a7faecbf17327e66d5cef5a013eaec6ba667de929280078c87beed1a4eb868"
+      },
+      {
+        "tier": "Standard",
+        "file": "SmolLM2-1.7B-Instruct-q4f16_1_cs1k-webgpu.wasm",
+        "requestedUrl": "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/5b7251f3bdce957be2a7bf73a6f6c560d9874df4/web-llm-models/v0_2_87/base/SmolLM2-1.7B-Instruct-q4f16_1_cs1k-webgpu.wasm",
+        "resolvedUrl": "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/5b7251f3bdce957be2a7bf73a6f6c560d9874df4/web-llm-models/v0_2_87/base/SmolLM2-1.7B-Instruct-q4f16_1_cs1k-webgpu.wasm",
+        "bytes": 6662445,
+        "sha256": "a1018e99fde3effb6e3c07ca5fbda47ad450c3666e623b52118ea3284f899acf"
+      },
+      {
+        "tier": "Pro",
+        "file": "Llama-3_1-8B-Instruct-q4f16_1_cs1k-webgpu.wasm",
+        "requestedUrl": "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/5b7251f3bdce957be2a7bf73a6f6c560d9874df4/web-llm-models/v0_2_87/base/Llama-3_1-8B-Instruct-q4f16_1_cs1k-webgpu.wasm",
+        "resolvedUrl": "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/5b7251f3bdce957be2a7bf73a6f6c560d9874df4/web-llm-models/v0_2_87/base/Llama-3_1-8B-Instruct-q4f16_1_cs1k-webgpu.wasm",
+        "bytes": 7106226,
+        "sha256": "df6ffc0f7c303d49b2a426457f18f823632b9fe2d014c764ca6f7e9a46b5bf2e"
+      }
+    ],
+    "licenceNote": "The binary repository has no root LICENSE file in the inspected revision. These model-specific compiled libraries must be reviewed with the corresponding model and MLC/WebLLM terms; hashing is not licence clearance."
+  },
   "limitations": [
     "File hashes prove byte identity only; they do not establish the licence of a converted model, conversion provenance, or permission to redistribute it.",
     "Hugging Face LFS OIDs are SHA-256 digests supplied by the immutable repository's Git LFS metadata.",
-    "The runtime entry hashes the resolved esm.run entry response only; it does not attest to every transitive runtime dependency or the browser's actual response."
+    "The runtime entry hashes the resolved esm.run entry response only; it does not attest to every transitive runtime dependency or the browser's actual response.",
+    "The model-library WASM files are pinned to an immutable binary repository commit and hashed, but the binary repository has no root licence file and the model-specific compiled-library terms remain under review."
   ]
 }
