@@ -222,3 +222,5 @@ The check intentionally fails until the exact-version licence is authoritatively
 The legal documents are working notices, not legal clearance or proof of ownership. K2-X is currently intended to be free with no user fees, subscriptions, paid features or advertising. The operator must verify the live provider configuration and obtain the required Mauritius data-protection/legal guidance before unrestricted public release.
 
 Trademark availability has not been verified. See [TRADEMARK_CLEARANCE.md](TRADEMARK_CLEARANCE.md) before adopting or registering the K2-X and Studio marks.
+
+Mauritius data-protection readiness: [DATA_PROTECTION_MAURITIUS.md](DATA_PROTECTION_MAURITIUS.md).
