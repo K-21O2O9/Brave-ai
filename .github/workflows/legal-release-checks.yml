@@ -1,9 +1,4 @@
 name: Legal release checks
-      - name: Report npm dependency advisories
-        shell: bash
-        run: |
-          npm audit --json > npm-audit.json || true
-          node -e "const a=require('./npm-audit.json'); console.log('npm audit summary:', JSON.stringify(a.metadata?.vulnerabilities||{})); for (const [name,v] of Object.entries(a.vulnerabilities||{})) { console.log(name + ': severity=' + v.severity + ', range=' + v.range + ', fix=' + JSON.stringify(v.fixAvailable)); for (const item of (v.via||[])) if (typeof item === 'object') console.log('  advisory: ' + item.title + ' | ' + item.url); }"
 
 on:
   pull_request:
@@ -25,6 +20,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Report npm dependency advisories
+        shell: bash
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e "const a=require('./npm-audit.json'); console.log('npm audit summary:', JSON.stringify(a.metadata?.vulnerabilities||{})); for (const [name,v] of Object.entries(a.vulnerabilities||{})) { console.log(name + ': severity=' + v.severity + ', range=' + v.range + ', fix=' + JSON.stringify(v.fixAvailable)); for (const item of (v.via||[])) if (typeof item === 'object') console.log('  advisory: ' + item.title + ' | ' + item.url); }"
       - name: Run K2-X regression suite
         run: npm test
       - name: Check server JavaScript syntax
