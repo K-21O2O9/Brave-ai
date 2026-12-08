@@ -4,10 +4,11 @@
 
 ## Licensing and intellectual property
 
-- [ ] Resolve or replace `png-js@1.1.0`. Its retained MIT fallback is provisional because the exact npm 1.1.0 archive or immutable upstream tag has not been verified.
+- [x] Record exact-version upstream source evidence for `png-js@1.1.0`: immutable source commit, versioned package.json, MIT LICENSE blob SHA and lockfile tarball integrity. Retain the caveat that npm metadata omits the licence field and no separate npm provenance attestation is available.
 - [ ] Run `npm ci && npm run licenses && npm run licenses:check`; every exact installed package/version must have a notice and no provisional dependency evidence.
 - [ ] Review the seven fallback package notices and their source evidence against the exact locked versions.
-- [ ] Pin the exact immutable revision for each MLC model used by the app; record repository commit, model card, complete file list, SHA-256 hashes, conversion provenance and applicable licence/NOTICE.
+- [x] Pin each MLC model to an immutable Hugging Face revision and make the browser loader resolve those commits.
+- [ ] Record the complete file list and per-file SHA-256 hashes, conversion provenance and applicable licence/NOTICE for each MLC model.
 - [ ] Review the exact MLC-converted SmolLM2 artifacts rather than relying only on the base-model licence.
 - [ ] Review and record operator acceptance of Meta's Llama 3.1 Community License and Acceptable Use Policy before enabling or distributing the Pro model; preserve required attribution and notices.
 - [ ] Verify the exact WebLLM runtime source/version and all CDN-hosted browser code.
