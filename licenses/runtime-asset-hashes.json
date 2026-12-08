@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-08T18:38:49.611Z",
+  "generatedAt": "2026-12-08T18:40:22.107Z",
   "method": "Hugging Face immutable revision tree metadata; LFS SHA-256 OIDs are used where published, otherwise bytes are fetched and hashed.",
   "models": [
     {
