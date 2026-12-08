@@ -2,29 +2,30 @@
 
 **Review date:** 8 December 2026
 
-This repository contains proprietary original materials and third-party dependencies. The proprietary notice does not override third-party licences.
+K2-X contains proprietary original materials and third-party components. The proprietary notice does not override third-party licences.
 
 ## npm dependency inventory
 
-The committed `package-lock.json` contains 141 package instances: 140 declare a `license` field and one (`png-js@1.1.0`) is covered by a documented exact-version fallback notice. The latest CI run generated a register for 131 unique installed package versions and reported **0 package versions requiring manual licence-file review**. Seven npm tarballs omit their own licence file even though the lockfile declares MIT: `brotli@1.3.3`, `cookie-signature@1.0.7`, `dfa@1.2.0`, `fontkit@2.0.4`, `isarray@1.0.0`, `pg-types@2.2.0` and `pgpass@1.0.5`. Their fallback licence texts and source/provenance records are stored under `licenses/fallback/`; review these exact-version records whenever dependencies change.
+The committed `package-lock.json` contains **141 package instances**. **140** declare a licence field. One transitive dependency, `png-js@1.1.0` (via PDFKit), has no declared licence field.
 
-One dependency record has no declared licence field:
+A fallback MIT text is retained, but its source evidence is **provisional**: the exact 1.1.0 npm archive or immutable upstream tag has not been verified. The npm package's current metadata does not provide a licence grant, and the current upstream project licence alone does not prove the contents/terms of the historical 1.1.0 archive. The automated dependency gate now fails while this provisional record remains. Resolve this by obtaining authoritative exact-artifact evidence or removing/replacing the dependency; do not mark it cleared based only on a package-name match.
 
-| Package | Version | Parent / role | Status |
-|---|---:|---|---|
-| png-js | 1.1.0 | Transitive dependency of PDFKit 0.17.2 | **PROVISIONAL — missing lockfile licence field; documented third-party fallback only** |
+Seven other dependencies whose npm archives omit a licence file have fallback notices under `licenses/fallback/`: `brotli@1.3.3`, `cookie-signature@1.0.7`, `dfa@1.2.0`, `fontkit@2.0.4`, `isarray@1.0.0`, `pg-types@2.2.0` and `pgpass@1.0.5`. Their evidence records must be revisited when the lockfile changes. A fallback notice is not automatically a permission grant.
 
-**Additional upstream evidence:** the retained fallback text matches the current upstream project LICENSE at https://github.com/foliojs/png.js/blob/master/LICENSE byte-for-byte (the current master package metadata reports version 3.1.0). That upstream MIT text names Devon Govett (2017), and an independent published third-party notice also lists png-js 1.1.0 as MIT. However, the exact 1.1.0 npm tarball or immutable source tag was not independently retrieved. This is project-level plus third-party exact-version evidence, not a complete exact-artifact provenance chain or direct permission from the rights holder. The CI metadata gate passes because the fallback is documented, but the legal release blocker remains open: verify the exact 1.1.0 source archive and its included licence text with authoritative upstream evidence, or replace/remove the dependency. Do not describe the package as rights-holder-cleared based only on this evidence. The gate checks that a documented fallback exists; it is not legal clearance:
+The generated notice register is based on the installed package tree and is deduplicated by exact package name/version. Its count is therefore not the same as the 141 lockfile package-instance count. Run:
 
 ```bash
 npm ci
 npm run licenses
 npm run licenses:check
+npm run licenses:release-check
 ```
 
-This is a guard for missing metadata, not a legal opinion. A declared SPDX string still needs review, and a licence text must be retained with the distributed product where required.
+The checker validates that each unique installed package/version has a published notice file, that missing metadata has a fallback record, and that provisional evidence blocks the dependency gate.
 
-## Direct runtime dependencies recorded in the lockfile
+## Direct runtime dependencies
+
+The current direct runtime dependencies are read from `package.json` and the lockfile:
 
 | Package | Locked version | Declared licence |
 |---|---:|---|
@@ -35,52 +36,37 @@ This is a guard for missing metadata, not a legal opinion. A declared SPDX strin
 | pdfkit | 0.17.2 | MIT |
 | pg | 8.23.1 | MIT |
 
-These versions are read from the lockfile dated 8 December 2026 and must be refreshed after dependency changes.
+Re-check exact versions and licence texts after every dependency update.
 
-## Verified upstream licence fallback
+## Browser AI runtime and model tiers
 
-- **@napi-rs/canvas-linux-x64-gnu@0.1.80:** MIT. The exact upstream repository tag v0.1.80 provides the MIT licence file; the copied text is in licenses/fallback/canvas-linux-x64-gnu-0.1.80-LICENSE and the source tag/blob evidence is recorded in licenses/fallback/provenance.json. This is a licence grant for that package, not a permission for unrelated models or assets.
+The browser code imports `@mlc-ai/web-llm@0.2.89` from esm.run. Its runtime licence is Apache-2.0. This covers the runtime library, not automatically every model weight or conversion bundle.
 
-## Pinned browser AI runtime and selectable model tiers
-
-The checked K2-X source pins the browser runtime to @mlc-ai/web-llm@0.2.89 (Apache-2.0). The runtime licence covers the JavaScript runtime, not automatically the downloaded model weights.
-
-| K2-X tier | Model ID | Upstream/base model | Licence |
+| Tier | Model | Base-model terms | Exact MLC artifact status |
 |---|---|---|---|
-| Lite | SmolLM2-360M-Instruct-q4f32_1-MLC | HuggingFaceTB SmolLM2-360M-Instruct | Apache-2.0 base model; verify the MLC quantised model card and exact revision. |
-| Standard | SmolLM2-1.7B-Instruct-q4f16_1-MLC | HuggingFaceTB SmolLM2-1.7B-Instruct | Apache-2.0 base model; verify the MLC quantised model card and exact revision. |
-| Pro | Llama-3.1-8B-Instruct-q4f16_1-MLC | Meta Llama 3.1 8B Instruct | Meta Llama 3.1 Community License, not MIT or Apache-2.0. |
+| Lite | SmolLM2-360M-Instruct-q4f32_1-MLC | SmolLM2 family Apache-2.0 | **Pending exact revision, manifest, conversion provenance and artifact licence verification** |
+| Standard | SmolLM2-1.7B-Instruct-q4f16_1-MLC | SmolLM2 family Apache-2.0 | **Pending exact revision, manifest, conversion provenance and artifact licence verification** |
+| Pro | Llama-3.1-8B-Instruct-q4f16_1-MLC | Meta Llama 3.1 Community License | **Pending exact revision, manifest, conversion provenance and operator terms review** |
 
-Model weights are downloaded from MLC's Hugging Face repositories when a user activates a tier; they are not stored in this Git repository. Exact upstream commit revisions, manifests and file hashes are not yet recorded here. Capture them for every model revision the app actually downloads before public release.
+The exact MLC repositories are listed in `licenses/model-provenance.json`. Their current Hugging Face pages identify them as MLC/WebLLM model artifacts, but the repository currently uses model IDs without recording immutable commit revisions or file hashes. A mutable `main` reference is not a reproducible licence/provenance record.
 
-### Meta Llama obligations for the Pro tier
+Do not rehost or redistribute model weights until the exact artifact revision, model-card terms, conversion provenance, required notices and redistribution conditions have been verified. For Llama, the operator must review the complete Meta Llama 3.1 Community License and Acceptable Use Policy and satisfy applicable attribution/redistribution requirements.
 
-The operator must review and comply with Meta's Llama 3.1 Community License and Acceptable Use Policy before making the Pro model available. The required prominent “Built with Llama” attribution is displayed in the model selector and footer. If Llama materials are distributed, the licence requires the applicable agreement and notices to accompany the distribution. Do not rehost or redistribute model weights until the relevant licence conditions are confirmed.
+## Hosted providers and external sources
 
-Official sources:
-- WebLLM runtime: https://github.com/mlc-ai/web-llm
-- MLC SmolLM2 360M: https://huggingface.co/mlc-ai/SmolLM2-360M-Instruct-q4f32_1-MLC
-- MLC SmolLM2 1.7B: https://huggingface.co/mlc-ai/SmolLM2-1.7B-Instruct-q4f16_1-MLC
-- MLC Llama 3.1 8B: https://huggingface.co/mlc-ai/Llama-3.1-8B-Instruct-q4f16_1-MLC
-- Meta Llama 3.1 Community License and AUP: https://llama.meta.com/llama3_1/use-policy
+Depending on deployment configuration, K2-X may call Cloudflare Workers AI, Gemini or Groq. These are hosted services; provider/model terms, quotas, pricing and privacy terms apply. K2-X does not redistribute their hosted weights. Confirm the production configuration and user-facing disclosures.
 
-### Hosted AI providers
+K2-X may retrieve GitHub repository content and query DuckDuckGo, Wikipedia, Crossref and OpenAlex when online research is enabled. Public availability does not itself grant a right to republish third-party text, images or code.
 
-Depending on deployment configuration, K2-X may call Cloudflare Workers AI (default model setting @cf/zai-org/glm-4.7-flash), Gemini (default source setting gemini-3.8-flash) or Groq (default source setting openai/gpt-oss-120b). These are hosted APIs and their provider/model terms, quotas, pricing and privacy policies apply. K2-X does not redistribute their hosted weights. The software currently has no user fee, but providers may charge the operator.
+## Other required notices
 
-## Other external sources
+- Retain required MIT, BSD, Apache and other licence/copyright notices with distributed builds.
+- Review the seven fallback notices and provenance records against exact locked versions.
+- Review every CDN/runtime-loaded dependency and its exact version.
+- Keep the Meta Llama attribution visible wherever the relevant tier is offered, as applicable under the governing terms.
+- Do not describe third-party software, model weights, fonts or content as owned by K210209 Studios.
+- No new individual rights-holder permission is claimed to have been obtained.
 
-K2-X may retrieve content from GitHub repositories when an authorised administrator imports them, and may query public research services identified in code (DuckDuckGo, Wikipedia, Crossref and OpenAlex) when online research is enabled. A source being public on the internet does not automatically mean all text, images or repository contents can be republished or used without restrictions. Check source licences and respect access restrictions.
+## Scope
 
-## Required release actions
-
-1. Verify or replace `png-js@1.1.0`; the current fallback is third-party evidence, not a rights-holder grant.
-2. Review the seven fallback MIT notices and provenance records against exact package versions.
-3. Record the exact WebLLM runtime version and every model ID, source URL, hash and applicable licence/terms.
-4. Verify redistribution/hosting terms for each model; obtain written rights-holder permission where required.
-5. Retain all required licence/NOTICE text in the distributed build.
-6. Re-run all checks after every dependency, model or provider change.
-
-## Permissions
-
-No new individual third-party permission has been obtained by this repository update. Where an exact asset/model has no adequate licence for the intended use, do not distribute or use it until the rights holder has granted written permission or the asset is replaced with a properly licensed alternative.
+This register is an evidence and compliance aid, not legal advice, a legal opinion, or a certification of ownership or permission. The release checklist remains **NOT CLEARED** until all evidence, operator approvals and jurisdiction-specific reviews are complete.
