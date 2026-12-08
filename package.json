@@ -13,7 +13,8 @@
     "test": "node test/document-isolation.mjs && node test/cloudflare-ai.mjs && node test/intent.mjs && node test/word-count.mjs && node test/document-quality.mjs && node test/generation-pipeline.mjs && node test/export-structure.mjs && node test/device-capabilities.mjs && node test/smoke.mjs && node test/account-deletion.mjs",
     "test:engine": "node test/cloudflare-ai.mjs && node test/word-count.mjs && node test/document-quality.mjs && node test/generation-pipeline.mjs && node test/export-structure.mjs && node test/device-capabilities.mjs",
     "licenses:check": "node scripts/check-licenses.mjs",
-    "licenses": "node scripts/collect-third-party-licenses.mjs"
+    "licenses": "node scripts/collect-third-party-licenses.mjs",
+    "licenses:release-check": "node scripts/check-legal-release.mjs"
   },
   "dependencies": {
     "docx": "^9.5.1",
