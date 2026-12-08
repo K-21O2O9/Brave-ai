@@ -1129,3 +1129,8 @@ button,select,input,textarea{font-size:inherit}
 /* Public legal footer links */
 .legal-links{display:flex;justify-content:center;flex-wrap:wrap;gap:.6rem;margin-top:.55rem;font-size:.72rem}
 .legal-links a{color:#f08da5;text-decoration:underline;text-underline-offset:3px}
+
+/* Meta Llama attribution required for the optional Pro model */
+#llamaAttribution{margin:.35rem 0 .65rem;line-height:1.45;max-width:48rem}
+#llamaAttribution strong{color:#fff}
+#llamaAttribution a{color:#f08da5;text-decoration:underline;text-underline-offset:3px}
