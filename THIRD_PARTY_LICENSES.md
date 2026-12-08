@@ -1,4 +1,6 @@
-# K2-X — exact-version third-party package notices
+# K2-X — historical exact-version third-party package notices
+
+> **Historical baseline only (7 December 2026).** This file carries 34 exact-version notices from an earlier inventory and is not the complete current K2-X package licence archive. The latest CI run generated a build-time installed-package register for 131 unique versions with zero manual licence-file reviews. Use the generated /third-party-licenses.html page and current THIRD_PARTY_NOTICES.md for the release build; refresh this baseline when dependencies change.
 
 **Source:** Docu Blend Studio's shared generated package-notice archive, pinned by exact package name and version in the 7 December 2026 K2-X coverage inventory.
 **Purpose:** carry forward only notices already present for exact K2-X dependency versions. These are not notices for the other K2-X dependencies and do not clear the remaining release items.
