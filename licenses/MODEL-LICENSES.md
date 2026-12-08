@@ -13,6 +13,20 @@ This file records the AI runtime and model tiers referenced by the K2-X source d
 
 Apache-2.0 requires retaining copyright, patent, trademark and attribution notices as applicable, providing a copy of the licence with distributions, marking modified files, and reproducing any applicable NOTICE content. Read the complete licence; this short summary is not a substitute.
 
+## Compiled WebLLM model libraries
+
+WebLLM v0.2.89's pinned source config uses the `v0_2_87/base` model-library directory. K2-X now pins the compiled model-library files to immutable commit `5b7251f3bdce957be2a7bf73a6f6c560d9874df4` in [mlc-ai/binary-mlc-llm-libs](https://github.com/mlc-ai/binary-mlc-llm-libs), rather than relying on the mutable `main` branch.
+
+| Tier | Compiled WASM file | SHA-256 |
+| --- | --- | --- |
+| Lite | `SmolLM2-360M-Instruct-q4f32_1_cs1k-webgpu.wasm` | `f7a7faecbf17327e66d5cef5a013eaec6ba667de929280078c87beed1a4eb868` |
+| Standard | `SmolLM2-1.7B-Instruct-q4f16_1_cs1k-webgpu.wasm` | `a1018e99fde3effb6e3c07ca5fbda47ad450c3666e623b52118ea3284f899acf` |
+| Pro | `Llama-3_1-8B-Instruct-q4f16_1_cs1k-webgpu.wasm` | `df6ffc0f7c303d49b2a426457f18f823632b9fe2d014c764ca6f7e9a46b5bf2e` |
+
+The full URLs, byte lengths and aggregate manifest hash are retained in `licenses/runtime-asset-hashes.json`. The inspected binary repository revision has no root `LICENSE` file. These compiled model-specific binaries therefore remain subject to review alongside their corresponding model terms and the MLC/WebLLM toolchain; the hashes prove byte identity, not a separate licence grant.
+
+K2-X pins both the model weight repositories and the corresponding compiled WASM libraries. The Pro model remains disabled in the UI until the operator has reviewed and accepted the Meta Llama 3.1 terms and completed the required artifact review.
+
 ## SmolLM2 models
 
 The Lite and Standard tiers use SmolLM2 model family weights converted for MLC/WebLLM. The original Hugging Face model cards identify the SmolLM2 family as Apache-2.0:
