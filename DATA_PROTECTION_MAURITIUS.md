@@ -45,9 +45,14 @@ The operator is 17. Involve a parent or legal guardian and a qualified Mauritius
 ## Official starting points
 
 - [Mauritius Data Protection Office](https://dataprotection.govmu.org/)
+- [eDPO portal and application guides, including the individual application route](https://dataprotection.govmu.org/Pages/eDPO.aspx)
+- [Controller registration information](https://dataprotection.govmu.org/Pages/Home%20-%20Pages/Take%20Action/Data-Controller.aspx)
+- [Processor registration information](https://dataprotection.govmu.org/Pages/Home%20-%20Pages/Take%20Action/Data-Processor.aspx)
 - [Registration and renewal of controllers/processors](https://dataprotection.govmu.org/Pages/Home%20-%20Pages/Take%20Action/RegistrationRenewal-of-ControllersProcessors.aspx)
+- [Data Protection Act 2017](https://dataprotection.govmu.org/Pages/The%20Law/Data-Protection-Act-2017.aspx)
+- [Data Protection Office — 2026 guidance and regulations](https://dataprotection.govmu.org/Pages/Downloads/Guidelines-Data-Protection-Act-2017.aspx)
 
-Ask the Office for the current Controller Guide, Processor Guide, Data Protection Act 2017 and the 2026 DPO designation regulations. Confirm current fees and forms directly; do not rely on old screenshots or third-party summaries.
+**Important:** the Office's eDPO page publishes guides for individuals as well as organisations. Do not assume incorporation is the only possible route. The correct applicant, required evidence, role and any minor/guardian arrangements must still be confirmed directly with the Office. Section 14 of the Act states the registration rule subject to section 44; the statutory exception must be assessed against the actual facts, not inferred from the service being free or small. Confirm current forms, fees and evidence requirements directly; do not rely on old screenshots or third-party summaries.
 
 ## Evidence to retain
 
