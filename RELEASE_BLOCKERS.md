@@ -29,3 +29,11 @@
 ## No guarantee
 
 These changes reduce known documentation and code risks. They do not provide immunity from lawsuits, prove all third-party rights, certify compliance, or confirm production configuration. Keep the release blocked until the external actions above are resolved and evidenced.
+
+## Regulatory timing to confirm before 1 January 2027
+
+The Mauritius Data Protection Office's 2026 Financial Guide states that the Data Protection (Designation, Tasks and Position of Data Protection Officers) Regulations 2026 come into operation on **1 January 2027**. Ask the Office or qualified Mauritius counsel whether the operator and actual processing activities require a designated officer, what exemptions or thresholds apply, and whether any registration/renewal step is needed before public users are accepted.
+
+Official guide: [Data Protection Office — Financial Guide 2026](https://dataprotection.govmu.org/Documents/2026/Financial%20Guide%202026.pdf).
+
+The DPO's controller guide describes registration scope as including public/private organisations, professionals and sole traders processing personal data of living individuals. A free service is not, by itself, proof of exemption. Confirm the exact legal operator and section 44 position directly with the Office.
