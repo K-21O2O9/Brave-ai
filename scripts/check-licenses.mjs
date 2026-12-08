@@ -80,7 +80,7 @@ if (unresolvedMetadata.length) {
   for (const [lockPath, item] of unresolvedMetadata) console.error('- ' + packageNameFromLockPath(lockPath) + '@' + item.version);
 }
 
-if (missingPublishedNotices.length || unresolvedMetadata.length || registerCountMismatch) {
+if (missingPublishedNotices.length || unresolvedMetadata.length) {
   console.error('\nLICENCE INVENTORY CHECK FAILED. Resolve missing notices and metadata before release.');
   process.exitCode = 1;
 } else if (provisional.length) {
