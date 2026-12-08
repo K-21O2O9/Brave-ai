@@ -41,11 +41,32 @@ These versions are read from the lockfile dated 8 December 2026 and must be refr
 
 - **@napi-rs/canvas-linux-x64-gnu@0.1.80:** MIT. The exact upstream repository tag v0.1.80 provides the MIT licence file; the copied text is in licenses/fallback/canvas-linux-x64-gnu-0.1.80-LICENSE and the source tag/blob evidence is recorded in licenses/fallback/provenance.json. This is a licence grant for that package, not a permission for unrelated models or assets.
 
-## WebLLM and model materials
+## Pinned browser AI runtime and selectable model tiers
 
-The browser-side WebLLM runtime and any selected model weights are separate intellectual-property items. The model selection, exact model ID, source host, version, hash, use restrictions, redistribution permission and any acceptable-use policy must be checked independently. Do not assume a permissive JavaScript package licence grants rights to use or redistribute every model hosted by a model provider.
+The checked K2-X source pins the browser runtime to @mlc-ai/web-llm@0.2.89 (Apache-2.0). The runtime licence covers the JavaScript runtime, not automatically the downloaded model weights.
 
-K2-X may also use Cloudflare Workers AI, Gemini or Groq depending on configuration. These are hosted services; their API terms, model terms, pricing/quotas and privacy policies apply to the configured use. The current project has no user fee, but the infrastructure/model provider may charge the operator.
+| K2-X tier | Model ID | Upstream/base model | Licence |
+|---|---|---|---|
+| Lite | SmolLM2-360M-Instruct-q4f32_1-MLC | HuggingFaceTB SmolLM2-360M-Instruct | Apache-2.0 base model; verify the MLC quantised model card and exact revision. |
+| Standard | SmolLM2-1.7B-Instruct-q4f16_1-MLC | HuggingFaceTB SmolLM2-1.7B-Instruct | Apache-2.0 base model; verify the MLC quantised model card and exact revision. |
+| Pro | Llama-3.1-8B-Instruct-q4f16_1-MLC | Meta Llama 3.1 8B Instruct | Meta Llama 3.1 Community License, not MIT or Apache-2.0. |
+
+Model weights are downloaded from MLC's Hugging Face repositories when a user activates a tier; they are not stored in this Git repository. Exact upstream commit revisions, manifests and file hashes are not yet recorded here. Capture them for every model revision the app actually downloads before public release.
+
+### Meta Llama obligations for the Pro tier
+
+The operator must review and comply with Meta's Llama 3.1 Community License and Acceptable Use Policy before making the Pro model available. The required prominent “Built with Llama” attribution is displayed in the model selector and footer. If Llama materials are distributed, the licence requires the applicable agreement and notices to accompany the distribution. Do not rehost or redistribute model weights until the relevant licence conditions are confirmed.
+
+Official sources:
+- WebLLM runtime: https://github.com/mlc-ai/web-llm
+- MLC SmolLM2 360M: https://huggingface.co/mlc-ai/SmolLM2-360M-Instruct-q4f32_1-MLC
+- MLC SmolLM2 1.7B: https://huggingface.co/mlc-ai/SmolLM2-1.7B-Instruct-q4f16_1-MLC
+- MLC Llama 3.1 8B: https://huggingface.co/mlc-ai/Llama-3.1-8B-Instruct-q4f16_1-MLC
+- Meta Llama 3.1 Community License and AUP: https://llama.meta.com/llama3_1/use-policy
+
+### Hosted AI providers
+
+Depending on deployment configuration, K2-X may call Cloudflare Workers AI (default model setting @cf/zai-org/glm-4.7-flash), Gemini (default source setting gemini-3.8-flash) or Groq (default source setting openai/gpt-oss-120b). These are hosted APIs and their provider/model terms, quotas, pricing and privacy policies apply. K2-X does not redistribute their hosted weights. The software currently has no user fee, but providers may charge the operator.
 
 ## Other external sources
 
