@@ -44,11 +44,11 @@ The browser code imports `@mlc-ai/web-llm@0.2.89` from esm.run. Its runtime lice
 
 | Tier | Model | Base-model terms | Exact MLC artifact status |
 |---|---|---|---|
-| Lite | SmolLM2-360M-Instruct-q4f32_1-MLC | SmolLM2 family Apache-2.0 | Revision pinned to `1e6b2ca3684e2bc8a6d39eb36e8d6cd51eb12bda`; per-file hashes and conversion provenance pending |
-| Standard | SmolLM2-1.7B-Instruct-q4f16_1-MLC | SmolLM2 family Apache-2.0 | Revision pinned to `84f57f8580a9d8d623266b600ad4273bb9fd84c1`; per-file hashes and conversion provenance pending |
-| Pro | Llama-3.1-8B-Instruct-q4f16_1-MLC | Meta Llama 3.1 Community License | Revision pinned to `ac109a0e5f6dc3c2f4fbe02c20192f9f4665900d`; per-file hashes, conversion provenance and operator terms review pending |
+| Lite | SmolLM2-360M-Instruct-q4f32_1-MLC | SmolLM2 family Apache-2.0 | Revision pinned to `1e6b2ca3684e2bc8a6d39eb36e8d6cd51eb12bda`; complete per-file SHA-256 manifest recorded; conversion provenance and exact artifact licence review pending |
+| Standard | SmolLM2-1.7B-Instruct-q4f16_1-MLC | SmolLM2 family Apache-2.0 | Revision pinned to `84f57f8580a9d8d623266b600ad4273bb9fd84c1`; complete per-file SHA-256 manifest recorded; conversion provenance and exact artifact licence review pending |
+| Pro | Llama-3.1-8B-Instruct-q4f16_1-MLC | Meta Llama 3.1 Community License | Revision pinned to `ac109a0e5f6dc3c2f4fbe02c20192f9f4665900d`; complete per-file SHA-256 manifest recorded; conversion provenance, artifact licence and operator terms review pending |
 
-The exact MLC repositories are listed in `licenses/model-provenance.json`. The browser loader now resolves each model against the immutable commit recorded there rather than the moving `main` branch. The WebLLM runtime source is pinned to upstream tag `v0.2.89` commit `df83db6cb05bd78daf0cb1afd8c5da550c4a7c6e`. The complete per-file SHA-256 manifests and conversion provenance are still pending.
+The exact MLC repositories are listed in `licenses/model-provenance.json`. The browser loader now resolves each model against the immutable commit recorded there rather than the moving `main` branch. The WebLLM runtime source is pinned to upstream tag `v0.2.89` commit `df83db6cb05bd78daf0cb1afd8c5da550c4a7c6e`. The complete immutable-revision file lists, per-file SHA-256 values and aggregate manifest hashes are recorded in `licenses/runtime-asset-hashes.json` and referenced by `licenses/model-provenance.json`. The three compiled model-library WASM files are pinned to binary-mlc-llm-libs commit `5b7251f3bdce957be2a7bf73a6f6c560d9874df4` and hashed. Conversion/build provenance and an authoritative licence/NOTICE determination for the converted model artifacts and compiled libraries remain pending.
 
 Do not rehost or redistribute model weights until the exact artifact revision, model-card terms, conversion provenance, required notices and redistribution conditions have been verified. For Llama, the operator must review the complete Meta Llama 3.1 Community License and Acceptable Use Policy and satisfy applicable attribution/redistribution requirements.
 
