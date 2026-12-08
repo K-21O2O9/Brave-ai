@@ -46,5 +46,22 @@
     "source": "https://www.npmjs.com/package/pgpass/v/1.0.5",
     "basis": "The exact npm version page provides the MIT text and the 2013–2016 Hannes Hörl copyright notice.",
     "evidence_level": "documented"
+  },
+  "png-js@1.1.0": {
+    "path": "licenses/fallback/png-js-1.1.0-LICENSE",
+    "source": "https://forxell.com/notice.html",
+    "basis": "The exact-version third-party notice lists png-js 1.1.0 as MIT and identifies Copyright (c) 2017 Devon Govett. The npm lockfile omits a licence field; the upstream repository's exact-version LICENSE file could not be retrieved. This is documented third-party evidence, not a direct rights-holder permission.",
+    "evidence_level": "documented",
+    "sha256": "bdb26a2ec815931ed6a38f3416362566204ee85ecdef96702b636402da4c75c3"
+  },
+  "brotli@1.3.3": {
+    "path": "licenses/fallback/brotli-1.3.3-LICENSE",
+    "source": "https://github.com/google/brotli/blob/master/LICENSE",
+    "source_repository": "google/brotli",
+    "source_ref": "master",
+    "github_blob_sha": "33b7cdd2dbaeddce1e35aa1a13f63d71154dc42f",
+    "basis": "The exact locked brotli 1.3.3 package is identified as MIT in the package inventory and third-party notices. The notice includes the Devon Govett wrapper MIT notice and the upstream Google Brotli Authors MIT notice; the Google decoder licence file was copied from the upstream repository.",
+    "evidence_level": "documented",
+    "sha256": "cb7370d708da23796d6d78e19bf9a0365b434144c01d472767c154712787b780"
   }
 }
