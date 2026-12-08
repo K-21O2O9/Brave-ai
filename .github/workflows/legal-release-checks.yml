@@ -1,0 +1,38 @@
+name: Legal release checks
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - legal-security-hardening-2026-12-08
+
+permissions:
+  contents: read
+
+jobs:
+  application-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Run K2-X regression suite
+        run: npm test
+      - name: Check server JavaScript syntax
+        run: node --check src/app.js && node --check src/server.js
+
+  dependency-license-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Require licence metadata for every locked package
+        run: npm run licenses:check
