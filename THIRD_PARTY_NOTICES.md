@@ -6,15 +6,15 @@ This repository contains proprietary original materials and third-party dependen
 
 ## npm dependency inventory
 
-The committed `package-lock.json` contains 141 package instances. 140 package records include a declared `license` field. The CI generator currently finds 131 unique installed package versions and reports 7 package versions whose npm tarballs do not include a licence text file, even though the lockfile declares MIT for them: `brotli@1.3.3`, `cookie-signature@1.0.7`, `dfa@1.2.0`, `fontkit@2.0.4`, `isarray@1.0.0`, `pg-types@2.2.0` and `pgpass@1.0.5`. Retain exact upstream MIT notice texts for those packages before treating the third-party notice set as complete.
+The committed `package-lock.json` contains 141 package instances: 140 declare a `license` field and one (`png-js@1.1.0`) is covered by a documented exact-version fallback notice. The latest CI run generated a register for 131 unique installed package versions and reported **0 package versions requiring manual licence-file review**. Seven npm tarballs omit their own licence file even though the lockfile declares MIT: `brotli@1.3.3`, `cookie-signature@1.0.7`, `dfa@1.2.0`, `fontkit@2.0.4`, `isarray@1.0.0`, `pg-types@2.2.0` and `pgpass@1.0.5`. Their fallback licence texts and source/provenance records are stored under `licenses/fallback/`; review these exact-version records whenever dependencies change.
 
 One dependency record has no declared licence field:
 
 | Package | Version | Parent / role | Status |
 |---|---:|---|---|
-| png-js | 1.1.0 | Transitive dependency of PDFKit 0.17.2 | **UNRESOLVED — no licence field in the lockfile** |
+| png-js | 1.1.0 | Transitive dependency of PDFKit 0.17.2 | **PROVISIONAL — missing lockfile licence field; documented third-party fallback only** |
 
-**Additional upstream evidence:** the current upstream repository at https://github.com/foliojs/png.js contains an MIT LICENSE naming Devon Govett (2017), and independent published third-party notices also list png-js 1.1.0 as MIT. However, the current upstream package metadata is a later 3.x release and the exact 1.1.0 npm tarball/license file was not independently inspected in this audit. Therefore this evidence is indicative, not sufficient to silently clear the locked artifact. Verify the exact 1.1.0 source archive and its included licence text, or replace/remove the dependency. The CI metadata gate remains intentionally failing until the exact-version evidence is recorded. The release metadata check intentionally fails while this entry is unresolved:
+**Additional upstream evidence:** the current upstream repository at https://github.com/foliojs/png.js contains an MIT LICENSE naming Devon Govett (2017), and independent published third-party notices also list png-js 1.1.0 as MIT. However, the current upstream package metadata is a later 3.x release and the exact 1.1.0 npm tarball/license file was not independently inspected in this audit. Therefore this evidence is indicative, not direct permission from the rights holder and not a complete exact-version provenance chain. The CI metadata gate now passes because the fallback is documented, but the legal release blocker remains open: verify the exact 1.1.0 source archive and its included licence text with authoritative upstream evidence, or replace/remove the dependency. Do not describe the package as rights-holder-cleared based only on a third-party notice. The gate checks that a documented fallback exists; it is not legal clearance:
 
 ```bash
 npm ci
@@ -53,8 +53,8 @@ K2-X may retrieve content from GitHub repositories when an authorised administra
 
 ## Required release actions
 
-1. Resolve or remove `png-js@1.1.0` and rerun `npm run licenses:check`.
-2. Generate a complete third-party notice bundle from the exact npm install tree, including every transitive package's actual licence text.
+1. Verify or replace `png-js@1.1.0`; the current fallback is third-party evidence, not a rights-holder grant.
+2. Review the seven fallback MIT notices and provenance records against exact package versions.
 3. Record the exact WebLLM runtime version and every model ID, source URL, hash and applicable licence/terms.
 4. Verify redistribution/hosting terms for each model; obtain written rights-holder permission where required.
 5. Retain all required licence/NOTICE text in the distributed build.
