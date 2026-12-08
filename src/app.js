@@ -68,7 +68,10 @@ export async function createApp() {
   // Optional single-user lock. Set K2X_ACCESS_KEY on Render to protect your instance.
   app.use('/api', (req, res, next) => {
     if (!ACCESS_KEY) return next();
-    if (req.path === '/health') return next();
+    // This admin-only account cleanup route uses a verified Supabase administrator
+    // bearer token in the next middleware; the optional shared instance key is not
+    // a second authorization mechanism for this narrowly scoped server-to-server call.
+    if (req.path === '/health' || /^\/admin\/users\/[0-9a-f-]+\/data$/i.test(req.path)) return next();
     const supplied = req.get('x-k2-x-key');
     if (supplied && supplied === ACCESS_KEY) return next();
     res.status(401).json({ error: 'Locked. Enter the K2-X access key.' });
