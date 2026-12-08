@@ -14,9 +14,9 @@ const fetchJson = async (url) => {
 };
 const fetchBytes = async (url) => {
   const response = await fetch(url, { headers, redirect: "follow", signal: AbortSignal.timeout(180000) });
-  if (!response.ok) throw new Error(\`HTTP \${response.status} for \${url}\`);
+  if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
   const bytes = Buffer.from(await response.arrayBuffer());
-  if (!bytes.length) throw new Error(\`Empty response for \${url}\`);
+  if (!bytes.length) throw new Error(`Empty response for ${url}`);
   return { bytes, finalUrl: response.url, contentType: response.headers.get("content-type") || null };
 };
 
