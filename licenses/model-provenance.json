@@ -44,7 +44,8 @@
       "modelLibraryFile": "SmolLM2-360M-Instruct-q4f32_1_cs1k-webgpu.wasm",
       "modelLibrarySha256": "f7a7faecbf17327e66d5cef5a013eaec6ba667de929280078c87beed1a4eb868",
       "modelLibraryBytes": 6581364,
-      "manifestPath": "licenses/runtime-asset-hashes.json"
+      "manifestPath": "licenses/runtime-asset-hashes.json",
+      "fileManifestSha256": "8562616e97b7ccaf5c8cce1d78e146c84523a7994810592e8b9ba481d5fdc369"
     },
     {
       "tier": "Standard",
@@ -66,7 +67,8 @@
       "modelLibraryFile": "SmolLM2-1.7B-Instruct-q4f16_1_cs1k-webgpu.wasm",
       "modelLibrarySha256": "a1018e99fde3effb6e3c07ca5fbda47ad450c3666e623b52118ea3284f899acf",
       "modelLibraryBytes": 6662445,
-      "manifestPath": "licenses/runtime-asset-hashes.json"
+      "manifestPath": "licenses/runtime-asset-hashes.json",
+      "fileManifestSha256": "67fb6476bf86e445f9671f8ab10662fc214f6af5ff89183a5c7e6967c48fee3b"
     },
     {
       "tier": "Pro",
@@ -92,7 +94,8 @@
       "modelLibraryFile": "Llama-3_1-8B-Instruct-q4f16_1_cs1k-webgpu.wasm",
       "modelLibrarySha256": "df6ffc0f7c303d49b2a426457f18f823632b9fe2d014c764ca6f7e9a46b5bf2e",
       "modelLibraryBytes": 7106226,
-      "manifestPath": "licenses/runtime-asset-hashes.json"
+      "manifestPath": "licenses/runtime-asset-hashes.json",
+      "fileManifestSha256": "2d6dab24ab6d1956cbe70bf06e9d4aec05d0be13b9cd5104f60ee87995f46087"
     }
   ],
   "releasePolicy": "Model repositories are pinned to immutable Hugging Face commits and WebLLM to its upstream v0.2.89 tag. Do not treat the base-model licence as proof that every converted artifact is independently cleared. The full per-file SHA-256 manifest, conversion provenance, runtime integrity evidence and applicable terms review must be completed before model redistribution or an unrestricted legal-clearance claim."
