@@ -10,8 +10,7 @@ The endpoint:
 - validates the target account UUID;
 - rejects self-deletion by the acting administrator;
 - sets a transaction-local K2-X owner context for the target UUID;
-- deletes that account's jobs and documents;
-- relies on the foreign key to cascade document revisions;
+- deletes that account's jobs, revisions and documents in that order under the same owner context; the foreign-key cascade remains a final safety net;
 - returns counts for documents, revisions and jobs removed.
 
 It does not delete the Studio Auth account, Backblaze objects, Supabase metadata, knowledge-base records, or administrator audit logs. The Docu Blend Studio Supabase admin function coordinates the cross-service sequence and calls this endpoint before deleting the shared Auth identity.
