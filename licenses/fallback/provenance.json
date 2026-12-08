@@ -49,10 +49,14 @@
   },
   "png-js@1.1.0": {
     "path": "licenses/fallback/png-js-1.1.0-LICENSE",
-    "source": "https://forxell.com/notice.html",
-    "basis": "The exact-version third-party notice lists png-js 1.1.0 as MIT and identifies Copyright (c) 2017 Devon Govett. The npm lockfile omits a licence field; the upstream repository's exact-version LICENSE file could not be retrieved. This is documented third-party evidence, not a direct rights-holder permission.",
-    "evidence_level": "documented",
-    "sha256": "bdb26a2ec815931ed6a38f3416362566204ee85ecdef96702b636402da4c75c3"
+    "source": "https://github.com/foliojs/png.js/blob/master/LICENSE",
+    "basis": "The current upstream project LICENSE is MIT and matches the retained fallback text exactly (GitHub blob SHA f39665ad80ef87d7446c72699c491b65b9de9564). An independent published third-party notice identifies png-js 1.1.0 as MIT and gives the same 2017 Devon Govett copyright. The exact 1.1.0 npm tarball or immutable source tag was not independently retrieved, so this is project-level plus third-party exact-version evidence, not a direct rights-holder permission or complete exact-artifact provenance.",
+    "evidence_level": "provisional",
+    "sha256": "bdb26a2ec815931ed6a38f3416362566204ee85ecdef96702b636402da4c75c3",
+    "source_repository": "foliojs/png.js",
+    "source_ref": "master",
+    "github_blob_sha": "f39665ad80ef87d7446c72699c491b65b9de9564",
+    "secondary_exact_version_source": "https://forxell.com/notice.html"
   },
   "brotli@1.3.3": {
     "path": "licenses/fallback/brotli-1.3.3-LICENSE",
