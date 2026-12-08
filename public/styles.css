@@ -1134,3 +1134,5 @@ button,select,input,textarea{font-size:inherit}
 #llamaAttribution{margin:.35rem 0 .65rem;line-height:1.45;max-width:48rem}
 #llamaAttribution strong{color:#fff}
 #llamaAttribution a{color:#f08da5;text-decoration:underline;text-underline-offset:3px}
+
+.llama-attribution{display:block;margin-top:.4rem;color:#b9aeb5;font-size:.68rem;line-height:1.4}.llama-attribution a{color:#f08da5;text-decoration:underline;text-underline-offset:3px}
