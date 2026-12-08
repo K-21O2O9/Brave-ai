@@ -111,3 +111,4 @@ ${sections.join("\n")}
 await writeFile(path.join(root, "THIRD_PARTY_LICENSES.md"), markdown.join("\n"), "utf8");
 await writeFile(path.join(root, "public", "third-party-licenses.html"), page, "utf8");
 console.log("Generated K2-X licence register for " + records.length + " installed package versions; " + missing.length + " need manual licence-file review.");
+if (missing.length) console.log("Packages requiring manual review: " + missing.join(", "));
