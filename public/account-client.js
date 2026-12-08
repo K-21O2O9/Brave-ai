@@ -178,6 +178,7 @@
     "</section>",
     "<section class='k2id-account' data-view='account' hidden><div class='k2id-profile'><div class='k2id-avatar'>♤</div><div class='k2id-profile-copy'><strong data-email></strong><span>Verified Studio account</span></div><button class='k2id-quiet' type='button' data-action='logout'>Sign out</button></div>",
     "<section class='k2id-storage-card k2id-admin' data-admin hidden><div class='k2id-files-head'><div><span class='k2id-kicker'>STUDIO ADMINISTRATION</span><h3>Account management</h3></div><button type='button' class='k2id-quiet' data-admin-refresh>Refresh</button></div><label class='k2id-admin-search-label'>Find an account<input type='search' data-admin-search placeholder='Search by email' autocomplete='off'></label><button type='button' class='k2id-quiet' data-admin-search-button>Search accounts</button><div class='k2id-file-list' data-admin-users><div class='k2id-empty'>Loading administrator tools…</div></div><div class='k2id-admin-audit'><strong>Recent administrator activity</strong><div class='k2id-file-list' data-admin-audit></div></div></section>",
+    "<section class='k2id-storage-card k2id-platform-stats' aria-label='Studio storage overview'><div class='k2id-files-head'><div><span class='k2id-kicker'>STUDIO OVERVIEW</span><h3>Platform capacity</h3></div><span class='k2id-file-meta' data-platform-updated>Live · updating</span></div><div class='k2id-platform-grid'><div><span>Total users</span><strong data-platform-users>—</strong></div><div><span>Total storage</span><strong data-platform-total>—</strong></div><div><span>Storage in use</span><strong data-platform-used>—</strong></div><div><span>Storage remaining</span><strong data-platform-remaining>—</strong></div></div></section>",
     "<div class='k2id-storage-card'><div class='k2id-section-heading'><div><span class='k2id-kicker'>SHARED STORAGE</span><h3>Your 50 MiB allocation</h3></div><strong data-usage>0 MB / 50 MB</strong></div><div class='k2id-meter' role='progressbar' aria-label='Shared storage used' aria-valuemin='0' aria-valuemax='100' aria-valuenow='0'><span data-bar></span></div><div class='k2id-storage-foot'><span data-remaining>50 MB available</span><span>Shared by both apps</span></div><p class='k2id-storage-note'>Files are kept for seven days. Files approaching expiry are flagged here; quota is released only after storage confirms removal.</p></div>",
     "<div class='k2id-files-head'><div><span class='k2id-kicker'>YOUR FILES</span><h3>Shared file library</h3></div><button type='button' class='k2id-quiet' data-action='refresh'>Refresh</button></div>",
     "<label class='k2id-file-label'><span class='k2id-plus'>＋</span><span><strong>Upload a file</strong><small>PDF, Office, text, CSV, JSON, PNG, JPG, WebP or GIF · max 50 MiB</small></span><input type='file' data-upload accept='.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.csv,.json,.png,.jpg,.jpeg,.webp,.gif'></label>",
@@ -320,6 +321,17 @@
     const limits=(await api("/rest/v1/studio_storage_limits?select=quota_bytes&user_id=eq."+encodeURIComponent(me.id))).data||[];
     const used=files.reduce((sum,file)=>sum+Number(file.size_bytes||0),0),quota=Number(limits[0]?.quota_bytes||52428800),percent=Math.min(100,used/quota*100);
     overlay.querySelector("[data-email]").textContent=me.email||"Signed-in account";
+    try {
+      const platform=await adminRequest("/stats");
+      overlay.querySelector("[data-platform-users]").textContent=Number(platform.total_users||0).toLocaleString();
+      overlay.querySelector("[data-platform-total]").textContent=bytes(platform.total_storage_bytes||0);
+      overlay.querySelector("[data-platform-used]").textContent=bytes(platform.storage_used_bytes||0);
+      overlay.querySelector("[data-platform-remaining]").textContent=bytes(platform.storage_remaining_bytes||0);
+      overlay.querySelector("[data-platform-updated]").textContent="Updated "+date(platform.updated_at);
+    } catch(error) {
+      overlay.querySelector("[data-platform-updated]").textContent="Statistics unavailable";
+      overlay.querySelector("[data-platform-updated]").title=error.message;
+    }
     const adminPanel=overlay.querySelector("[data-admin]");
     if(adminPanel){adminPanel.hidden=(me.email||"").toLowerCase()!=="k210209.studios@gmail.com";if(!adminPanel.hidden)loadAdmin().catch(e=>say(e.message,"error"));}
     overlay.querySelector("[data-usage]").textContent=bytes(used)+" / "+bytes(quota);
