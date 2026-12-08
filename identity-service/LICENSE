@@ -1,17 +1,11 @@
-Copyright (c) 2026 K210209♤ Studios. All rights reserved.
+PROPRIETARY SOFTWARE NOTICE — ALL RIGHTS RESERVED
 
-This source code and its associated materials are proprietary to K210209♤ Studios.
+Directory: K2-X identity-service
+Public project attribution: K210209 Studios
+Contact: k210209.studios@gmail.com
 
-Permission is not granted to copy, modify, publish, distribute, sublicense, sell,
-or create derivative works from this software, in whole or in part, without
-prior written permission from the rights holder.
+This notice applies only to original identity-service source code and materials to the extent owned by the lawful rights holder. It is not an open-source licence and grants no general right to copy, modify, publish, distribute, sublicense or create derivative works.
 
-The software is provided "AS IS", without warranty of any kind, express or
-implied, including but not limited to warranties of merchantability, fitness
-for a particular purpose and non-infringement. In no event shall the rights
-holder be liable for any claim, damages or other liability arising from,
-out of, or in connection with the software or its use.
+The public project name does not establish the legal identity or ownership of a particular file. Confirm the author, any employment or commissioned-work terms, contributors and written assignments before relying on this notice or granting permission. Third-party dependencies, Supabase services and all independently licensed material remain subject to their own terms and licences.
 
-This notice applies to the files in the identity-service directory only.
-Third-party services and any separately licensed components remain subject
-to their respective terms and licenses.
+For a permission request or copyright notice, contact k210209.studios@gmail.com. This notice does not create ownership or grant permission on behalf of any third-party rights holder. Mandatory rights and liabilities that cannot lawfully be excluded remain unaffected.
