@@ -11,6 +11,7 @@
 - [x] Record the complete immutable-revision file lists and per-file SHA-256 hashes for all three MLC model repositories (automated report: `licenses/runtime-asset-hashes.json`; aggregate hashes: `licenses/model-provenance.json`).
 - [ ] Obtain and review conversion/build provenance, exact converted-artifact licensing and applicable licence/NOTICE for each MLC model.
 - [ ] Review the exact MLC-converted SmolLM2 artifacts rather than relying only on the base-model licence.
+- [x] Keep the K2-X Pro tier disabled in the browser until the operator review is complete; the release restriction is enforced in `public/local-ai.js` and recorded in `licenses/model-provenance.json`.
 - [ ] Review and record operator acceptance of Meta's Llama 3.1 Community License and Acceptable Use Policy before enabling or distributing the Pro model; preserve required attribution and notices.
 - [ ] Verify the exact WebLLM runtime source/version and all CDN-hosted browser code.
 - [ ] Verify actual configured Cloudflare/Gemini/Groq endpoints and provider terms/privacy disclosures.
