@@ -22,7 +22,8 @@
 - [ ] With a parent/guardian and qualified Mauritius counsel, confirm who is legally responsible for operating the service and who has authority to enter provider, contributor and user agreements.
 - [ ] Confirm who owns each original source file, UI, logo, text and brand asset; record contributor assignments/licences.
 - [ ] Complete official Mauritius Industrial Property Office searches for K2-X, Docu Blend Studio, K210209 Studios and logos. A public web search is not trademark clearance.
-- [ ] Map personal-data flows, logs, retention, Neon backups, Supabase identity records and external transfers.
+- [x] Create an initial, evidence-based technical data-flow register covering confirmed Render, Neon and Supabase regions plus configured external provider categories (`DATA_FLOW_REGISTER.md`).
+- [ ] Reconcile the register against actual runtime provider selection, Backblaze bucket region, provider contracts, logs, backup retention and international-transfer safeguards; obtain operator/DPO confirmation.
 - [ ] Ask the Mauritius Data Protection Office whether registration as controller, processor or both is required for the actual operation; follow `DATA_PROTECTION_MAURITIUS.md`.
 - [ ] Ask about DPO requirements under the Data Protection (Designation, Tasks and Position of Data Protection Officers) Regulations 2026, which commence on 1 January 2027.
 
