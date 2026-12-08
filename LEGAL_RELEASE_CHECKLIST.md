@@ -4,7 +4,7 @@
 
 - [ ] Confirm the operator's actual legal identity, capacity and authority to operate/contract, with parent/guardian and qualified Mauritius counsel.
 - [ ] Confirm who owns each original source file, UI, logo, text and brand asset; record contributor assignments/licences.
-- [ ] Search trademark registries in Mauritius and intended markets for K2-X, Docu Blend Studio, K210209 Studios and logos.
+- [ ] Complete official Mauritius Industrial Property Office searches for K2-X, Docu Blend Studio, K210209 Studios and logos; see TRADEMARK_CLEARANCE.md. A public web search is not clearance.
 - [ ] Resolve or replace `png-js@1.1.0`; make `npm run licenses:check` pass using authoritative evidence.
 - [ ] Collect and read every exact third-party package licence text.
 - [ ] Verify WebLLM runtime and model IDs, model hashes, origin, terms and redistribution/use permission.
