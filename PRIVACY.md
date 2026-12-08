@@ -23,7 +23,7 @@ K2-X stores generated/imported documents, titles, content, format, source names,
 
 K2-X documents do not inherit Docu Blend Studio's seven-day Backblaze cloud-file expiry. Users can delete individual documents using the application. Document revisions are linked to their document and are removed when the document row is deleted. Job metadata and other operational records may have separate retention; no fixed deletion period is promised here.
 
-The database is accessed through the K2-X server. This source-level owner filter is an application control, not a claim that Neon row-level security is enabled. Production database role permissions, backups, access logs and region have not been independently audited.
+The database is accessed through the K2-X server. The database now has owner-scoped row-level security policies for documents, revisions and jobs. The production application must use the restricted k2x_app role for those policies to be enforced; the Render runtime role switch is still pending. Until deployment is complete, server-side owner checks remain the active protection. Production backups, access logs and region still require verification.
 
 ## 4. Knowledge and admin features
 
