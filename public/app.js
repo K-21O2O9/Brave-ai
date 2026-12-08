@@ -1,5 +1,6 @@
 /* K2-X v3 · Document Intelligence Workspace */
 let currentIsAdmin = false;
+let accessReady = false;
 const state = { accessKey: localStorage.getItem('k2-x.key') || '', busy: false, currentDocument: null, pendingChanges: [], lastAnswer: null };
 let activePdfExportController = null;
 window.addEventListener('k2x:kill', () => {
@@ -1134,12 +1135,12 @@ $('#historyClear').addEventListener('click',async()=>{
 
 /* Initial state */
 async function configureAccountAccess(){
-  try { const me = await api('/api/me'); currentIsAdmin = me.is_admin === true; document.querySelectorAll('[data-admin-only="true"]').forEach(el => { el.hidden = !currentIsAdmin; el.style.display = currentIsAdmin ? '' : 'none'; }); if (!currentIsAdmin) showTab('create'); }
+  try { const me = await api('/api/me'); currentIsAdmin = me.is_admin === true; document.querySelectorAll('[data-admin-only="true"]').forEach(el => { el.hidden = !currentIsAdmin; el.style.display = currentIsAdmin ? '' : 'none'; }); if (!currentIsAdmin) showTab('create'); if(!accessReady){accessReady=true;loadDocuments();} }
   catch { document.querySelectorAll('[data-admin-only="true"]').forEach(el => { el.hidden = true; el.style.display = 'none'; }); }
 }
 configureAccountAccess();
+window.addEventListener('k2id:session-updated', configureAccountAccess);
 checkHealth();
-loadDocuments();
 setInterval(checkHealth,45000);
 
 // Public UI bridge for optional browser-side modules (local AI).
