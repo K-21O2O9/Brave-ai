@@ -10,12 +10,14 @@
   "cookie-signature@1.0.7": {
     "path": "licenses/fallback/cookie-signature-1.0.7-LICENSE",
     "source": "https://github.com/visionmedia/node-cookie-signature",
-    "basis": "The exact locked package version declares MIT; an exact-version third-party licence register identifies the LearnBoost copyright notice and upstream repository."
+    "basis": "The exact locked package version declares MIT; an exact-version third-party licence register identifies the LearnBoost copyright notice and upstream repository.",
+    "evidence_level": "documented"
   },
   "dfa@1.2.0": {
     "path": "licenses/fallback/dfa-1.2.0-LICENSE",
     "source": "https://www.npmjs.com/package/dfa",
-    "basis": "The exact npm version 1.2.0 page declares MIT and identifies the upstream devongovett/dfa project and Devon Govett as author."
+    "basis": "The exact npm version 1.2.0 page declares MIT and identifies the upstream devongovett/dfa project and Devon Govett as author.",
+    "evidence_level": "documented"
   },
   "fontkit@2.0.4": {
     "path": "licenses/fallback/fontkit-2.0.4-LICENSE",
@@ -36,11 +38,13 @@
   "pg-types@2.2.0": {
     "path": "licenses/fallback/pg-types-2.2.0-LICENSE",
     "source": "https://www.npmjs.com/package/pg-types/v/2.2.0",
-    "basis": "The exact package version declares MIT; the exact-version third-party notices identify Brian M. Carlson's 2014 copyright notice and the upstream node-pg-types repository."
+    "basis": "The exact package version declares MIT; the exact-version third-party notices identify Brian M. Carlson's 2014 copyright notice and the upstream node-pg-types repository.",
+    "evidence_level": "documented"
   },
   "pgpass@1.0.5": {
     "path": "licenses/fallback/pgpass-1.0.5-LICENSE",
     "source": "https://www.npmjs.com/package/pgpass/v/1.0.5",
-    "basis": "The exact npm version page provides the MIT text and the 2013–2016 Hannes Hörl copyright notice."
+    "basis": "The exact npm version page provides the MIT text and the 2013–2016 Hannes Hörl copyright notice.",
+    "evidence_level": "documented"
   }
 }
