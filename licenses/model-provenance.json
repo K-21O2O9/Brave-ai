@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-08",
+  "runtime": {
+    "name": "@mlc-ai/web-llm",
+    "version": "0.2.89",
+    "license": "Apache-2.0",
+    "source": "https://github.com/mlc-ai/web-llm",
+    "licenseText": "licenses/Apache-2.0.txt",
+    "status": "version-and-upstream-tag-pinned; runtime artifact hash pending",
+    "sourceRevision": "df83db6cb05bd78daf0cb1afd8c5da550c4a7c6e",
+    "sourceTag": "v0.2.89"
+  },
+  "models": [
+    {
+      "tier": "Lite",
+      "modelId": "SmolLM2-360M-Instruct-q4f32_1-MLC",
+      "repository": "https://huggingface.co/mlc-ai/SmolLM2-360M-Instruct-q4f32_1-MLC",
+      "baseModel": "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct",
+      "baseModelLicense": "Apache-2.0",
+      "artifactLicense": "not independently verified",
+      "resolvedRevision": "1e6b2ca3684e2bc8a6d39eb36e8d6cd51eb12bda",
+      "fileManifestSha256": null,
+      "status": "revision-pinned; model file hashes and conversion provenance pending",
+      "requiredEvidence": [
+        "complete immutable-revision file list and SHA-256 hashes",
+        "conversion/build provenance and WebLLM compatibility evidence",
+        "exact model-card and base-model licence terms",
+        "required attribution and notices"
+      ]
+    },
+    {
+      "tier": "Standard",
+      "modelId": "SmolLM2-1.7B-Instruct-q4f16_1-MLC",
+      "repository": "https://huggingface.co/mlc-ai/SmolLM2-1.7B-Instruct-q4f16_1-MLC",
+      "baseModel": "https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct",
+      "baseModelLicense": "Apache-2.0",
+      "artifactLicense": "not independently verified",
+      "resolvedRevision": "84f57f8580a9d8d623266b600ad4273bb9fd84c1",
+      "fileManifestSha256": null,
+      "status": "revision-pinned; model file hashes and conversion provenance pending",
+      "requiredEvidence": [
+        "complete immutable-revision file list and SHA-256 hashes",
+        "conversion/build provenance and WebLLM compatibility evidence",
+        "exact model-card and base-model licence terms",
+        "required attribution and notices"
+      ]
+    },
+    {
+      "tier": "Pro",
+      "modelId": "Llama-3.1-8B-Instruct-q4f16_1-MLC",
+      "repository": "https://huggingface.co/mlc-ai/Llama-3.1-8B-Instruct-q4f16_1-MLC",
+      "baseModel": "https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct",
+      "baseModelLicense": "Meta Llama 3.1 Community License",
+      "artifactLicense": "not independently verified",
+      "resolvedRevision": "ac109a0e5f6dc3c2f4fbe02c20192f9f4665900d",
+      "fileManifestSha256": null,
+      "operatorAcceptedMetaTerms": false,
+      "status": "revision-pinned; model file hashes, conversion provenance and operator terms review pending",
+      "requiredEvidence": [
+        "complete immutable-revision file list and SHA-256 hashes",
+        "conversion/build provenance and WebLLM compatibility evidence",
+        "exact model-card and base-model licence terms",
+        "operator review and acceptance of Meta Llama 3.1 Community License and Acceptable Use Policy",
+        "required attribution and redistribution conditions"
+      ]
+    }
+  ],
+  "releasePolicy": "Model repositories are pinned to immutable Hugging Face commits and WebLLM to its upstream v0.2.89 tag. Do not treat the base-model licence as proof that every converted artifact is independently cleared. The full per-file SHA-256 manifest, conversion provenance, runtime integrity evidence and applicable terms review must be completed before model redistribution or an unrestricted legal-clearance claim."
+}

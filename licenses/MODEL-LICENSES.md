@@ -7,6 +7,7 @@ This file records the AI runtime and model tiers referenced by the K2-X source d
 - Version referenced by the browser module: `@mlc-ai/web-llm@0.2.89`
 - Licence: Apache License 2.0
 - Official repository: https://github.com/mlc-ai/web-llm
+- Immutable source tag commit: `df83db6cb05bd78daf0cb1afd8c5da550c4a7c6e`
 - Licence text: [Apache-2.0.txt](./Apache-2.0.txt)
 - Official licence file: https://github.com/mlc-ai/web-llm/blob/v0.2.89/LICENSE
 
@@ -20,7 +21,7 @@ The Lite and Standard tiers use SmolLM2 model family weights converted for MLC/W
 - 1.7B: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct
 - Model family repository: https://github.com/huggingface/smollm
 
-**Required verification:** K2-X uses MLC-quantized model IDs. Confirm the exact MLC model repository, conversion source, bundled files, and licence/NOTICE for the exact artifacts delivered to the browser. The original model-family licence alone is not enough to verify the conversion bundle.
+**Pinned runtime artifacts:** WebLLM v0.2.89's upstream configuration confirms the three model IDs. K2-X pins Lite to `1e6b2ca3684e2bc8a6d39eb36e8d6cd51eb12bda`, Standard to `84f57f8580a9d8d623266b600ad4273bb9fd84c1`, and Pro to `ac109a0e5f6dc3c2f4fbe02c20192f9f4665900d`. `public/local-ai.js` rewrites the model URL to each immutable revision. **Still required:** complete file lists, per-file SHA-256 hashes, conversion/build provenance, and any model-specific notices. The original model-family licence alone is not enough to verify the conversion bundle.
 
 ## Llama 3.1 8B
 

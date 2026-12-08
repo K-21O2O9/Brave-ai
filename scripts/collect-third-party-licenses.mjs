@@ -87,7 +87,7 @@ for (const item of records) {
     const filename = path.basename(fallbackPath);
     await copyFile(fallbackPath, path.join(outputDir, folder, filename));
     copied.push({ filename, href: "/third-party-licenses/" + encodeURIComponent(folder) + "/" + encodeURIComponent(filename) });
-    noticeSource = fallbackManifest[key].evidence_level === "documented" ? "documented fallback" : "verified upstream copy";
+    noticeSource = fallbackManifest[key].evidence_level === "provisional" ? "provisional fallback" : fallbackManifest[key].evidence_level === "documented" ? "documented fallback" : (fallbackManifest[key].source_ref && fallbackManifest[key].github_blob_sha ? "upstream copy — source evidence recorded" : "upstream copy — provenance review required");
   }
   if (sourceFiles.length) await mkdir(path.join(outputDir, folder), { recursive: true });
   for (const filename of sourceFiles) {
@@ -99,8 +99,8 @@ for (const item of records) {
   const links = copied.map(f => '<a href="' + escapeHtml(f.href) + '">' + escapeHtml(f.filename) + "</a>").join(" · ");
   sections.push(
     '<section class="pkg"><h2>' + escapeHtml(manifest.name) + ' <small>' + escapeHtml(manifest.version) + "</small></h2>" +
-    '<p class="summary-meta"><span class="badge ' + (copied.length ? "ok" : "missing") + '">' +
-    (copied.length ? (noticeSource === "verified upstream copy" ? "verified upstream licence copy" : noticeSource === "documented fallback" ? "documented fallback notice" : "package licence file copied") : "no licence file found — manual review") + "</span><span>declared: " + escapeHtml(declared) + "</span></p>" +
+    '<p class="summary-meta"><span class="badge ' + (copied.length && noticeSource !== "provisional fallback" ? "ok" : "missing") + '">' +
+    (copied.length ? (noticeSource === "provisional fallback" ? "PROVISIONAL — not cleared" : noticeSource === "documented fallback" ? "documented fallback notice" : noticeSource === "upstream copy — source evidence recorded" ? "upstream copy — source evidence recorded" : noticeSource === "upstream copy — provenance review required" ? "upstream copy — provenance review required" : "package licence file copied") : "no licence file found — manual review") + "</span><span>declared: " + escapeHtml(declared) + "</span></p>" +
     (homepage ? '<p><strong>Upstream:</strong> <a href="' + escapeHtml(homepage) + '" rel="noopener noreferrer">' + escapeHtml(homepage) + "</a></p>" : "") +
     (copied.length ? "<p><strong>Copied notice:</strong> " + links + "</p>" :
       '<p class="notice">No matching licence/notice file was found. Manual provenance and licence review is required; do not assume the package is unlicensed or approved.</p>') + "</section>"
@@ -108,7 +108,7 @@ for (const item of records) {
   markdown.push("## " + key, "", "- Declared licence: " + declared,
     "- Homepage: " + (homepage || "Not declared"),
     "- Notice source: " + noticeSource,
-    ...(noticeSource === "verified upstream copy" || noticeSource === "documented fallback" ? ["- Upstream/evidence source: " + fallbackManifest[key].source, ...(fallbackManifest[key].github_blob_sha ? ["- Upstream Git blob SHA: " + fallbackManifest[key].github_blob_sha] : []), ...(fallbackManifest[key].basis ? ["- Evidence basis: " + fallbackManifest[key].basis] : [])] : []),
+    ...(noticeSource !== "package" ? ["- Upstream/evidence source: " + fallbackManifest[key].source, ...(fallbackManifest[key].github_blob_sha ? ["- Upstream Git blob SHA: " + fallbackManifest[key].github_blob_sha] : []), ...(fallbackManifest[key].basis ? ["- Evidence basis: " + fallbackManifest[key].basis] : [])] : []),
     "- Copied notice files: " + (copied.length ? copied.map(f => f.filename).join(", ") : "NONE — manual review required"), "");
 }
 markdown.push("## Packages requiring manual review", "", ...(missing.length ? missing.map(v => "- " + v) : ["- No installed package lacked a matching notice file in this scan."]), "",

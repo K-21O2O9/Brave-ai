@@ -4,7 +4,7 @@
   "sourceRepository": "https://github.com/K-21O2O9/K2-X",
   "destinationRepository": "https://github.com/K-21O2O9/Docu-Blend-Studio",
   "sourceLockfile": "K2-X/package-lock.json",
-  "method": "Exact name + version comparison against Docu Blend Studio's existing licenses/proof-manifest.json. 'NOTICE_TEXT_ALREADY_IN_SHARED_ARCHIVE' means a notice text for that exact version exists in the current shared archive. It is not a legal opinion or a claim that all distribution obligations are met.",
+  "method": "Historical exact name + version comparison against the Docu Blend Studio proof manifest as it existed on 7 December 2026. Counts describe coverage in that shared archive only, not current K2-X notice presence or licence clearance.",
   "totals": {
     "packageInstances": 141,
     "NOTICE_TEXT_REQUIRED": 106,
@@ -1563,5 +1563,6 @@
       "integrity": "sha512-LKYU1iAXJXUgAXn9URjiu+MWhyUXHsvfp7mcuYm9dSUKK0/CjtrUwFAxD82/mCWbtLsGjFIad0wIsod4zrTAEQ==",
       "npmPage": "https://www.npmjs.com/package/xtend/v/4.0.2"
     }
-  ]
+  ],
+  "status": "HISTORICAL — superseded for release decisions by the current generated K2-X dependency notice register."
 }
