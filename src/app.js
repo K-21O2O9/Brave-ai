@@ -61,6 +61,9 @@ export async function createApp() {
 
   const SUPABASE_URL = String(process.env.SUPABASE_URL || 'https://qfkbvwtpbjqodaqlhixu.supabase.co');
   const SUPABASE_ANON_KEY = String(process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_vkfzBl6G_SCY62baatQ1ig_qb1IDnXF').trim();
+  // Permanent K2-X administrator. This is matched only against a verified
+  // Supabase Auth identity, never against client-provided profile data.
+  const ADMIN_EMAIL = 'k210209.studios@gmail.com';
   const USER_API = [
     /^\/health$/,
     /^\/me$/,
@@ -91,7 +94,24 @@ export async function createApp() {
       }
       const permission = await permissionResponse.json();
       if (!permission.user_id) return res.status(401).json({ error: 'Could not verify your Studio account.' });
-      req.user = { id: permission.user_id, isAdmin: permission.is_admin === true };
+
+      // Verify the account email directly with Supabase Auth. This ensures
+      // the permanent admin address works even if the admin role flag is stale.
+      const identityResponse = await fetch(SUPABASE_URL + '/auth/v1/user', {
+        headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + token },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!identityResponse.ok) return res.status(401).json({ error: 'Your Studio identity could not be verified.' });
+      const identity = await identityResponse.json();
+      if (!identity.id || identity.id !== permission.user_id) {
+        return res.status(401).json({ error: 'Your Studio account identity did not match.' });
+      }
+      const verifiedEmail = String(identity.email || '').trim().toLowerCase();
+      req.user = {
+        id: permission.user_id,
+        email: verifiedEmail,
+        isAdmin: permission.is_admin === true || verifiedEmail === ADMIN_EMAIL,
+      };
       const userRoute = USER_API.some(pattern => pattern.test(req.path));
       if (!userRoute && !req.user.isAdmin) return res.status(403).json({ error: 'This section is available to administrators only.' });
       next();
