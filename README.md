@@ -175,3 +175,47 @@ The Workspace provides a **Kill AI** control beside the model controls and the d
 ## Licensing and third-party notices
 
 K2-X's consolidated third-party licence inventory, model terms, coverage tracker and AI user guide are maintained in the [Docu Blend Studio shared licence archive](https://github.com/K-21O2O9/Docu-Blend-Studio/tree/main/licenses/K2-X). This is a documentation-only index; the K2-X source and application code are unchanged by that archive update. Review the coverage tracker before redistributing dependencies or model assets.
+
+
+## Public-service model and legal notices
+
+As at 8 December 2026, K2-X is intended to be free to use with no subscriptions, paid features or advertising. This describes the current model and is not a promise of perpetual operation, unlimited storage or permanent availability.
+
+Public notices are available in the deployed application:
+- [Shared Studio Terms](/terms.html) — Version 2026-12-08-v2
+- [K2-X Privacy Policy](/privacy.html) — Version 2026-12-08-v1
+- [K2-X Third-Party Notices](/third-party-notices.html)
+- [Security Policy](SECURITY.md)
+- [K2-X public release checklist](LEGAL_RELEASE_CHECKLIST.md)
+- [Copyright and ownership record](COPYRIGHT.md)
+
+### Data-flow summary
+
+K2-X verifies Studio accounts through Supabase Auth and the Studio authorisation service. User documents and revisions are stored in Neon PostgreSQL; document operations in application code are scoped to the verified account ID. The primary WebLLM workflow is intended to run in the browser. Optional/legacy server AI providers may send prompts and document text to Cloudflare Workers AI, Gemini or Groq depending on configuration. Online research sends queries to public research/search services. Read the Privacy Policy before submitting confidential information.
+
+This source-level description does not establish production database permissions, backups, retention or actual provider configuration. K2-X application-level owner filters are not proof that database row-level security is enabled.
+
+### Dependency licence gate
+
+The committed lockfile contains 141 package instances. One transitive dependency, `png-js@1.1.0`, has no declared licence field in the lockfile. Run:
+
+```bash
+npm ci
+npm run licenses:check
+```
+
+The check intentionally fails until the exact-version licence is authoritatively verified or the dependency is replaced/removed. Do not guess a licence. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+
+## Legal and release documentation
+
+- [K2-X Terms](public/terms.html)
+- [K2-X Privacy Policy](public/privacy.html)
+- [Third-party software and model notices](public/third-party-notices.html)
+- [Security reporting policy](SECURITY.md)
+- [Copyright and ownership record](COPYRIGHT.md)
+- [Public release checklist](LEGAL_RELEASE_CHECKLIST.md)
+- [Outstanding release blockers](RELEASE_BLOCKERS.md)
+- [Identity service legal notices](identity-service/)
+
+The legal documents are working notices, not legal clearance or proof of ownership. K2-X is currently intended to be free with no user fees, subscriptions, paid features or advertising. The operator must verify the live provider configuration and obtain the required Mauritius data-protection/legal guidance before unrestricted public release.
