@@ -2,7 +2,7 @@
 
 > Generated from the exact installed npm package tree. Licence text presence does not establish provenance, satisfy every condition or grant rights beyond the licence.
 
-Generated: 2026-12-08T18:11:01.819Z
+Generated: 2026-12-08T18:54:31.040Z
 Installed package versions scanned: 131
 
 ## @napi-rs/canvas-linux-x64-gnu@0.1.80
