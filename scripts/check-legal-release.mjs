@@ -21,6 +21,8 @@ for (const model of models.models || []) {
 if (!models.runtime?.sourceRevision) blockers.push('WebLLM runtime source is not pinned to an immutable upstream revision.');
 if (!models.runtime?.modelLibraryRevision) blockers.push('Compiled WebLLM model-library source is not pinned to an immutable revision.');
 if (!models.runtime?.modelLibraryManifestSha256) blockers.push('Compiled WebLLM model-library manifest SHA-256 is not recorded.');
+if (!models.runtime?.moduleGraphComplete) blockers.push('WebLLM transitive module graph is incomplete or has not been captured.');
+if (models.runtime?.modelLibraryStatus !== 'verified') blockers.push('Compiled WebLLM model-library licence review is not complete.');
 for (const model of models.models || []) {
   if (!/^[a-f0-9]{64}$/i.test(model.modelLibrarySha256 || '')) {
     blockers.push('Compiled model-library SHA-256 is missing: ' + model.tier);
