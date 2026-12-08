@@ -52,6 +52,5 @@ jobs:
           else
             git commit -m "Record immutable model and runtime asset hashes"
             git pull --rebase origin main
-            git pull --rebase origin main
             git push
           fi
