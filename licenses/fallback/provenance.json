@@ -1,0 +1,10 @@
+{
+  "@napi-rs/canvas-linux-x64-gnu@0.1.80": {
+    "path": "licenses/fallback/canvas-linux-x64-gnu-0.1.80-LICENSE",
+    "source": "https://github.com/Brooooooklyn/canvas/blob/v0.1.80/LICENSE",
+    "source_repository": "Brooooooklyn/canvas",
+    "source_ref": "v0.1.80",
+    "github_blob_sha": "e0024071be828a07166aef9825c50a1912f652ac",
+    "basis": "The exact upstream repository tag v0.1.80 provides this MIT licence file. The npm package metadata identifies this binary package as part of @napi-rs/canvas and declares MIT."
+  }
+}
