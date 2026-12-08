@@ -17,13 +17,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
       - name: Run K2-X regression suite
         run: npm test
       - name: Check server JavaScript syntax
-        run: node --check src/app.js && node --check src/server.js
+        run: node --check src/app.js && node --check src/db.js && node --check src/server.js
 
   dependency-license-gate:
     runs-on: ubuntu-latest
