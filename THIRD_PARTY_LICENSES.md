@@ -1,1296 +1,954 @@
-# K2-X — historical exact-version third-party package notices
+# K2-X — Generated Third-Party Licence Texts
 
-> **Historical baseline only (7 December 2026).** This file carries 34 exact-version notices from an earlier inventory and is not the complete current K2-X package licence archive. The latest CI run generated a build-time installed-package register for 131 unique versions with zero manual licence-file reviews. Use the generated /third-party-licenses.html page and current THIRD_PARTY_NOTICES.md for the release build; refresh this baseline when dependencies change.
+> Generated from the exact installed npm package tree. Licence text presence does not establish provenance, satisfy every condition or grant rights beyond the licence.
 
-**Source:** Docu Blend Studio's shared generated package-notice archive, pinned by exact package name and version in the 7 December 2026 K2-X coverage inventory.
-**Purpose:** carry forward only notices already present for exact K2-X dependency versions. These are not notices for the other K2-X dependencies and do not clear the remaining release items.
+Generated: 2026-12-08T18:11:01.819Z
+Installed package versions scanned: 131
 
-- Exact-version package records in this carried-forward bundle: 34
-- Earlier baseline still missing a notice text: 106
-- Earlier baseline requiring manual review: 1
-- This file does not certify source provenance or legal compliance. Rerun a package-local inventory for the actual K2-X installed tree and update this file from that exact build.
+## @napi-rs/canvas-linux-x64-gnu@0.1.80
 
-The full package name/version is part of each heading. Do not reuse a notice for a different package version without verification.
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: upstream copy — source evidence recorded
+- Upstream/evidence source: https://github.com/Brooooooklyn/canvas/blob/v0.1.80/LICENSE
+- Upstream Git blob SHA: e0024071be828a07166aef9825c50a1912f652ac
+- Evidence basis: The exact upstream repository tag v0.1.80 provides this MIT licence file. The npm package metadata identifies this binary package as part of @napi-rs/canvas and declares MIT.
+- Copied notice files: canvas-linux-x64-gnu-0.1.80-LICENSE
 
----
+## @napi-rs/canvas@0.1.80
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
+
+## @swc/helpers@0.5.24
+
+- Declared licence: Apache-2.0
+- Homepage: https://swc.rs
+- Notice source: package
+- Copied notice files: LICENSE
+
+## @types/node@26.6.11
+
+- Declared licence: MIT
+- Homepage: https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node
+- Notice source: package
+- Copied notice files: LICENSE
 
 ## @xmldom/xmldom@0.8.15
 
 - Declared licence: MIT
-- Package homepage: https://github.com/xmldom/xmldom
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: https://github.com/xmldom/xmldom
 - Notice source: package
+- Copied notice files: LICENSE
 
-### LICENSE
+## accepts@1.3.8
 
-~~~text
-Copyright 2019 - present Christopher J. Brody and other contributors, as listed in: https://github.com/xmldom/xmldom/graphs/contributors
-Copyright 2012 - 2017 @jindw <jindw@xidea.org> and other contributors, as listed in: https://github.com/jindw/xmldom/graphs/contributors
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+## argparse@3.0.4
 
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+- Declared licence: PSF-2.0
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-~~~
+## array-flatten@1.1.1
 
----
+- Declared licence: MIT
+- Homepage: https://github.com/blakeembrey/array-flatten
+- Notice source: package
+- Copied notice files: LICENSE
+
+## base64-js@0.0.8
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE.MIT
 
 ## base64-js@1.5.1
 
 - Declared licence: MIT
-- Package homepage: https://github.com/beatgammit/base64-js
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: https://github.com/beatgammit/base64-js
 - Notice source: package
+- Copied notice files: LICENSE
 
-### LICENSE
+## body-parser@1.20.9
 
-~~~text
-The MIT License (MIT)
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
-Copyright (c) 2014 Jameson Little
+## brotli@1.3.3
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+- Declared licence: MIT
+- Homepage: https://github.com/devongovett/brotli.js
+- Notice source: documented fallback
+- Upstream/evidence source: https://github.com/google/brotli/blob/master/LICENSE
+- Upstream Git blob SHA: 33b7cdd2dbaeddce1e35aa1a13f63d71154dc42f
+- Evidence basis: The exact locked brotli 1.3.3 package is identified as MIT in the package inventory and third-party notices. The notice includes the Devon Govett wrapper MIT notice and the upstream Google Brotli Authors MIT notice; the Google decoder licence file was copied from the upstream repository.
+- Copied notice files: brotli-1.3.3-LICENSE
 
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
+## browserify-zlib@0.2.0
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-~~~
+- Declared licence: MIT
+- Homepage: https://github.com/devongovett/browserify-zlib
+- Notice source: package
+- Copied notice files: LICENSE
 
----
+## bytes@3.1.2
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
 ## call-bind-apply-helpers@1.0.2
 
 - Declared licence: MIT
-- Package homepage: https://github.com/ljharb/call-bind-apply-helpers#readme
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: https://github.com/ljharb/call-bind-apply-helpers#readme
 - Notice source: package
+- Copied notice files: LICENSE
 
-### LICENSE
+## call-bound@1.0.4
 
-~~~text
-MIT License
+- Declared licence: MIT
+- Homepage: https://github.com/ljharb/call-bound#readme
+- Notice source: package
+- Copied notice files: LICENSE
 
-Copyright (c) 2024 Jordan Harband
+## clone@2.1.2
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+## content-disposition@0.5.4
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-~~~
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
----
+## content-type@1.0.5
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
+
+## cookie-signature@1.0.7
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: documented fallback
+- Upstream/evidence source: https://github.com/visionmedia/node-cookie-signature
+- Evidence basis: The exact locked package version declares MIT; an exact-version third-party licence register identifies the LearnBoost copyright notice and upstream repository.
+- Copied notice files: cookie-signature-1.0.7-LICENSE
+
+## cookie@0.7.2
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
 ## core-util-is@1.0.3
 
 - Declared licence: MIT
-- Package homepage: Not declared
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: Not declared
 - Notice source: package
+- Copied notice files: LICENSE
 
-### LICENSE
+## crypto-js@4.2.0
 
-~~~text
-Copyright Node.js contributors. All rights reserved.
+- Declared licence: MIT
+- Homepage: http://github.com/brix/crypto-js
+- Notice source: package
+- Copied notice files: LICENSE
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to
-deal in the Software without restriction, including without limitation the
-rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
-sell copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+## debug@2.6.9
 
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
-FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
-IN THE SOFTWARE.
-~~~
+## depd@2.0.0
 
----
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
+
+## destroy@1.2.0
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
+
+## dfa@1.2.0
+
+- Declared licence: MIT
+- Homepage: https://github.com/devongovett/dfa#readme
+- Notice source: documented fallback
+- Upstream/evidence source: https://www.npmjs.com/package/dfa
+- Evidence basis: The exact npm version 1.2.0 page declares MIT and identifies the upstream devongovett/dfa project and Devon Govett as author.
+- Copied notice files: dfa-1.2.0-LICENSE
 
 ## dingbat-to-unicode@1.0.2
 
 - Declared licence: BSD-2-Clause
-- Package homepage: https://github.com/mwilliamson/dingbat-to-unicode#readme
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: https://github.com/mwilliamson/dingbat-to-unicode#readme
 - Notice source: package
+- Copied notice files: LICENSE
 
-### LICENSE
+## docx@9.16.2
 
-~~~text
-Copyright (c) 2021, Michael Williamson
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
-
-1. Redistributions of source code must retain the above copyright notice, this
-   list of conditions and the following disclaimer.
-2. Redistributions in binary form must reproduce the above copyright notice,
-   this list of conditions and the following disclaimer in the documentation
-   and/or other materials provided with the distribution.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
-ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
-(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
-LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
-ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
-SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-~~~
-
----
+- Declared licence: MIT
+- Homepage: https://docx.js.org
+- Notice source: package
+- Copied notice files: LICENSE
 
 ## duck@0.1.12
 
 - Declared licence: BSD
-- Package homepage: Not declared
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: Not declared
 - Notice source: package
-
-### LICENSE
-
-~~~text
-Copyright (c) 2013, Michael Williamson
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met: 
-
-1. Redistributions of source code must retain the above copyright notice, this
-   list of conditions and the following disclaimer. 
-2. Redistributions in binary form must reproduce the above copyright notice,
-   this list of conditions and the following disclaimer in the documentation
-   and/or other materials provided with the distribution. 
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
-ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
-(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
-LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
-ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
-SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-~~~
-
----
+- Copied notice files: LICENSE
 
 ## dunder-proto@1.0.1
 
 - Declared licence: MIT
-- Package homepage: https://github.com/es-shims/dunder-proto#readme
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: https://github.com/es-shims/dunder-proto#readme
 - Notice source: package
+- Copied notice files: LICENSE
 
-### LICENSE
+## ee-first@1.1.1
 
-~~~text
-MIT License
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
-Copyright (c) 2024 ECMAScript Shims
+## encodeurl@2.0.3
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-~~~
-
----
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
 ## es-define-property@1.0.1
 
 - Declared licence: MIT
-- Package homepage: https://github.com/ljharb/es-define-property#readme
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: https://github.com/ljharb/es-define-property#readme
 - Notice source: package
-
-### LICENSE
-
-~~~text
-MIT License
-
-Copyright (c) 2024 Jordan Harband
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-~~~
-
----
+- Copied notice files: LICENSE
 
 ## es-errors@1.3.0
 
 - Declared licence: MIT
-- Package homepage: https://github.com/ljharb/es-errors#readme
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: https://github.com/ljharb/es-errors#readme
 - Notice source: package
-
-### LICENSE
-
-~~~text
-MIT License
-
-Copyright (c) 2024 Jordan Harband
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-~~~
-
----
+- Copied notice files: LICENSE
 
 ## es-object-atoms@1.1.2
 
 - Declared licence: MIT
-- Package homepage: https://github.com/ljharb/es-object-atoms#readme
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: https://github.com/ljharb/es-object-atoms#readme
 - Notice source: package
+- Copied notice files: LICENSE
 
-### LICENSE
+## escape-html@1.0.3
 
-~~~text
-MIT License
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
-Copyright (c) 2024 Jordan Harband
+## etag@1.8.1
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+## express@4.22.3
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-~~~
+- Declared licence: MIT
+- Homepage: http://expressjs.com/
+- Notice source: package
+- Copied notice files: LICENSE
 
----
+## fast-deep-equal@3.1.3
+
+- Declared licence: MIT
+- Homepage: https://github.com/epoberezkin/fast-deep-equal#readme
+- Notice source: package
+- Copied notice files: LICENSE
+
+## fflate@0.8.4
+
+- Declared licence: MIT
+- Homepage: https://101arrowz.github.io/fflate
+- Notice source: package
+- Copied notice files: LICENSE
+
+## finalhandler@1.3.2
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
+
+## fontkit@2.0.4
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: upstream copy — source evidence recorded
+- Upstream/evidence source: https://github.com/foliojs/fontkit/blob/master/LICENSE
+- Upstream Git blob SHA: 34d142021809672bcbbd880ec9c8957d9c474dd2
+- Evidence basis: The upstream package.json at the same repository ref identifies version 2.0.4; the matching MIT LICENSE file was copied from that ref.
+- Copied notice files: fontkit-2.0.4-LICENSE
+
+## forwarded@0.2.0
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
+
+## fresh@0.5.2
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
 ## function-bind@1.1.2
 
 - Declared licence: MIT
-- Package homepage: https://github.com/Raynos/function-bind
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: https://github.com/Raynos/function-bind
 - Notice source: package
-
-### LICENSE
-
-~~~text
-Copyright (c) 2013 Raynos.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-~~~
-
----
+- Copied notice files: LICENSE
 
 ## get-intrinsic@1.3.0
 
 - Declared licence: MIT
-- Package homepage: https://github.com/ljharb/get-intrinsic#readme
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: https://github.com/ljharb/get-intrinsic#readme
 - Notice source: package
-
-### LICENSE
-
-~~~text
-MIT License
-
-Copyright (c) 2020 Jordan Harband
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-~~~
-
----
+- Copied notice files: LICENSE
 
 ## get-proto@1.0.1
 
 - Declared licence: MIT
-- Package homepage: https://github.com/ljharb/get-proto#readme
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: https://github.com/ljharb/get-proto#readme
 - Notice source: package
-
-### LICENSE
-
-~~~text
-MIT License
-
-Copyright (c) 2025 Jordan Harband
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-~~~
-
----
+- Copied notice files: LICENSE
 
 ## gopd@1.2.0
 
 - Declared licence: MIT
-- Package homepage: https://github.com/ljharb/gopd#readme
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: https://github.com/ljharb/gopd#readme
 - Notice source: package
-
-### LICENSE
-
-~~~text
-MIT License
-
-Copyright (c) 2022 Jordan Harband
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-~~~
-
----
+- Copied notice files: LICENSE
 
 ## has-symbols@1.1.0
 
 - Declared licence: MIT
-- Package homepage: https://github.com/ljharb/has-symbols#readme
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: https://github.com/ljharb/has-symbols#readme
 - Notice source: package
-
-### LICENSE
-
-~~~text
-MIT License
-
-Copyright (c) 2016 Jordan Harband
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-~~~
-
----
+- Copied notice files: LICENSE
 
 ## hasown@2.0.4
 
 - Declared licence: MIT
-- Package homepage: https://github.com/inspect-js/hasOwn#readme
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: https://github.com/inspect-js/hasOwn#readme
 - Notice source: package
+- Copied notice files: LICENSE
 
-### LICENSE
+## http-errors@2.0.1
 
-~~~text
-MIT License
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
-Copyright (c) Jordan Harband and contributors
+## iconv-lite@0.4.24
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-~~~
-
----
+- Declared licence: MIT
+- Homepage: https://github.com/ashtuchkin/iconv-lite
+- Notice source: package
+- Copied notice files: LICENSE
 
 ## immediate@3.0.6
 
 - Declared licence: MIT
-- Package homepage: Not declared
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE.txt
+- Homepage: Not declared
 - Notice source: package
-
-### LICENSE.txt
-
-~~~text
-Copyright (c) 2012 Barnesandnoble.com, llc, Donavon West, Domenic Denicola, Brian Cavalier
-
-Permission is hereby granted, free of charge, to any person obtaining
-a copy of this software and associated documentation files (the
-"Software"), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish,
-distribute, sublicense, and/or sell copies of the Software, and to
-permit persons to whom the Software is furnished to do so, subject to
-the following conditions:
-
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
-LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
-WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-~~~
-
----
+- Copied notice files: LICENSE.txt
 
 ## inherits@2.0.4
 
 - Declared licence: ISC
-- Package homepage: Not declared
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: Not declared
 - Notice source: package
+- Copied notice files: LICENSE
 
-### LICENSE
+## ipaddr.js@1.9.1
 
-~~~text
-The ISC License
-
-Copyright (c) Isaac Z. Schlueter
-
-Permission to use, copy, modify, and/or distribute this software for any
-purpose with or without fee is hereby granted, provided that the above
-copyright notice and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
-REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
-FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
-INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
-LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
-OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
-PERFORMANCE OF THIS SOFTWARE.
-~~~
-
----
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
 ## isarray@1.0.0
 
 - Declared licence: MIT
-- Package homepage: https://github.com/juliangruber/isarray
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
-- Notice source: UPSTREAM COPY (publisher shipped no licence file)
+- Homepage: https://github.com/juliangruber/isarray
+- Notice source: upstream copy — source evidence recorded
+- Upstream/evidence source: https://github.com/juliangruber/isarray/blob/master/LICENSE
+- Upstream Git blob SHA: de3226673c3874b1c6506db022393c753495655c
+- Evidence basis: The exact v1.0.0 package is identified as MIT with Julian Gruber's copyright in upstream-tagged third-party notices; the copied MIT text matches the upstream repository licence.
+- Copied notice files: isarray-1.0.0-LICENSE
 
-- Upstream licence source: https://github.com/juliangruber/isarray/raw/HEAD/LICENSE
+## jpeg-exif@1.1.4
 
-### LICENSE
+- Declared licence: MIT
+- Homepage: https://github.com/zhso/jpeg-exif
+- Notice source: package
+- Copied notice files: LICENSE.txt
 
-~~~text
-MIT License
+## jszip@3.10.2
 
-Copyright (c) 2013 Julian Gruber <julian@juliangruber.com>
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-~~~
-
----
+- Declared licence: (MIT OR GPL-3.0-or-later)
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE.markdown
 
 ## lie@3.3.0
 
 - Declared licence: MIT
-- Package homepage: Not declared
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: license.md
+- Homepage: Not declared
 - Notice source: package
+- Copied notice files: license.md
 
-### license.md
+## linebreak@1.1.0
 
-~~~text
-#Copyright (c) 2014-2018 Calvin Metcalf, Jordan Harband
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-**THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.**
-~~~
-
----
+- Declared licence: MIT
+- Homepage: https://github.com/devongovett/linebreaker
+- Notice source: package
+- Copied notice files: LICENSE
 
 ## lop@0.4.2
 
 - Declared licence: BSD-2-Clause
-- Package homepage: Not declared
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: Not declared
 - Notice source: package
+- Copied notice files: LICENSE
 
-### LICENSE
+## mammoth@1.13.1
 
-~~~text
-Copyright (c) 2013, Michael Williamson
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met: 
-
-1. Redistributions of source code must retain the above copyright notice, this
-   list of conditions and the following disclaimer. 
-2. Redistributions in binary form must reproduce the above copyright notice,
-   this list of conditions and the following disclaimer in the documentation
-   and/or other materials provided with the distribution. 
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
-ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
-(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
-LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
-ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
-SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-~~~
-
----
+- Declared licence: BSD-2-Clause
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
 ## math-intrinsics@1.1.0
 
 - Declared licence: MIT
-- Package homepage: https://github.com/es-shims/math-intrinsics#readme
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: https://github.com/es-shims/math-intrinsics#readme
 - Notice source: package
+- Copied notice files: LICENSE
 
-### LICENSE
+## media-typer@0.3.0
 
-~~~text
-MIT License
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
-Copyright (c) 2024 ECMAScript Shims
+## merge-descriptors@1.0.3
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+## methods@1.1.2
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-~~~
-
----
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
 ## mime-db@1.52.0
 
 - Declared licence: MIT
-- Package homepage: Not declared
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: Not declared
 - Notice source: package
-
-### LICENSE
-
-~~~text
-(The MIT License)
-
-Copyright (c) 2014 Jonathan Ong <me@jongleberry.com>
-Copyright (c) 2015-2022 Douglas Christopher Wilson <doug@somethingdoug.com>
-
-Permission is hereby granted, free of charge, to any person obtaining
-a copy of this software and associated documentation files (the
-'Software'), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish,
-distribute, sublicense, and/or sell copies of the Software, and to
-permit persons to whom the Software is furnished to do so, subject to
-the following conditions:
-
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
-IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
-TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
-SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-~~~
-
----
+- Copied notice files: LICENSE
 
 ## mime-types@2.1.35
 
 - Declared licence: MIT
-- Package homepage: Not declared
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: Not declared
 - Notice source: package
+- Copied notice files: LICENSE
 
-### LICENSE
+## mime@1.6.0
 
-~~~text
-(The MIT License)
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
-Copyright (c) 2014 Jonathan Ong <me@jongleberry.com>
-Copyright (c) 2015 Douglas Christopher Wilson <doug@somethingdoug.com>
+## ms@2.0.0
 
-Permission is hereby granted, free of charge, to any person obtaining
-a copy of this software and associated documentation files (the
-'Software'), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish,
-distribute, sublicense, and/or sell copies of the Software, and to
-permit persons to whom the Software is furnished to do so, subject to
-the following conditions:
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: license.md
 
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
+## ms@2.1.3
 
-THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
-IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
-TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
-SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-~~~
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: license.md
 
----
+## nanoid@6.0.2
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
+
+## negotiator@0.6.3
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
+
+## object-inspect@1.14.0
+
+- Declared licence: MIT
+- Homepage: https://github.com/inspect-js/object-inspect
+- Notice source: package
+- Copied notice files: LICENSE
+
+## on-finished@2.4.2
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
 ## option@0.2.4
 
 - Declared licence: BSD-2-Clause
-- Package homepage: Not declared
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: Not declared
 - Notice source: package
+- Copied notice files: LICENSE
 
-### LICENSE
+## pako@0.2.9
 
-~~~text
-Copyright (c) 2013, Michael Williamson
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met: 
-
-1. Redistributions of source code must retain the above copyright notice, this
-   list of conditions and the following disclaimer. 
-2. Redistributions in binary form must reproduce the above copyright notice,
-   this list of conditions and the following disclaimer in the documentation
-   and/or other materials provided with the distribution. 
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
-ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
-(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
-LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
-ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
-SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-~~~
-
----
+- Declared licence: MIT
+- Homepage: https://github.com/nodeca/pako
+- Notice source: package
+- Copied notice files: LICENSE
 
 ## pako@1.0.11
 
 - Declared licence: (MIT AND Zlib)
-- Package homepage: https://github.com/nodeca/pako
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: https://github.com/nodeca/pako
 - Notice source: package
+- Copied notice files: LICENSE
 
-### LICENSE
+## parseurl@1.3.3
 
-~~~text
-(The MIT License)
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
-Copyright (C) 2014-2017 by Vitaly Puzrin and Andrei Tuputcyn
+## path-to-regexp@0.1.13
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
+## pdf-parse@2.4.5
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-~~~
+- Declared licence: Apache-2.0
+- Homepage: https://mehmet-kozan.github.io/pdf-parse/
+- Notice source: package
+- Copied notice files: LICENSE
 
----
+## pdfjs-dist@5.4.296
+
+- Declared licence: Apache-2.0
+- Homepage: https://mozilla.github.io/pdf.js/
+- Notice source: package
+- Copied notice files: LICENSE
+
+## pdfkit@0.17.2
+
+- Declared licence: MIT
+- Homepage: http://pdfkit.org/
+- Notice source: package
+- Copied notice files: LICENSE
+
+## pg-cloudflare@1.4.1
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
+
+## pg-connection-string@2.14.1
+
+- Declared licence: MIT
+- Homepage: https://github.com/brianc/node-postgres/tree/master/packages/pg-connection-string
+- Notice source: package
+- Copied notice files: LICENSE
+
+## pg-int8@1.0.1
+
+- Declared licence: ISC
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
+
+## pg-pool@3.14.0
+
+- Declared licence: MIT
+- Homepage: https://github.com/brianc/node-postgres/tree/master/packages/pg-pool#readme
+- Notice source: package
+- Copied notice files: LICENSE
+
+## pg-protocol@1.16.1
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
+
+## pg-types@2.2.0
+
+- Declared licence: MIT
+- Homepage: https://github.com/brianc/node-pg-types
+- Notice source: documented fallback
+- Upstream/evidence source: https://www.npmjs.com/package/pg-types/v/2.2.0
+- Evidence basis: The exact package version declares MIT; the exact-version third-party notices identify Brian M. Carlson's 2014 copyright notice and the upstream node-pg-types repository.
+- Copied notice files: pg-types-2.2.0-LICENSE
+
+## pg@8.23.1
+
+- Declared licence: MIT
+- Homepage: https://github.com/brianc/node-postgres
+- Notice source: package
+- Copied notice files: LICENSE
+
+## pgpass@1.0.5
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: documented fallback
+- Upstream/evidence source: https://www.npmjs.com/package/pgpass/v/1.0.5
+- Evidence basis: The exact npm version page provides the MIT text and the 2013–2016 Hannes Hörl copyright notice.
+- Copied notice files: pgpass-1.0.5-LICENSE
+
+## png-js@1.1.0
+
+- Declared licence: Not declared in package.json
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
+
+## postgres-array@2.0.0
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: license
+
+## postgres-bytea@1.0.1
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: license
+
+## postgres-date@1.0.7
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: license
+
+## postgres-interval@1.2.0
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: license
 
 ## process-nextick-args@2.0.1
 
 - Declared licence: MIT
-- Package homepage: https://github.com/calvinmetcalf/process-nextick-args
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: license.md
+- Homepage: https://github.com/calvinmetcalf/process-nextick-args
 - Notice source: package
+- Copied notice files: license.md
 
-### license.md
+## proxy-addr@2.0.8
 
-~~~text
-# Copyright (c) 2015 Calvin Metcalf
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+## qs@6.16.2
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+- Declared licence: BSD-3-Clause
+- Homepage: https://github.com/ljharb/qs
+- Notice source: package
+- Copied notice files: LICENSE.md
 
-**THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.**
-~~~
+## range-parser@1.2.1
 
----
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
+
+## raw-body@2.5.3
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
 ## readable-stream@2.3.8
 
 - Declared licence: MIT
-- Package homepage: Not declared
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: Not declared
 - Notice source: package
+- Copied notice files: LICENSE
 
-### LICENSE
+## restructure@3.0.2
 
-~~~text
-Node.js is licensed for use as follows:
+- Declared licence: MIT
+- Homepage: https://github.com/devongovett/restructure
+- Notice source: package
+- Copied notice files: LICENSE
 
-"""
-Copyright Node.js contributors. All rights reserved.
+## safe-buffer@5.1.2
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to
-deal in the Software without restriction, including without limitation the
-rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
-sell copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+- Declared licence: MIT
+- Homepage: https://github.com/feross/safe-buffer
+- Notice source: package
+- Copied notice files: LICENSE
 
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
+## safe-buffer@5.2.1
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
-FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
-IN THE SOFTWARE.
-"""
-
-This license applies to parts of Node.js originating from the
-https://github.com/joyent/node repository:
-
-"""
-Copyright Joyent, Inc. and other Node contributors. All rights reserved.
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to
-deal in the Software without restriction, including without limitation the
-rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
-sell copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
-FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
-IN THE SOFTWARE.
-"""
-~~~
-
----
+- Declared licence: MIT
+- Homepage: https://github.com/feross/safe-buffer
+- Notice source: package
+- Copied notice files: LICENSE
 
 ## safer-buffer@2.1.2
 
 - Declared licence: MIT
-- Package homepage: Not declared
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: Not declared
 - Notice source: package
+- Copied notice files: LICENSE
 
-### LICENSE
+## send@0.19.2
 
-~~~text
-MIT License
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
-Copyright (c) 2018 Nikita Skovoroda <chalkerx@gmail.com>
+## serve-static@1.16.3
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-~~~
-
----
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
 ## setimmediate@1.0.5
 
 - Declared licence: MIT
-- Package homepage: Not declared
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE.txt
+- Homepage: Not declared
 - Notice source: package
+- Copied notice files: LICENSE.txt
 
-### LICENSE.txt
+## setprototypeof@1.2.0
 
-~~~text
-Copyright (c) 2012 Barnesandnoble.com, llc, Donavon West, and Domenic Denicola
+- Declared licence: ISC
+- Homepage: https://github.com/wesleytodd/setprototypeof
+- Notice source: package
+- Copied notice files: LICENSE
 
-Permission is hereby granted, free of charge, to any person obtaining
-a copy of this software and associated documentation files (the
-"Software"), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish,
-distribute, sublicense, and/or sell copies of the Software, and to
-permit persons to whom the Software is furnished to do so, subject to
-the following conditions:
+## side-channel-list@1.0.1
 
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
+- Declared licence: MIT
+- Homepage: https://github.com/ljharb/side-channel-list#readme
+- Notice source: package
+- Copied notice files: LICENSE
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
-LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
-WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-~~~
+## side-channel-map@1.0.1
 
----
+- Declared licence: MIT
+- Homepage: https://github.com/ljharb/side-channel-map#readme
+- Notice source: package
+- Copied notice files: LICENSE
+
+## side-channel-weakmap@1.0.2
+
+- Declared licence: MIT
+- Homepage: https://github.com/ljharb/side-channel-weakmap#readme
+- Notice source: package
+- Copied notice files: LICENSE
+
+## side-channel@1.1.1
+
+- Declared licence: MIT
+- Homepage: https://github.com/ljharb/side-channel#readme
+- Notice source: package
+- Copied notice files: LICENSE
+
+## split2@4.2.0
+
+- Declared licence: ISC
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
+
+## statuses@2.0.2
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
 ## string_decoder@1.1.1
 
 - Declared licence: MIT
-- Package homepage: https://github.com/nodejs/string_decoder
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: https://github.com/nodejs/string_decoder
 - Notice source: package
+- Copied notice files: LICENSE
 
-### LICENSE
+## tiny-inflate@1.0.3
 
-~~~text
-Node.js is licensed for use as follows:
+- Declared licence: MIT
+- Homepage: https://github.com/devongovett/tiny-inflate
+- Notice source: package
+- Copied notice files: LICENSE
 
-"""
-Copyright Node.js contributors. All rights reserved.
+## toidentifier@1.0.1
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to
-deal in the Software without restriction, including without limitation the
-rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
-sell copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
+## type-is@1.6.18
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
-FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
-IN THE SOFTWARE.
-"""
-
-This license applies to parts of Node.js originating from the
-https://github.com/joyent/node repository:
-
-"""
-Copyright Joyent, Inc. and other Node contributors. All rights reserved.
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to
-deal in the Software without restriction, including without limitation the
-rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
-sell copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
-FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
-IN THE SOFTWARE.
-"""
-~~~
-
----
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
 ## underscore@1.13.8
 
 - Declared licence: MIT
-- Package homepage: https://underscorejs.org
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: https://underscorejs.org
 - Notice source: package
+- Copied notice files: LICENSE
 
-### LICENSE
+## undici-types@8.9.0
 
-~~~text
-Copyright (c) 2009-2022 Jeremy Ashkenas, Julian Gonggrijp, and DocumentCloud and Investigative Reporters & Editors
+- Declared licence: MIT
+- Homepage: https://undici.nodejs.org
+- Notice source: package
+- Copied notice files: LICENSE
 
-Permission is hereby granted, free of charge, to any person
-obtaining a copy of this software and associated documentation
-files (the "Software"), to deal in the Software without
-restriction, including without limitation the rights to use,
-copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the
-Software is furnished to do so, subject to the following
-conditions:
+## unicode-properties@1.4.1
 
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
+- Declared licence: MIT
+- Homepage: https://github.com/devongovett/unicode-properties
+- Notice source: package
+- Copied notice files: LICENSE
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
-OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
-HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
-WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
-FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
-OTHER DEALINGS IN THE SOFTWARE.
-~~~
+## unicode-trie@2.0.0
 
----
+- Declared licence: MIT
+- Homepage: https://github.com/devongovett/unicode-trie
+- Notice source: package
+- Copied notice files: LICENSE
+
+## unpipe@1.0.0
+
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
 ## util-deprecate@1.0.2
 
 - Declared licence: MIT
-- Package homepage: https://github.com/TooTallNate/util-deprecate
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: https://github.com/TooTallNate/util-deprecate
 - Notice source: package
+- Copied notice files: LICENSE
 
-### LICENSE
+## utils-merge@1.0.1
 
-~~~text
-(The MIT License)
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
-Copyright (c) 2014 Nathan Rajlich <nathan@tootallnate.net>
+## vary@1.1.2
 
-Permission is hereby granted, free of charge, to any person
-obtaining a copy of this software and associated documentation
-files (the "Software"), to deal in the Software without
-restriction, including without limitation the rights to use,
-copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the
-Software is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
-OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
-HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
-WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
-FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
-OTHER DEALINGS IN THE SOFTWARE.
-~~~
-
----
+- Declared licence: MIT
+- Homepage: Not declared
+- Notice source: package
+- Copied notice files: LICENSE
 
 ## xmlbuilder@10.1.1
 
 - Declared licence: MIT
-- Package homepage: http://github.com/oozcitak/xmlbuilder-js
-- Shipped to users: no (build-time only)
-- Registry integrity match: yes
-- Licence/notice files copied: LICENSE
+- Homepage: http://github.com/oozcitak/xmlbuilder-js
 - Notice source: package
+- Copied notice files: LICENSE
 
-### LICENSE
+## xtend@4.0.2
 
-~~~text
-The MIT License (MIT)
+- Declared licence: MIT
+- Homepage: https://github.com/Raynos/xtend
+- Notice source: package
+- Copied notice files: LICENSE
 
-Copyright (c) 2013 Ozgur Ozcitak
+## Packages requiring manual review
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+- No installed package lacked a matching notice file in this scan.
 
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
+## Scope and limitations
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-~~~
+- Scans installed npm packages, including nested dependencies below package-local node_modules folders.
+- Does not clear model weights, CDN assets, fonts, icons, OCR data, datasets, patents, trademarks or user content.
+- Read each exact licence and meet its attribution, source, notice and distribution conditions.
+- Rerun after every dependency or bundled-code change.
