@@ -34,7 +34,8 @@
 ## Security and operational release checks
 
 - [x] Confirm production Neon has RLS and FORCE RLS enabled on documents, revisions and jobs, with owner-scope policies for k2x_app.
-- [ ] Run an actual SQL policy test with the restricted k2x_app login: own-account reads succeed; another account and missing context return zero rows; cross-account writes are denied.
+- [x] Add `npm run test:rls` (`scripts/test-rls-isolation.mjs`) to verify role identity, RLS reads, missing/other-account context, and cross-owner writes inside a rolled-back transaction.
+- [ ] Run `K2X_TEST_DATABASE_URL=... npm run test:rls` using the actual Render `k2x_app` connection and disposable test accounts; the connected Neon tool cannot authenticate as `k2x_app` and only one real document owner currently exists.
 - [ ] Switch the Render runtime from neondb_owner (BYPASSRLS) to k2x_app and set K2X_SKIP_SCHEMA_INIT=true.
 - [ ] Verify per-user document/revision/job isolation end-to-end against two real authenticated accounts after the Render role switch.
 - [ ] Verify database role scope, backup access, retention and deletion; owner filters in application code are not database RLS.
