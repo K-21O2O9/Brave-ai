@@ -13,7 +13,8 @@
 - [ ] Map personal-data flows, logs, retention, Neon backups, Supabase identity records and external transfers.
 - [ ] Ask the Mauritius Data Protection Office whether registration as controller, processor or both is required for the actual operation; follow DATA_PROTECTION_MAURITIUS.md.
 - [ ] Ask about DPO requirements under the Data Protection (Designation, Tasks and Position of Data Protection Officers) Regulations 2026, which commence on 1 January 2027.
-- [x] Add Neon RLS/force-RLS policies for documents, revisions and jobs; verify owner-only access with the restricted k2x_app role on the integration branch and production database.
+- [x] Confirm production Neon has RLS and FORCE RLS enabled on documents, revisions and jobs, with owner-scope policies for k2x_app.
+- [ ] Run an actual SQL policy test with the restricted k2x_app login: own-account reads succeed; another account and missing context return zero rows; cross-account writes are denied.
 - [ ] Switch the Render runtime from neondb_owner (BYPASSRLS) to k2x_app and set K2X_SKIP_SCHEMA_INIT=true.
 - [ ] Verify per-user document/revision/job isolation end-to-end against two real authenticated accounts after the Render role switch.
 - [ ] Verify database role scope, backup access, retention and deletion; owner filters in application code are not database RLS.
