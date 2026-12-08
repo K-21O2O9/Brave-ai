@@ -1,85 +1,94 @@
-# Docu Blend Studio & K2-X — Privacy Policy
+# Docu Blend Studio and K2-X — Privacy Policy
 
 **Effective date:** 8 December 2026  
-**Operator:** K210209 Studios (an independently operated project; not a registered company as of this date)  
-**Privacy contact:** k210209.studios@gmail.com
+**Version:** 2026-12-08-v2  
+**Privacy contact:** k210209.studios@gmail.com  
+**Public project name:** K210209 Studios
 
-This Policy describes the information used by Docu Blend Studio, K2-X, and the shared Studio account and cloud-file services.
+This Policy describes how the current Docu Blend Studio and K2-X applications and their shared account/cloud-library features may process personal data. The actual data flow depends on the app, feature and deployment configuration. This is a working transparency notice; the operator must verify it against production logs, provider settings and the live network trace before public launch.
 
-## 1. Who operates the Service
+## 1. Operator and contact
 
-The Service is operated under the project name K210209 Studios by an individual creator. K210209 Studios is not a registered company as of the effective date of this Policy. For privacy questions or requests, contact **k210209.studios@gmail.com**.
+The apps are operated under the public project name K210209 Studios by an individual creator. The project name is not, by itself, a registered legal entity or proof of the operator's natural-person legal identity. Contact **k210209.studios@gmail.com** for privacy requests. Any additional operator identity/address disclosure required by law must be confirmed and published before public launch.
 
-## 2. Information processed
+## 2. Categories of information
 
-Depending on the features you use, the Service may process:
+Depending on your use, the Service may process:
+- **Account data:** email address, internal account/user identifier, account status, authentication/session information and security events.
+- **Terms records:** account ID, accepted Terms version, time and source of acceptance.
+- **Cloud-library metadata:** file name, content type, file size, application ID, upload/expiry timestamps, object path and folder ID.
+- **Cloud file contents:** documents, scans, images, spreadsheets, presentations and other files you choose to upload.
+- **K2-X document data:** document title, content, format, source name, revisions, generation-job status/progress, knowledge records and related feedback or history saved in K2-X.
+- **AI and research inputs:** prompts, instructions, selected document text, extracted text, research queries and relevant source excerpts when you choose AI, editing, analysis or research features.
+- **Technical data:** IP address, timestamp, requested path, browser/device details, response status, diagnostics, security and hosting logs as collected by the providers.
+- **Administration data:** quotas, storage usage, account status and limited administrative/audit records used to operate and protect the Service.
 
-- **Account information:** your email address, internal account ID, password credentials managed by Supabase Auth, authentication/session tokens, and account status.
-- **Terms acceptance:** your account ID, accepted Terms version, acceptance time, and whether acceptance was recorded during registration or later sign-in.
-- **Cloud file metadata:** file name, file type, file size, application identifier, upload time, expiry time, and the folder assigned to the file.
-- **Cloud file contents:** the actual documents, images, scans, spreadsheets, presentations, or other files you choose to upload to your private cloud library.
-- **Folder information:** folder name, account ID, and creation time. Folders are separate from files and do not automatically expire.
-- **Storage and administration records:** storage allocation/usage and limited administrator audit records used to manage quotas, account security, and service operation.
-- **Technical information:** ordinary hosting, network, browser, and security logs may include IP address, request time, requested path, browser or device information, response status, and diagnostic or security events.
+Do not include passwords or private access keys in support requests. The Service does not need a human-readable copy of your account password.
 
-The Service does not need your account password in readable form. Supabase Auth manages authentication credentials.
+## 3. Service providers and where information is used
 
-## 3. How files and folders are stored
+The current source identifies the following provider categories. Which are contacted depends on the specific app and feature; the live deployment environment must be checked to confirm which optional providers are actually enabled.
 
-The cloud library is private to the signed-in account and shared by Docu Blend Studio and K2-X. Cloud file contents are stored in a private Supabase Storage bucket; related metadata and folder records are stored in the Supabase database. Row-level access controls are used to restrict users to their own account records and files.
+| Provider / service | Purpose and information that may be processed |
+| --- | --- |
+| **Render** | Hosts the application servers; may process request metadata, diagnostics and operational logs. |
+| **Supabase Auth and Studio API** | Authenticates users and verifies sessions; supports account metadata, terms acceptance, folders, quotas, file metadata and Studio administrative functions. |
+| **Backblaze B2** | Stores the binary objects for the shared cloud-file library. File names/object paths and object contents are sent to the storage service when cloud features are used. |
+| **Neon PostgreSQL** | K2-X server database for user-owned documents, document revisions/jobs and knowledge/retrieval records. This is separate from the shared Studio account authentication and file-storage services. |
+| **Browser-local WebLLM** | When selected and supported, document inference runs in the user's browser. Model files are downloaded from the model hosting/CDN location used by the configured WebLLM model. The browser still makes network requests to download/cache the model. |
+| **Cloud AI providers** | If enabled and selected, prompts and any selected content/context may be transmitted to Cloudflare Workers AI, Gemini or Groq. Do not assume a cloud provider is disabled without checking the deployed environment. |
+| **Research/search providers** | When K2-X research is used, the query is sent to the external providers used by the current implementation, including Wikipedia, Crossref, OpenAlex and DuckDuckGo. Retrieved excerpts and URLs may be passed to the selected AI model. |
+| **Fonts and CDNs** | The application may request fonts and browser libraries from Google Fonts and configured CDN hosts such as jsDelivr, cdnjs or unpkg. Those hosts receive ordinary network request metadata. |
+| **OCR language-data host** | When OCR language data is requested, a language identifier is used to fetch the corresponding public Tesseract language pack. |
 
-**Cloud files expire seven days after upload.** Expired files are scheduled for removal, and deleted or expired files may not be recoverable. Download important documents before their expiry and keep your own backups. The cloud library is not an archival service.
+Third-party providers process information under their own terms and privacy notices. Providers may process information outside Mauritius. The exact region, sub-processors, logs, backups and retention settings depend on the accounts and configuration controlled by the operator and must be confirmed before launch.
 
-**Folders do not expire automatically.** A folder can remain after the files inside it expire. Deleting a folder leaves its files in the library as unfiled items; deleting a file does not delete the folder.
+## 4. Local processing versus cloud processing
 
-The current default shared allocation is 50 MiB per account and the maximum individual file size is 50 MiB. The account panel displays the active allowance and usage. Limits may change for operational, security, or capacity reasons.
+Many editing operations are designed to run in the browser, but this does not mean the whole application is offline or that all information stays on the device. The browser may contact the providers listed above for authentication, cloud files, fonts, CDN libraries, OCR language data, research or cloud AI.
 
-## 4. Local browser storage
+In local WebLLM mode, model inference is performed on the device after model assets are downloaded. In cloud AI mode, the relevant prompt and content are sent to the selected provider. Review the provider's terms and privacy notice before submitting confidential, personal, regulated or third-party material.
 
-The application may store session information in browser local storage so you remain signed in, and may use browser storage such as IndexedDB for local editing sessions and recovery. Anyone with access to your unlocked device or browser profile may be able to access information available in that profile. Sign out on shared devices and avoid saving sensitive files on devices you do not control.
+## 5. Purposes and legal basis
 
-## 5. Why information is used
+Information may be used to create and secure accounts; provide file upload, storage, retrieval, organisation, editing, generation and export; maintain document history; provide AI/research responses requested by the user; enforce file quotas and expiry; record Terms acceptance; prevent abuse; diagnose faults; maintain service reliability; answer support requests; and meet legal obligations.
 
-Information may be used to authenticate you; provide account and cloud-library features; upload, retrieve, organise, open, download, and delete files; enforce quotas and expiry; record acceptance of the Terms; maintain security; investigate abuse; diagnose errors; keep the Service available; and respond to support or legal requests.
+The operator must determine and document an appropriate lawful basis for each processing purpose under applicable data-protection law. This Policy does not decide that legal basis on the operator's behalf.
 
-When you choose an AI-assisted feature, the content you submit may be transmitted to the model provider selected in that feature so it can produce the result you requested. Review that provider's terms and privacy information before submitting confidential or sensitive content.
+## 6. Sharing and disclosure
 
-## 6. Service providers and transfers
+The operator does not offer advertisements, does not sell personal information, and does not use user documents to target advertising. Information may be shared with the service providers listed above only to provide, secure, maintain or improve the feature the user selected; with the user's direction; or where disclosure is required or permitted by law or necessary to protect users, rights or infrastructure.
 
-The Service uses Render for application hosting and Supabase for authentication, database, and private file storage. These providers may process account information, User Content, and technical request information as necessary to operate their services. The application may also contact third-party model providers, software/CDN resources, and other providers when you choose the related feature.
+Private cloud files are intended to be accessible only to the authenticated account owner and authorised service functions. This is a description of intended access control, not a certification of the deployed database or bucket configuration. Do not upload sensitive information until production permissions and access policies have been independently tested.
 
-These providers may process information in countries outside Mauritius. The exact location of processing may depend on the provider, your selected model, and the infrastructure used. Provider privacy notices and contractual terms may also apply.
+## 7. Retention and deletion
 
-## 7. Sharing and access
+- Shared cloud files are scheduled for deletion after seven days. The cleanup worker must be running and provider versioning/backups must be reviewed; deletion from the active object listing may not immediately remove every retained copy.
+- Folder records do not automatically expire.
+- K2-X documents, revisions, jobs and knowledge records may remain in the Neon database until deleted by the user/operator or removed as part of an account-deletion process. The exact production retention and backup-purge periods must be confirmed.
+- Account records, terms acceptance records and technical logs may be kept while needed for account operation, security, compliance, backups or dispute handling. Provider log retention is governed partly by provider settings and policies and is not represented here as a fixed period.
 
-Your private cloud files are intended to be accessible only through your authenticated account and the Studio applications. We do not publish your library as a public file listing. Limited administrator functions may process account identifiers, account status, storage quotas, and audit events to maintain the service. The Service may disclose information where required by law or reasonably necessary to protect users, the Service, or legal rights.
+You may request access, correction or deletion by emailing **k210209.studios@gmail.com**. Identify the relevant account without sending passwords or access tokens. Requests will be verified before action. Deletion from an active system may not instantly erase provider backups or security records where retention is required or technically scheduled.
 
-## 8. Retention and deletion
+## 8. Security
 
-Cloud files are scheduled to expire seven days after upload unless they are deleted earlier. Folder records remain until you delete them or the associated account is removed. Account information and terms-acceptance records are retained while needed to operate the account and demonstrate which Terms version was accepted, subject to deletion requests and legal or security retention needs.
+The source includes authentication checks, per-account file paths and account-owned document records. These controls are intended to restrict access, but no online system is completely secure. Production database row-level security, storage bucket policy, object versioning, secrets, administrator access, logging and backup controls still require deployment-level verification. Keep devices secure and retain your own copies of important files.
 
-Hosting, infrastructure, security, and diagnostic logs are controlled in part by service providers. Their exact retention periods depend on provider settings and policies and are not represented here as a fixed number of days.
+## 9. Children and young users
 
-You can delete individual files and folders from the account library. For account closure or privacy requests, contact **k210209.studios@gmail.com**. Deleting an account may permanently remove its cloud files and related records. Some limited information may need to be retained where law requires or permits it.
+The apps do not override age, consent or capacity rules in a user's country. Users under 18 should use account features only with parent/guardian permission and subject to local law. The operator must obtain separate advice about the operator's own capacity and obligations.
 
-## 9. Security
+## 10. Your rights and complaints
 
-The Service uses private storage, authenticated access, ownership checks, and database row-level security intended to protect account information and cloud files. No website or storage service can guarantee complete security. Use a strong, unique password, keep your device secure, and maintain independent backups.
+Depending on the law that applies, you may have rights to access, correct or erase personal data, object to or restrict processing, withdraw consent where consent is the applicable basis, and complain to a data-protection authority. Contact **k210209.studios@gmail.com**. You may also contact the Mauritius Data Protection Office where appropriate.
 
-## 10. Your choices and rights
+## 11. Changes and contact
 
-Depending on the laws that apply to you, you may have rights to request access to, correction of, or deletion of personal information, object to or restrict certain processing, withdraw consent where consent is the applicable legal basis, and complain to a data-protection authority. To make a request, email **k210209.studios@gmail.com**. We may need to verify that the request relates to your account.
-
-## 11. Children and young users
-
-The Service is not intended to override age or consent rules that apply in your country. If you are under 18, use the Service only with permission from a parent or legal guardian and follow any additional local requirements.
-
-## 12. Changes and contact
-
-We may update this Policy when the Service, its providers, or applicable requirements change. The latest effective date will be shown above.
+This Policy must be updated when providers, model settings, data flows, retention periods or account features change.
 
 **Privacy contact:** k210209.studios@gmail.com  
-**Operator:** K210209 Studios (independently operated project; not a registered company as of this date)  
-**Effective date:** 8 December 2026
+**Project:** K210209 Studios  
+**Effective date:** 8 December 2026  
+**Version:** 2026-12-08-v2
 
-This Policy is a description of the current service design, not legal advice. The operator should obtain appropriate legal and data-protection review and update this notice when providers, data flows, or retention practices change.
+This Policy is not a legal opinion. Before accepting public users, the operator must verify the actual data flows, identify controller/processor roles, confirm registration and DPO obligations, check international-transfer requirements, and obtain qualified Mauritius data-protection advice.
