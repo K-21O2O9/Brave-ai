@@ -3,7 +3,7 @@ services:
     name: k2-x
     runtime: node
     plan: free
-    buildCommand: npm ci
+    buildCommand: npm ci && npm run licenses
     startCommand: npm start
     healthCheckPath: /api/health
     autoDeploy: true

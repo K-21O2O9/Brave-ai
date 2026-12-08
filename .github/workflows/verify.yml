@@ -12,7 +12,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - run: npm ci
+      - name: Generate installed dependency licence notices
+        run: npm run licenses
       - name: Syntax check src/server.js
         run: node --check src/server.js
       - name: Syntax check shared account client
