@@ -1,0 +1,50 @@
+name: Generate K2-X third-party licence inventory
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/collect-third-party-licenses.mjs'
+      - 'scripts/check-licenses.mjs'
+      - 'licenses/fallback/provenance.json'
+      - '.github/workflows/generate-third-party-licenses.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install exact dependencies
+        run: npm ci
+
+      - name: Generate exact installed-package licence notices
+        run: npm run licenses
+
+      - name: Verify notice inventory
+        run: npm run licenses:check
+
+      - name: Commit generated licence inventory
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add THIRD_PARTY_LICENSES.md public/third-party-licenses.html public/third-party-licenses/
+          if git diff --cached --quiet; then
+            echo "No generated licence changes to commit."
+          else
+            git commit -m "Generate K2-X third-party licence notices"
+            git push
+          fi
