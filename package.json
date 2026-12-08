@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node src/server.js",
     "seed": "node src/seed.js",
-    "test": "node test/cloudflare-ai.mjs && node test/intent.mjs && node test/word-count.mjs && node test/document-quality.mjs && node test/generation-pipeline.mjs && node test/export-structure.mjs && node test/device-capabilities.mjs && node test/smoke.mjs",
+    "test": "node test/document-isolation.mjs && node test/cloudflare-ai.mjs && node test/intent.mjs && node test/word-count.mjs && node test/document-quality.mjs && node test/generation-pipeline.mjs && node test/export-structure.mjs && node test/device-capabilities.mjs && node test/smoke.mjs",
     "test:engine": "node test/cloudflare-ai.mjs && node test/word-count.mjs && node test/document-quality.mjs && node test/generation-pipeline.mjs && node test/export-structure.mjs && node test/device-capabilities.mjs",
     "licenses:check": "node scripts/check-licenses.mjs"
   },
