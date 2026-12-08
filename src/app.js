@@ -47,6 +47,20 @@ export async function createApp() {
   const app = express();
   const jobControllers = new Map();
   app.disable('x-powered-by');
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    if (req.headers['x-forwarded-proto'] === 'https') {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    next();
+  });
+  app.use('/api', (req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   // A 25 MB file becomes about 33.4 MB when base64-encoded in JSON.
   app.use(express.json({ limit: '36mb' }));
 
@@ -54,7 +68,7 @@ export async function createApp() {
   app.use('/api', (req, res, next) => {
     if (!ACCESS_KEY) return next();
     if (req.path === '/health') return next();
-    const supplied = req.get('x-k2-x-key') || req.query.key;
+    const supplied = req.get('x-k2-x-key');
     if (supplied && supplied === ACCESS_KEY) return next();
     res.status(401).json({ error: 'Locked. Enter the K2-X access key.' });
   });
