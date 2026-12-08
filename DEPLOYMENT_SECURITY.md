@@ -10,13 +10,9 @@ The migration at migrations/20261208_k2x_document_row_security.sql creates a res
 
 The policies compare owner_id with the transaction-local setting app.k2x_user_id. The application sets this value only after the request's Supabase access token has been verified, using the account ID returned by Supabase Auth. The value is set with set_config(..., true) inside a database transaction, so it is reset automatically when the transaction ends and cannot leak to the next pooled connection request.
 
-The production Neon schema has been migrated and the role-based RLS policy was tested on both the integration branch and production data. A test using the restricted role confirmed:
-- the selected owner can read their own documents;
-- a different account sees zero documents and jobs;
-- a request without a user context sees zero documents;
-- the role has no TRUNCATE privilege and does not have BYPASSRLS.
+The production Neon catalog currently shows ENABLE ROW LEVEL SECURITY and FORCE ROW LEVEL SECURITY on all three document tables, with owner-scope policies for k2x_app. The migration is present in the repository. The current connector session cannot log in as k2x_app (it is NOLOGIN), and SET ROLE is not permitted from the owner connection, so I could not independently reproduce the owner/other-user policy test in this continuation. Do not treat policy execution as end-to-end verified until it is tested with the actual restricted runtime credential.
 
-**Activation is still pending:** the Render service currently needs to stop using the neondb_owner role. That role has BYPASSRLS and will bypass the new policies. The k2x_app role is currently created as NOLOGIN until the Render environment can be updated safely.
+**Activation is still pending:** the k2x_app role is currently NOLOGIN. The neondb_owner role has BYPASSRLS and will bypass the new policies. Render must use the restricted k2x_app connection before database-level isolation is active for application requests. The live Render DATABASE_URL role was not independently verified here.
 
 ## Required Render environment
 
