@@ -7,9 +7,12 @@
     "license": "Apache-2.0",
     "source": "https://github.com/mlc-ai/web-llm",
     "licenseText": "licenses/Apache-2.0.txt",
-    "status": "version-and-upstream-tag-pinned; runtime artifact hash pending",
+    "status": "version-and-source-pinned; entry response SHA-256 recorded; transitive runtime integrity and browser delivery verification pending",
     "sourceRevision": "df83db6cb05bd78daf0cb1afd8c5da550c4a7c6e",
-    "sourceTag": "v0.2.89"
+    "sourceTag": "v0.2.89",
+    "entryResponseSha256": "f87bcc4df7e6d545106fa28bd6804770a9be5451319a946986de443b447c3f2d",
+    "entryResponseBytes": 6179423,
+    "entryResponseResolvedUrl": "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm"
   },
   "models": [
     {
@@ -20,14 +23,17 @@
       "baseModelLicense": "Apache-2.0",
       "artifactLicense": "not independently verified",
       "resolvedRevision": "1e6b2ca3684e2bc8a6d39eb36e8d6cd51eb12bda",
-      "fileManifestSha256": null,
-      "status": "revision-pinned; model file hashes and conversion provenance pending",
+      "fileManifestSha256": "8562616e97b7ccaf5c8cce1d78e146c84523a7994810592e8b9ba481d5fdc369",
+      "status": "revision-pinned; complete file SHA-256 manifest recorded; conversion provenance and artifact licence review pending",
       "requiredEvidence": [
         "complete immutable-revision file list and SHA-256 hashes",
         "conversion/build provenance and WebLLM compatibility evidence",
         "exact model-card and base-model licence terms",
         "required attribution and notices"
-      ]
+      ],
+      "fileCount": 17,
+      "totalBytes": 207365832,
+      "fileManifestPath": "licenses/runtime-asset-hashes.json"
     },
     {
       "tier": "Standard",
@@ -37,14 +43,17 @@
       "baseModelLicense": "Apache-2.0",
       "artifactLicense": "not independently verified",
       "resolvedRevision": "84f57f8580a9d8d623266b600ad4273bb9fd84c1",
-      "fileManifestSha256": null,
-      "status": "revision-pinned; model file hashes and conversion provenance pending",
+      "fileManifestSha256": "67fb6476bf86e445f9671f8ab10662fc214f6af5ff89183a5c7e6967c48fee3b",
+      "status": "revision-pinned; complete file SHA-256 manifest recorded; conversion provenance and artifact licence review pending",
       "requiredEvidence": [
         "complete immutable-revision file list and SHA-256 hashes",
         "conversion/build provenance and WebLLM compatibility evidence",
         "exact model-card and base-model licence terms",
         "required attribution and notices"
-      ]
+      ],
+      "fileCount": 46,
+      "totalBytes": 966375820,
+      "fileManifestPath": "licenses/runtime-asset-hashes.json"
     },
     {
       "tier": "Pro",
@@ -54,16 +63,19 @@
       "baseModelLicense": "Meta Llama 3.1 Community License",
       "artifactLicense": "not independently verified",
       "resolvedRevision": "ac109a0e5f6dc3c2f4fbe02c20192f9f4665900d",
-      "fileManifestSha256": null,
+      "fileManifestSha256": "2d6dab24ab6d1956cbe70bf06e9d4aec05d0be13b9cd5104f60ee87995f46087",
       "operatorAcceptedMetaTerms": false,
-      "status": "revision-pinned; model file hashes, conversion provenance and operator terms review pending",
+      "status": "revision-pinned; complete file SHA-256 manifest recorded; conversion provenance and artifact licence review pending",
       "requiredEvidence": [
         "complete immutable-revision file list and SHA-256 hashes",
         "conversion/build provenance and WebLLM compatibility evidence",
         "exact model-card and base-model licence terms",
         "operator review and acceptance of Meta Llama 3.1 Community License and Acceptable Use Policy",
         "required attribution and redistribution conditions"
-      ]
+      ],
+      "fileCount": 50,
+      "totalBytes": 2166323294,
+      "fileManifestPath": "licenses/runtime-asset-hashes.json"
     }
   ],
   "releasePolicy": "Model repositories are pinned to immutable Hugging Face commits and WebLLM to its upstream v0.2.89 tag. Do not treat the base-model licence as proof that every converted artifact is independently cleared. The full per-file SHA-256 manifest, conversion provenance, runtime integrity evidence and applicable terms review must be completed before model redistribution or an unrestricted legal-clearance claim."
