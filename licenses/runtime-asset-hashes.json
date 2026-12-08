@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-08T18:51:25.686Z",
+  "generatedAt": "2026-12-08T18:53:20.809Z",
   "method": "Hugging Face immutable revision tree metadata; LFS SHA-256 OIDs are used where published, otherwise bytes are fetched and hashed.",
   "models": [
     {
@@ -834,7 +834,24 @@
     "contentType": "application/javascript; charset=utf-8",
     "bytes": 6179423,
     "sha256": "f87bcc4df7e6d545106fa28bd6804770a9be5451319a946986de443b447c3f2d",
-    "scope": "entry response only; transitive module graph not covered"
+    "moduleGraph": {
+      "rootUrl": "https://esm.run/@mlc-ai/web-llm@0.2.89",
+      "complete": true,
+      "moduleCount": 1,
+      "totalBytes": 6179423,
+      "graphSha256": "9bbadb47fa9c7a18fc1a693f88a7a5df4e5c7d21d25150aed9e8d206ab02b360",
+      "modules": [
+        {
+          "requestedUrl": "https://esm.run/@mlc-ai/web-llm@0.2.89",
+          "resolvedUrl": "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm",
+          "contentType": "application/javascript; charset=utf-8",
+          "bytes": 6179423,
+          "sha256": "f87bcc4df7e6d545106fa28bd6804770a9be5451319a946986de443b447c3f2d"
+        }
+      ],
+      "unresolvedImports": []
+    },
+    "scope": "entry response and discovered HTTP(S) module imports; unresolved specifiers remain explicit"
   },
   "modelLibraries": {
     "repository": "https://github.com/mlc-ai/binary-mlc-llm-libs",
@@ -873,7 +890,7 @@
   "limitations": [
     "File hashes prove byte identity only; they do not establish the licence of a converted model, conversion provenance, or permission to redistribute it.",
     "Hugging Face LFS OIDs are SHA-256 digests supplied by the immutable repository's Git LFS metadata.",
-    "The runtime entry hashes the resolved esm.run entry response only; it does not attest to every transitive runtime dependency or the browser's actual response.",
+    "The WebLLM entry response and discovered HTTP(S) module imports are hashed; unresolved or non-allowlisted imports remain explicit in the module graph report.",
     "The model-library WASM files are pinned to an immutable binary repository commit and hashed, but the binary repository has no root licence file and the model-specific compiled-library terms remain under review."
   ]
 }
