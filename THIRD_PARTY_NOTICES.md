@@ -16,6 +16,7 @@ The committed `package-lock.json` contains 141 package instances. In that lockfi
 
 ```bash
 npm ci
+npm run licenses
 npm run licenses:check
 ```
 
