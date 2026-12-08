@@ -13,7 +13,9 @@
 - [ ] Review the exact MLC-converted SmolLM2 artifacts rather than relying only on the base-model licence.
 - [x] Keep the K2-X Pro tier disabled in the browser until the operator review is complete; the release restriction is enforced in `public/local-ai.js` and recorded in `licenses/model-provenance.json`.
 - [ ] Review and record operator acceptance of Meta's Llama 3.1 Community License and Acceptable Use Policy before enabling or distributing the Pro model; preserve required attribution and notices.
-- [ ] Verify the exact WebLLM runtime source/version and all CDN-hosted browser code.
+- [x] Pin the three compiled WebLLM model-library WASM files to an immutable binary-mlc-llm-libs commit and record each SHA-256 (`licenses/runtime-asset-hashes.json`).
+- [ ] Review the compiled model-library licence terms; the inspected binary repository revision has no root LICENSE file.
+- [ ] Verify the complete WebLLM runtime transitive module graph and actual browser-delivered bytes; the current hash covers the versioned entry response only.
 - [ ] Verify actual configured Cloudflare/Gemini/Groq endpoints and provider terms/privacy disclosures.
 - [ ] Verify GitHub repository import permission and public research-service use.
 - [ ] Retain all third-party notices in every distributed build.
