@@ -34,6 +34,10 @@ This is a guard for missing metadata, not a legal opinion. A declared SPDX strin
 
 These versions are read from the lockfile dated 8 December 2026 and must be refreshed after dependency changes.
 
+## Verified upstream licence fallback
+
+- **@napi-rs/canvas-linux-x64-gnu@0.1.80:** MIT. The exact upstream repository tag v0.1.80 provides the MIT licence file; the copied text is in licenses/fallback/canvas-linux-x64-gnu-0.1.80-LICENSE and the source tag/blob evidence is recorded in licenses/fallback/provenance.json. This is a licence grant for that package, not a permission for unrelated models or assets.
+
 ## WebLLM and model materials
 
 The browser-side WebLLM runtime and any selected model weights are separate intellectual-property items. The model selection, exact model ID, source host, version, hash, use restrictions, redistribution permission and any acceptable-use policy must be checked independently. Do not assume a permissive JavaScript package licence grants rights to use or redistribute every model hosted by a model provider.
