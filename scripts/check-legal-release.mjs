@@ -11,15 +11,16 @@ for (const [name, record] of Object.entries(provenance)) {
   if (record?.evidence_level === 'provisional') blockers.push('Dependency provenance is provisional: ' + name);
 }
 for (const model of models.models || []) {
-  if (model.status !== 'verified' || !model.resolvedRevision || !model.fileManifestSha256) {
-    blockers.push('Model artifact is not pinned and verified: ' + model.tier + ' (' + model.modelId + ')');
-  }
+  if (!model.resolvedRevision) blockers.push('Model artifact has no immutable repository revision: ' + model.tier + ' (' + model.modelId + ')');
+  if (!model.fileManifestSha256) blockers.push('Model file manifest SHA-256 is not recorded: ' + model.tier + ' (' + model.modelId + ')');
+  if (model.status !== 'verified') blockers.push('Model artifact licence/provenance review is not complete: ' + model.tier + ' (' + model.status + ')');
   if (model.tier === 'Pro' && model.operatorAcceptedMetaTerms !== true) {
     blockers.push('Meta Llama terms have not been recorded as reviewed and accepted by the operator.');
   }
 }
+if (!models.runtime?.sourceRevision) blockers.push('WebLLM runtime source is not pinned to an immutable upstream revision.');
 if (models.runtime?.status !== 'verified') {
-  blockers.push('WebLLM runtime licence/version evidence has not been fully release-verified.');
+  blockers.push('WebLLM runtime licence/version/integrity evidence has not been fully release-verified.');
 }
 
 console.log('K2-X legal release gate');
