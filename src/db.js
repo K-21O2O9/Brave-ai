@@ -106,12 +106,14 @@ export async function initializeDatabase() {
     CREATE TABLE IF NOT EXISTS k2_document_revisions (
       id BIGSERIAL PRIMARY KEY,
       document_id BIGINT NOT NULL REFERENCES k2_documents(id) ON DELETE CASCADE,
+      owner_id UUID,
       title TEXT NOT NULL,
       content TEXT NOT NULL,
       format TEXT NOT NULL,
       note TEXT NOT NULL DEFAULT '',
       created_at BIGINT NOT NULL
     );
+    ALTER TABLE k2_document_revisions ADD COLUMN IF NOT EXISTS owner_id UUID;
     CREATE INDEX IF NOT EXISTS idx_k2_document_revisions_doc ON k2_document_revisions(document_id, created_at DESC);
     CREATE TABLE IF NOT EXISTS k2_document_jobs (
       id BIGSERIAL PRIMARY KEY,
