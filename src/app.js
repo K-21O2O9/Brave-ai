@@ -82,7 +82,7 @@ export async function createApp() {
         return res.status(503).json({ error: 'Account authentication is not configured on this K2-X deployment.' });
       }
       const identityResponse = await fetch(SUPABASE_URL + '/auth/v1/user', {
-        headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + token },
+        headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + token, Origin: 'https://k2-x.onrender.com' },
         signal: AbortSignal.timeout(10000),
       });
       if (!identityResponse.ok) return res.status(401).json({ error: 'Your Studio session is invalid or expired. Sign in again.' });
@@ -455,7 +455,7 @@ export async function createApp() {
 
   app.patch('/api/documents/:id', async (req, res) => {
     try {
-      const current = await getDocument(req.params.id);
+      const current = await getDocument(req.params.id, req.user.id);
       if (!current) return res.status(404).json({ error: 'Document not found.' });
       const saved = await saveDocument({ ownerId: req.user.id,
         id: req.params.id,
@@ -470,7 +470,7 @@ export async function createApp() {
   });
 
   app.get('/api/documents/:id/revisions', async (req, res) => {
-    const document = await getDocument(req.params.id);
+    const document = await getDocument(req.params.id, req.user.id);
     if (!document) return res.status(404).json({ error: 'Document not found.' });
     res.json({ items: await listDocumentRevisions(req.params.id, req.user.id) });
   });
