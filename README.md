@@ -49,7 +49,7 @@ cp .env.example .env
 npm start
 ```
 
-Set `DATABASE_URL` to your **pooled Neon PostgreSQL connection string**. K2-X creates its tables on startup. The database uses existing knowledge tables and adds `k2_documents`, `k2_document_revisions` and `k2_document_jobs` for document storage, history and persistent operation progress.
+Set `DATABASE_URL` to your **pooled Neon PostgreSQL connection string**. For local development, K2-X can create its schema on startup. Production must apply the reviewed migration in `migrations/20261208_k2x_document_row_security.sql`, use the restricted `k2x_app` role (NOBYPASSRLS), and set `K2X_SKIP_SCHEMA_INIT=true`. The migration enforces owner-scoped row-level security for documents, revisions and jobs. Never run production with the `neondb_owner` role.
 
 ## Optional server-side Cloudflare Workers AI provider
 
@@ -84,7 +84,7 @@ The local model tier selector is separate from the connection selector. Changing
 ## Deploy on Render
 
 1. Connect this GitHub repository to a Render Web Service or use the included Blueprint.
-2. Build command: `npm install`; start command: `npm start`.
+2. Build command: `npm ci`; start command: `npm start`.
 3. Configure these private environment variables:
 
 | Variable | Purpose |
@@ -93,6 +93,7 @@ The local model tier selector is separate from the connection selector. Changing
 | `K2X_ACCESS_KEY` | Private instance lock |
 | `K2X_AUTO_SEED` | Seed initial reference data; default `true` |
 | `K2X_AUTO_IMPORT_DOCU` | Import Docu-Blend Studio knowledge on first boot; default enabled |
+| `K2X_SKIP_SCHEMA_INIT` | Set to `true` in production when using the restricted Neon runtime role; schema changes must be applied via migrations |
 
 The current browser Workspace does not require Gemini or Groq API keys for document creation, editing, analysis or comparison. `DATABASE_URL` is still used for the optional hosted document library, and `K2X_ACCESS_KEY` still protects that service. Legacy server-side AI endpoints remain in the codebase for backward compatibility; their Gemini/Groq keys are optional and are not used by the main local document workflow. Never commit API keys or database credentials to GitHub.
 
