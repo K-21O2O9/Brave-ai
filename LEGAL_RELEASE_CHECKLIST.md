@@ -8,7 +8,8 @@
 - [ ] Run `npm ci && npm run licenses && npm run licenses:check`; every exact installed package/version must have a notice and no provisional dependency evidence.
 - [ ] Review the seven fallback package notices and their source evidence against the exact locked versions.
 - [x] Pin each MLC model to an immutable Hugging Face revision and make the browser loader resolve those commits.
-- [ ] Record the complete file list and per-file SHA-256 hashes, conversion provenance and applicable licence/NOTICE for each MLC model.
+- [x] Record the complete immutable-revision file lists and per-file SHA-256 hashes for all three MLC model repositories (automated report: `licenses/runtime-asset-hashes.json`; aggregate hashes: `licenses/model-provenance.json`).
+- [ ] Obtain and review conversion/build provenance, exact converted-artifact licensing and applicable licence/NOTICE for each MLC model.
 - [ ] Review the exact MLC-converted SmolLM2 artifacts rather than relying only on the base-model licence.
 - [ ] Review and record operator acceptance of Meta's Llama 3.1 Community License and Acceptable Use Policy before enabling or distributing the Pro model; preserve required attribution and notices.
 - [ ] Verify the exact WebLLM runtime source/version and all CDN-hosted browser code.
