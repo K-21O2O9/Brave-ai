@@ -60,3 +60,11 @@ body.k2id-terms-lock{overflow:hidden!important}
  .k2id-terms-actions{padding:11px 17px calc(13px + env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:reduce){.k2id-terms-overlay{backdrop-filter:none;-webkit-backdrop-filter:none}}
+
+
+.k2id-terms-checking{flex:1 1 auto;min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;color:#a99da3;text-align:center;font-size:12px}
+.k2id-terms-checking strong{color:#f5eaf0;font-size:14px}
+.k2id-terms-spinner{width:30px;height:30px;border:3px solid #492b38;border-top-color:#ff718a;border-radius:50%;animation:k2id-spin .85s linear infinite}
+@keyframes k2id-spin{to{transform:rotate(360deg)}}
+.k2id-terms-checking[hidden],.k2id-terms-frame[hidden],.k2id-terms-check[hidden],.k2id-terms-actions[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.k2id-terms-spinner{animation:none;border-top-color:#ff718a}}
