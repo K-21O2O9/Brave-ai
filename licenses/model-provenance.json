@@ -7,7 +7,7 @@
     "license": "Apache-2.0",
     "source": "https://github.com/mlc-ai/web-llm",
     "licenseText": "licenses/Apache-2.0.txt",
-    "status": "version-and-source-pinned; entry response and model-library hashes recorded; transitive runtime integrity and applicable model-library licence review pending",
+    "status": "version-and-source-pinned; complete discovered ESM graph and model-library hashes recorded; compiled library/model licence review and browser-delivery verification pending",
     "sourceRevision": "df83db6cb05bd78daf0cb1afd8c5da550c4a7c6e",
     "sourceTag": "v0.2.89",
     "entryResponseSha256": "f87bcc4df7e6d545106fa28bd6804770a9be5451319a946986de443b447c3f2d",
@@ -17,7 +17,11 @@
     "modelLibraryRevision": "5b7251f3bdce957be2a7bf73a6f6c560d9874df4",
     "modelLibraryManifestSha256": "d526c685f631eb0bf2d07b03cd1a9b5638231f478eefb37782f0c080e6e110cf",
     "modelLibraryManifestPath": "licenses/runtime-asset-hashes.json",
-    "modelLibraryStatus": "immutable-revision-pinned; all three model-library WASM SHA-256 hashes recorded; applicable model-library licence review pending"
+    "modelLibraryStatus": "immutable-revision-pinned; all three model-library WASM SHA-256 hashes recorded; applicable model-library licence review pending",
+    "moduleGraphComplete": true,
+    "moduleGraphFileCount": 1,
+    "moduleGraphSha256": "9bbadb47fa9c7a18fc1a693f88a7a5df4e5c7d21d25150aed9e8d206ab02b360",
+    "moduleGraphPath": "licenses/runtime-asset-hashes.json"
   },
   "models": [
     {
