@@ -217,6 +217,7 @@ The check intentionally fails until the exact-version licence is authoritatively
 - [Copyright and ownership record](COPYRIGHT.md)
 - [Public release checklist](LEGAL_RELEASE_CHECKLIST.md)
 - [Outstanding release blockers](RELEASE_BLOCKERS.md)
+- [Account-data deletion and deployment order](ACCOUNT_DELETION.md)
 - [Identity service legal notices](identity-service/)
 
 The legal documents are working notices, not legal clearance or proof of ownership. K2-X is currently intended to be free with no user fees, subscriptions, paid features or advertising. The operator must verify the live provider configuration and obtain the required Mauritius data-protection/legal guidance before unrestricted public release.
