@@ -14,7 +14,8 @@
     "test:engine": "node test/cloudflare-ai.mjs && node test/word-count.mjs && node test/document-quality.mjs && node test/generation-pipeline.mjs && node test/export-structure.mjs && node test/device-capabilities.mjs",
     "licenses:check": "node scripts/check-licenses.mjs",
     "licenses": "node scripts/collect-third-party-licenses.mjs",
-    "licenses:release-check": "node scripts/check-legal-release.mjs"
+    "licenses:release-check": "node scripts/check-legal-release.mjs",
+    "test:rls": "node scripts/test-rls-isolation.mjs"
   },
   "dependencies": {
     "docx": "^9.5.1",
