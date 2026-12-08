@@ -99,7 +99,7 @@ for (const item of records) {
   const links = copied.map(f => '<a href="' + escapeHtml(f.href) + '">' + escapeHtml(f.filename) + "</a>").join(" · ");
   sections.push(
     '<section class="pkg"><h2>' + escapeHtml(manifest.name) + ' <small>' + escapeHtml(manifest.version) + "</small></h2>" +
-    '<p class="summary-meta"><span class="badge ' + (copied.length ? "ok" : "missing") + '">' +
+    '<p class="summary-meta"><span class="badge ' + (copied.length && noticeSource !== "provisional fallback" ? "ok" : "missing") + '">' +
     (copied.length ? (noticeSource === "provisional fallback" ? "PROVISIONAL — not cleared" : noticeSource === "documented fallback" ? "documented fallback notice" : noticeSource === "upstream copy — source evidence recorded" ? "upstream copy — source evidence recorded" : noticeSource === "upstream copy — provenance review required" ? "upstream copy — provenance review required" : "package licence file copied") : "no licence file found — manual review") + "</span><span>declared: " + escapeHtml(declared) + "</span></p>" +
     (homepage ? '<p><strong>Upstream:</strong> <a href="' + escapeHtml(homepage) + '" rel="noopener noreferrer">' + escapeHtml(homepage) + "</a></p>" : "") +
     (copied.length ? "<p><strong>Copied notice:</strong> " + links + "</p>" :
