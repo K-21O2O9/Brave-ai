@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const modulesRoot = path.join(root, "node_modules");
 const outputDir = path.join(root, "public", "third-party-licenses");
+const fallbackRoot = path.join(root, "licenses", "fallback");
+const fallbackManifestPath = path.join(fallbackRoot, "provenance.json");
 const packages = new Map();
 
 function safeName(value) {
@@ -58,6 +60,8 @@ await scanNodeModules(modulesRoot);
 const records = [...packages.values()].sort((a, b) => a.key.localeCompare(b.key));
 await rm(outputDir, { recursive: true, force: true });
 await mkdir(outputDir, { recursive: true });
+let fallbackManifest = {};
+try { fallbackManifest = JSON.parse(await readFile(fallbackManifestPath, "utf8")); } catch { fallbackManifest = {}; }
 const missing = [];
 const sections = [];
 const markdown = [
@@ -73,6 +77,18 @@ for (const item of records) {
   const folder = safeName(key);
   const sourceFiles = await noticeFiles(dir);
   const copied = [];
+  let noticeSource = "package";
+  if (!sourceFiles.length && fallbackManifest[key]) {
+    const record = fallbackManifest[key];
+    const fallbackPath = path.resolve(root, record.path || "");
+    const safeFallbackRoot = path.resolve(fallbackRoot) + path.sep;
+    if (!fallbackPath.startsWith(safeFallbackRoot)) throw new Error("Fallback licence path escapes licenses/fallback: " + key);
+    await mkdir(path.join(outputDir, folder), { recursive: true });
+    const filename = path.basename(fallbackPath);
+    await copyFile(fallbackPath, path.join(outputDir, folder, filename));
+    copied.push({ filename, href: "/third-party-licenses/" + encodeURIComponent(folder) + "/" + encodeURIComponent(filename) });
+    noticeSource = "verified upstream copy";
+  }
   if (sourceFiles.length) await mkdir(path.join(outputDir, folder), { recursive: true });
   for (const filename of sourceFiles) {
     await copyFile(path.join(dir, filename), path.join(outputDir, folder, filename));
@@ -84,13 +100,15 @@ for (const item of records) {
   sections.push(
     '<section class="pkg"><h2>' + escapeHtml(manifest.name) + ' <small>' + escapeHtml(manifest.version) + "</small></h2>" +
     '<p class="summary-meta"><span class="badge ' + (copied.length ? "ok" : "missing") + '">' +
-    (copied.length ? "licence file copied" : "no licence file found — manual review") + "</span><span>declared: " + escapeHtml(declared) + "</span></p>" +
+    (copied.length ? (noticeSource === "verified upstream copy" ? "verified upstream licence copy" : "package licence file copied") : "no licence file found — manual review") + "</span><span>declared: " + escapeHtml(declared) + "</span></p>" +
     (homepage ? '<p><strong>Upstream:</strong> <a href="' + escapeHtml(homepage) + '" rel="noopener noreferrer">' + escapeHtml(homepage) + "</a></p>" : "") +
     (copied.length ? "<p><strong>Copied notice:</strong> " + links + "</p>" :
       '<p class="notice">No matching licence/notice file was found. Manual provenance and licence review is required; do not assume the package is unlicensed or approved.</p>') + "</section>"
   );
   markdown.push("## " + key, "", "- Declared licence: " + declared,
     "- Homepage: " + (homepage || "Not declared"),
+    "- Notice source: " + noticeSource,
+    ...(noticeSource === "verified upstream copy" ? ["- Upstream source: " + fallbackManifest[key].source, "- Upstream Git blob SHA: " + fallbackManifest[key].github_blob_sha] : []),
     "- Copied notice files: " + (copied.length ? copied.map(f => f.filename).join(", ") : "NONE — manual review required"), "");
 }
 markdown.push("## Packages requiring manual review", "", ...(missing.length ? missing.map(v => "- " + v) : ["- No installed package lacked a matching notice file in this scan."]), "",
