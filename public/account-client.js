@@ -30,7 +30,7 @@
   const setToken = data => {
     if (!data || !data.access_token) return;
     const expiresAt = Number(data.expires_at || (Math.floor(Date.now()/1000) + Number(data.expires_in || 3600)));
-    try { localStorage.setItem(KEY, JSON.stringify({access_token:data.access_token,refresh_token:data.refresh_token||"",expires_at:expiresAt,user:data.user||null})); } catch {}
+    try { localStorage.setItem(KEY, JSON.stringify({access_token:data.access_token,refresh_token:data.refresh_token||"",expires_at:expiresAt,user:data.user||null})); window.dispatchEvent(new CustomEvent("k2id:session-updated")); } catch {}
   };
   const getToken = () => readSession()?.access_token || "";
   const clearToken = () => { try { localStorage.removeItem(KEY); } catch {} };
