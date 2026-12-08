@@ -9,7 +9,7 @@ const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const headers = { "user-agent": "K2-X-runtime-evidence/1.0 (+https://github.com/K-21O2O9/K2-X)" };
 const fetchJson = async (url) => {
   const response = await fetch(url, { headers, redirect: "follow", signal: AbortSignal.timeout(90000) });
-  if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
+  if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}: ${(await response.text()).slice(0, 1200)}`);
   return response.json();
 };
 const fetchBytes = async (url) => {
@@ -35,7 +35,7 @@ const output = {
 
 for (const model of provenance.models || []) {
   const repoId = new URL(model.repository).pathname.replace(/^\//, "");
-  const url = `https://huggingface.co/api/models/${repoId}/tree/${model.resolvedRevision}?recursive=true&expand=true&limit=1000`;
+  const url = `https://huggingface.co/api/models/${repoId}/tree/${model.resolvedRevision}?recursive=true&expand=true`;
   const entries = await fetchJson(url);
   if (!Array.isArray(entries)) throw new Error(`Unexpected Hub tree response for ${model.tier}`);
   const files = [];
