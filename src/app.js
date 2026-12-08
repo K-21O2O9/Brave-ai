@@ -81,24 +81,17 @@ export async function createApp() {
       if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
         return res.status(503).json({ error: 'Account authentication is not configured on this K2-X deployment.' });
       }
-      const identityResponse = await fetch(SUPABASE_URL + '/auth/v1/user', {
+      const permissionResponse = await fetch(SUPABASE_URL + '/functions/v1/studio-admin/authz', {
         headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + token, Origin: 'https://k2-x.onrender.com' },
         signal: AbortSignal.timeout(10000),
       });
-      if (!identityResponse.ok) return res.status(401).json({ error: 'Your Studio session is invalid or expired. Sign in again.' });
-      const identity = await identityResponse.json();
-      if (!identity?.id || !identity.email_confirmed_at) {
-        return res.status(403).json({ error: 'Verify your Studio email address before using K2-X.' });
+      if (!permissionResponse.ok) {
+        const status = permissionResponse.status === 403 ? 403 : 401;
+        return res.status(status).json({ error: 'Your Studio session is invalid, expired, or not verified.' });
       }
-      req.user = { id: identity.id, email: identity.email };
-      const permissionResponse = await fetch(SUPABASE_URL + '/functions/v1/studio-admin/authz', {
-        headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + token },
-        signal: AbortSignal.timeout(10000),
-      });
-      if (!permissionResponse.ok) return res.status(403).json({ error: 'Account permissions could not be verified.' });
       const permission = await permissionResponse.json();
-      if (permission.user_id !== identity.id) return res.status(403).json({ error: 'Account identity mismatch.' });
-      req.user.isAdmin = permission.is_admin === true;
+      if (!permission.user_id) return res.status(401).json({ error: 'Could not verify your Studio account.' });
+      req.user = { id: permission.user_id, isAdmin: permission.is_admin === true };
       const userRoute = USER_API.some(pattern => pattern.test(req.path));
       if (!userRoute && !req.user.isAdmin) return res.status(403).json({ error: 'This section is available to administrators only.' });
       next();
