@@ -17,8 +17,25 @@ async function api(path, options = {}) {
   const response = await fetch(path, { ...options, headers });
   if (response.status === 401) {
     const key = prompt('This K2-X instance is locked. Enter your access key:');
-    if (key) { state.accessKey = key.trim(); localStorage.setItem('k2-x.key', state.accessKey); return api(path, options); }
-    throw new Error('Locked. Access key required.');
+    if (key && key.trim()) {
+      state.accessKey = key.trim();
+      localStorage.setItem('k2-x.key', state.accessKey);
+      const retry = await fetch(path, { ...options, headers: { ...headers, 'x-k2-x-key': state.accessKey } });
+      if (retry.status === 401) {
+        localStorage.removeItem('k2-x.key');
+        state.accessKey = '';
+        toast('That access key is not valid. Returning to Docu Blend Studio.', true);
+        window.location.assign('https://docu-blend-studio.onrender.com/');
+        throw new Error('Access key not accepted.');
+      }
+      const retryData = await retry.json().catch(() => null);
+      if (!retry.ok) throw new Error(retryData?.error || 'Request failed (' + retry.status + ')');
+      return retryData;
+    }
+    localStorage.removeItem('k2-x.key');
+    state.accessKey = '';
+    window.location.assign('https://docu-blend-studio.onrender.com/');
+    throw new Error('Access key required. Returning to Docu Blend Studio.');
   }
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(data?.error || 'Request failed (' + response.status + ')');
