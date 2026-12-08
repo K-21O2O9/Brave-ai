@@ -55,7 +55,7 @@ The service depends on hosting, identity, database, file-storage, AI, network, s
 
 ## 9. Privacy
 
-The Privacy Policy explains categories of personal information, uploaded content, technical information, providers, purposes, retention and user requests. It is available at [Privacy Policy](https://docu-blend-studio.onrender.com/privacy.html). It should be read with these Terms.
+The Privacy Policy explains categories of personal information, uploaded content, technical information, providers, purposes, retention and user requests. It is available at [Privacy Policy](/privacy.html). It should be read with these Terms.
 
 ## 10. Suspension and termination
 
