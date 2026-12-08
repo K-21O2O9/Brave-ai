@@ -20,6 +20,7 @@ const MODEL_TIERS = {
     modelId: "SmolLM2-360M-Instruct-q4f32_1-MLC",
     repository: "https://huggingface.co/mlc-ai/SmolLM2-360M-Instruct-q4f32_1-MLC",
     revision: "1e6b2ca3684e2bc8a6d39eb36e8d6cd51eb12bda",
+    modelLibrary: "SmolLM2-360M-Instruct-q4f32_1_cs1k-webgpu.wasm",
     gpuMemoryMB: 580,
     maxSectionTokens: 280,
     maxEditTokens: 420,
@@ -35,6 +36,7 @@ const MODEL_TIERS = {
     modelId: "SmolLM2-1.7B-Instruct-q4f16_1-MLC",
     repository: "https://huggingface.co/mlc-ai/SmolLM2-1.7B-Instruct-q4f16_1-MLC",
     revision: "84f57f8580a9d8d623266b600ad4273bb9fd84c1",
+    modelLibrary: "SmolLM2-1.7B-Instruct-q4f16_1_cs1k-webgpu.wasm",
     gpuMemoryMB: 1774,
     maxSectionTokens: 720,
     maxEditTokens: 850,
@@ -50,6 +52,7 @@ const MODEL_TIERS = {
     modelId: "Llama-3.1-8B-Instruct-q4f16_1-MLC",
     repository: "https://huggingface.co/mlc-ai/Llama-3.1-8B-Instruct-q4f16_1-MLC",
     revision: "ac109a0e5f6dc3c2f4fbe02c20192f9f4665900d",
+    modelLibrary: "Llama-3_1-8B-Instruct-q4f16_1_cs1k-webgpu.wasm",
     gpuMemoryMB: 5001,
     maxSectionTokens: 1100,
     maxEditTokens: 1300,
@@ -63,6 +66,10 @@ const MODEL_TIERS = {
 };
 
 const $ = (id) => document.getElementById(id);
+
+const MLC_MODEL_LIBRARY_REVISION = "5b7251f3bdce957be2a7bf73a6f6c560d9874df4";
+const MLC_MODEL_LIBRARY_BASE = "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/" +
+  MLC_MODEL_LIBRARY_REVISION + "/web-llm-models/v0_2_87/base/";
 
 // The Pro tier contains Meta Llama 3.1-derived material. Keep it unavailable
 // until the operator has completed and recorded the required licence/AUP review.
@@ -356,10 +363,18 @@ function currentDeviceMemoryGB() {
 
 function cacheConfig() {
   const pinnedModels = prebuiltAppConfig.model_list.map((record) => {
-    const tier = Object.values(MODEL_TIERS).find((item) => item.modelId === record.model_id);
+    // WebLLM appends "-1k" to the Llama 3.1 1K-context model_id; match that
+    // documented variant while preserving the exact prebuilt model record.
+    const tier = Object.values(MODEL_TIERS).find((item) =>
+      record.model_id === item.modelId || record.model_id.startsWith(item.modelId + "-")
+    );
     if (!tier?.repository || !tier?.revision) return record;
-    // Resolve every model file against an immutable Hugging Face commit.
-    return { ...record, model: tier.repository + "/resolve/" + tier.revision };
+    // Pin both the Hugging Face model files and the compiled WASM model library.
+    return {
+      ...record,
+      model: tier.repository + "/resolve/" + tier.revision,
+      ...(tier.modelLibrary ? { model_lib: MLC_MODEL_LIBRARY_BASE + tier.modelLibrary } : {})
+    };
   });
   return { ...prebuiltAppConfig, model_list: pinnedModels, cacheBackend: "cache" };
 }
