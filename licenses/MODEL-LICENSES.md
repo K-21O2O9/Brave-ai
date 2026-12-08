@@ -23,7 +23,7 @@ WebLLM v0.2.89's pinned source config uses the `v0_2_87/base` model-library dire
 | Standard | `SmolLM2-1.7B-Instruct-q4f16_1_cs1k-webgpu.wasm` | `a1018e99fde3effb6e3c07ca5fbda47ad450c3666e623b52118ea3284f899acf` |
 | Pro | `Llama-3_1-8B-Instruct-q4f16_1_cs1k-webgpu.wasm` | `df6ffc0f7c303d49b2a426457f18f823632b9fe2d014c764ca6f7e9a46b5bf2e` |
 
-The full URLs, byte lengths and aggregate manifest hash are retained in `licenses/runtime-asset-hashes.json`. The inspected binary repository revision has no root `LICENSE` file. These compiled model-specific binaries therefore remain subject to review alongside their corresponding model terms and the MLC/WebLLM toolchain; the hashes prove byte identity, not a separate licence grant.
+The full URLs, byte lengths and aggregate manifest hash are retained in `licenses/runtime-asset-hashes.json`. The same report records the WebLLM v0.2.89 esm.run/jsDelivr entry response (6,179,423 bytes; SHA-256 `f87bcc4df7e6d545106fa28bd6804770a9be5451319a946986de443b447c3f2d`) and a complete discovered ESM graph of one module (aggregate graph SHA-256 `9bbadb47fa9c7a18fc1a693f88a7a5df4e5c7d21d25150aed9e8d206ab02b360`). The inspected binary repository revision has no root `LICENSE` file. These compiled model-specific binaries therefore remain subject to review alongside their corresponding model terms and the MLC/WebLLM toolchain; the hashes prove byte identity, not a separate licence grant.
 
 K2-X pins both the model weight repositories and the corresponding compiled WASM libraries. The Pro model remains disabled in the UI until the operator has reviewed and accepted the Meta Llama 3.1 terms and completed the required artifact review.
 
