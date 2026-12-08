@@ -29,3 +29,8 @@
 ## No guarantee
 
 These changes reduce known documentation and code risks. They do not provide immunity from lawsuits, prove all third-party rights, certify compliance, or confirm production configuration. Keep the release blocked until the external actions above are resolved and evidenced.
+
+
+## Cross-app account deletion deployment dependency
+
+K2-X now stages an admin-only Neon cleanup endpoint for document jobs, documents and cascading revisions. It is not live until this branch is merged and the Render service is deployed. The matching Docu Blend Studio Supabase Edge Function calls it before deleting the shared Auth identity. Deploy K2-X first, then deploy the Supabase function and updated account UI, then test with a disposable account. Do not claim account-wide deletion is complete before the two deployments and an end-to-end test succeed. See ACCOUNT_DELETION.md and the Docu Blend Studio ACCOUNT_DELETION_RUNBOOK.md.
