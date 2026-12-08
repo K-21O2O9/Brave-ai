@@ -15,7 +15,7 @@
 
 4. **Third-party licence evidence:** K2-X's lockfile has 141 package instances; it contains an undeclared licence for png-js@1.1.0, and compound licence declarations for JSZip and pako. The previous exact-version comparison recorded 106 package notices still missing from the shared archive. No unknown licence has been invented or silently marked cleared. K2-X model weights also require exact repository/conversion provenance checks.
 
-5. **Production security and privacy:** GitHub access does not expose the Render, Supabase, Neon or Backblaze dashboards, secrets or private production policies. The owner must configure and test allowlists, rate limits, RLS, bucket policies, database ownership checks, cleanup schedules, retention/versioning, provider regions, secrets, CORS/CSP and account deletion in the actual services.
+5. **Production security and privacy:** Neon RLS is now enabled and forced on documents, revisions and jobs. The policies were tested on the integration branch and against production data using the restricted k2x_app role. The production Render service still needs to switch DATABASE_URL from neondb_owner (BYPASSRLS) to k2x_app and set K2X_SKIP_SCHEMA_INIT=true; until that is done, the deployed process bypasses the new policies. GitHub access does not expose the Render or Backblaze dashboards/secrets. Verify rate limits, bucket policies, cleanup schedules, retention/versioning, provider regions, secrets, CORS/CSP and account deletion.
 
 ## Code-level improvements in this branch
 
