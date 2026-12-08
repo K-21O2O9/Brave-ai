@@ -66,3 +66,15 @@
 - Do not infer that a provider is inactive merely because a key was not read; the presence of an environment-variable name is evidence of configuration, not proof of runtime selection.
 - Do not claim that all data remains in Mauritius. The confirmed Render, Neon and Supabase regions in this snapshot are Singapore.
 - Update this register only from verified configuration, code or provider documentation. Mark unknowns explicitly instead of guessing.
+
+
+## K2-X database isolation evidence (8 December 2026)
+
+Read-only catalog inspection of the live Neon project confirmed:
+
+- `public.k2_documents`, `public.k2_document_revisions` and `public.k2_document_jobs` all have both RLS and FORCE RLS enabled.
+- Each table has an owner-scope policy for `k2x_app` and `k2x_runtime`, using transaction-local `app.k2x_user_id` for both `USING` and `WITH CHECK`.
+- `k2x_app` and `k2x_runtime` are login roles with `rolsuper=false` and `rolbypassrls=false`; the `neondb_owner` role has `rolbypassrls=true`.
+- The database currently contains one distinct real document owner, so a genuine two-account isolation test cannot be completed using existing data.
+
+**Still unverified:** the live Render `DATABASE_URL` value was not read, so its actual database role cannot be confirmed. A restricted-role SQL test could not be run through the connected Neon query path because it does not have the `k2x_app` password credential; attempting to switch from the owner session with `SET ROLE` was denied. No production connection string was replaced and no Render deployment was triggered. The operator must verify that Render uses `k2x_app`, then run own-account, other-account, missing-context and cross-account-write tests using two disposable accounts.
