@@ -18,26 +18,35 @@ async function api(path, options = {}) {
   if (state.accessKey) headers['x-k2-x-key'] = state.accessKey;
   const response = await fetch(path, { ...options, headers });
   if (response.status === 401) {
+    const firstError = await response.clone().json().catch(() => ({}));
+    if (!String(firstError.error || '').toLowerCase().includes('locked')) {
+      toast(firstError.error || 'Sign in to your Studio account to continue.', true);
+      document.getElementById('k2id-launcher')?.click();
+      throw new Error(firstError.error || 'Studio sign-in required.');
+    }
     const key = prompt('This K2-X instance is locked. Enter your access key:');
-    if (key && key.trim()) {
-      state.accessKey = key.trim();
-      localStorage.setItem('k2-x.key', state.accessKey);
-      const retry = await fetch(path, { ...options, headers: { ...headers, 'x-k2-x-key': state.accessKey } });
-      if (retry.status === 401) {
+    if (!key || !key.trim()) {
+      localStorage.removeItem('k2-x.key');
+      state.accessKey = '';
+      window.location.assign('https://docu-blend-studio.onrender.com/');
+      throw new Error('Access key required. Returning to Docu Blend Studio.');
+    }
+    state.accessKey = key.trim();
+    localStorage.setItem('k2-x.key', state.accessKey);
+    const retry = await fetch(path, { ...options, headers: { ...headers, 'x-k2-x-key': state.accessKey } });
+    const retryData = await retry.json().catch(() => ({}));
+    if (!retry.ok) {
+      if (retry.status === 401 && String(retryData.error || '').toLowerCase().includes('locked')) {
         localStorage.removeItem('k2-x.key');
         state.accessKey = '';
-        toast('That access key is not valid. Returning to Docu Blend Studio.', true);
-        window.location.assign('https://docu-blend-studio.onrender.com/');
-        throw new Error('Access key not accepted.');
+        toast('That access key is not valid.', true);
+      } else {
+        toast(retryData.error || 'Sign in to your Studio account to continue.', true);
+        document.getElementById('k2id-launcher')?.click();
       }
-      const retryData = await retry.json().catch(() => null);
-      if (!retry.ok) throw new Error(retryData?.error || 'Request failed (' + retry.status + ')');
-      return retryData;
+      throw new Error(retryData.error || 'Request failed (' + retry.status + ')');
     }
-    localStorage.removeItem('k2-x.key');
-    state.accessKey = '';
-    window.location.assign('https://docu-blend-studio.onrender.com/');
-    throw new Error('Access key required. Returning to Docu Blend Studio.');
+    return retryData;
   }
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(data?.error || 'Request failed (' + response.status + ')');
@@ -1125,8 +1134,8 @@ $('#historyClear').addEventListener('click',async()=>{
 
 /* Initial state */
 async function configureAccountAccess(){
-  try { const me = await api('/api/me'); currentIsAdmin = me.is_admin === true; document.querySelectorAll('[data-admin-only="true"]').forEach(el => { el.hidden = !currentIsAdmin; }); if (!currentIsAdmin) showTab('create'); }
-  catch { document.querySelectorAll('[data-admin-only="true"]').forEach(el => { el.hidden = true; }); }
+  try { const me = await api('/api/me'); currentIsAdmin = me.is_admin === true; document.querySelectorAll('[data-admin-only="true"]').forEach(el => { el.hidden = !currentIsAdmin; el.style.display = currentIsAdmin ? '' : 'none'; }); if (!currentIsAdmin) showTab('create'); }
+  catch { document.querySelectorAll('[data-admin-only="true"]').forEach(el => { el.hidden = true; el.style.display = 'none'; }); }
 }
 configureAccountAccess();
 checkHealth();
