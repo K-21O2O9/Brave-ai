@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-08",
+  "runtime": {
+    "name": "@mlc-ai/web-llm",
+    "version": "0.2.89",
+    "license": "Apache-2.0",
+    "source": "https://github.com/mlc-ai/web-llm",
+    "licenseText": "licenses/Apache-2.0.txt",
+    "status": "runtime-version-recorded"
+  },
+  "models": [
+    {
+      "tier": "Lite",
+      "modelId": "SmolLM2-360M-Instruct-q4f32_1-MLC",
+      "repository": "https://huggingface.co/mlc-ai/SmolLM2-360M-Instruct-q4f32_1-MLC",
+      "baseModel": "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct",
+      "baseModelLicense": "Apache-2.0",
+      "artifactLicense": "not independently verified",
+      "resolvedRevision": null,
+      "fileManifestSha256": null,
+      "status": "pending-exact-artifact-verification",
+      "requiredEvidence": ["immutable Hugging Face commit SHA", "exact model-card licence terms", "file list and SHA-256 hashes", "conversion provenance and notices"]
+    },
+    {
+      "tier": "Standard",
+      "modelId": "SmolLM2-1.7B-Instruct-q4f16_1-MLC",
+      "repository": "https://huggingface.co/mlc-ai/SmolLM2-1.7B-Instruct-q4f16_1-MLC",
+      "baseModel": "https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct",
+      "baseModelLicense": "Apache-2.0",
+      "artifactLicense": "not independently verified",
+      "resolvedRevision": null,
+      "fileManifestSha256": null,
+      "status": "pending-exact-artifact-verification",
+      "requiredEvidence": ["immutable Hugging Face commit SHA", "exact model-card licence terms", "file list and SHA-256 hashes", "conversion provenance and notices"]
+    },
+    {
+      "tier": "Pro",
+      "modelId": "Llama-3.1-8B-Instruct-q4f16_1-MLC",
+      "repository": "https://huggingface.co/mlc-ai/Llama-3.1-8B-Instruct-q4f16_1-MLC",
+      "baseModel": "https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct",
+      "baseModelLicense": "Meta Llama 3.1 Community License",
+      "artifactLicense": "not independently verified",
+      "resolvedRevision": null,
+      "fileManifestSha256": null,
+      "operatorAcceptedMetaTerms": false,
+      "status": "pending-exact-artifact-and-terms-review",
+      "requiredEvidence": ["immutable Hugging Face commit SHA", "exact model-card licence terms", "file list and SHA-256 hashes", "conversion provenance", "operator review and acceptance of Meta Llama 3.1 Community License and Acceptable Use Policy", "required attribution and redistribution conditions"]
+    }
+  ],
+  "releasePolicy": "Do not treat a base-model licence as proof of permission for an MLC conversion. Do not rehost or redistribute model files until the exact artifact revision, licence, provenance, notices and applicable terms are verified."
+}
