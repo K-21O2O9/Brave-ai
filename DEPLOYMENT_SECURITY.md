@@ -12,7 +12,7 @@ The policies compare owner_id with the transaction-local setting app.k2x_user_id
 
 The production Neon catalog currently shows ENABLE ROW LEVEL SECURITY and FORCE ROW LEVEL SECURITY on all three document tables, with owner-scope policies for both k2x_app and k2x_runtime. The migration is present in the repository. A live production SQL transaction authenticated as k2x_runtime successfully inserted a document, revision and job for a synthetic owner, confirmed a second owner could not see any of them, confirmed cross-owner update/delete affected zero rows, and then cleaned up the test records. This verifies the database policies under the restricted role.
 
-**Render activation is still pending:** k2x_runtime has LOGIN, a generated password and NOBYPASSRLS. The current Render DATABASE_URL has not been replaced with the k2x_runtime connection string because cross-provider secret transfer is blocked. The existing neondb_owner role has BYPASSRLS and will bypass the policies. Update Render's DATABASE_URL manually to the Neon pooled connection string for k2x_runtime before claiming database-enforced isolation is active in live application traffic.
+**Render activation is still pending:** k2x_runtime has LOGIN, a generated password and NOBYPASSRLS. The Render connector can list the DATABASE_URL key but cannot read its secret value, so the role currently used by the live service is unverified. If it is neondb_owner, it has BYPASSRLS and bypasses these policies. Update Render's DATABASE_URL manually to the Neon pooled connection string for k2x_runtime, then verify the running service's connection role before claiming database-enforced isolation is active in live application traffic.
 
 ## Required Render environment
 
