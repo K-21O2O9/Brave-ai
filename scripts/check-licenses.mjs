@@ -34,14 +34,19 @@ const provisional = Object.entries(provenance).filter(([, record]) => record?.ev
 const uniquePackages = new Set(packages.map(([lockPath, item]) => packageNameFromLockPath(lockPath) + '@' + item.version));
 const generatedRegisterPath = path.join(root, 'THIRD_PARTY_LICENSES.md');
 const generatedRegister = fs.existsSync(generatedRegisterPath) ? fs.readFileSync(generatedRegisterPath, 'utf8') : '';
-const missingPublishedNotices = [...uniquePackages].filter((key) => {
-  const heading = '## ' + key;
-  const start = generatedRegister.indexOf(heading);
-  if (start < 0) return true;
-  const next = generatedRegister.indexOf('\n## ', start + heading.length);
-  const section = generatedRegister.slice(start, next < 0 ? undefined : next);
-  return section.includes('Copied notice files: NONE — manual review required');
-});
+const generatedCount = Number(generatedRegister.match(/Installed package versions scanned:\s*(\d+)/)?.[1] || 0);
+const packageHeadings = generatedRegister.split('\n').filter((line) => line.startsWith('## ') && line.includes('@'));
+const manualReviewStart = generatedRegister.indexOf('## Packages requiring manual review');
+const scopeStart = generatedRegister.indexOf('## Scope and limitations', manualReviewStart);
+const manualReviewSection = manualReviewStart >= 0
+  ? generatedRegister.slice(manualReviewStart, scopeStart >= 0 ? scopeStart : undefined)
+  : '';
+const manualReviewItems = manualReviewSection.split('\n').filter((line) =>
+  line.startsWith('- ') && !line.includes('No installed package lacked a matching notice file')
+);
+const missingPublishedNotices = generatedRegister
+  ? (generatedCount !== uniquePackages.size || packageHeadings.length !== uniquePackages.size ? ['generated register count/headings do not match lockfile package/version pairs'] : manualReviewItems)
+  : ['generated THIRD_PARTY_LICENSES.md register is missing'];
 
 console.log('K2-X dependency licence verification');
 console.log('Lockfile package instances:', packages.length);
