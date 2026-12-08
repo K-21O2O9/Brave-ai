@@ -12,6 +12,6 @@ assert.match(source, /model_lib: MLC_MODEL_LIBRARY_BASE \+ tier\.modelLibrary/);
 assert.match(source, /record\.model_id\.startsWith\(item\.modelId \+ "-"\)/);
 assert.equal(pro?.runtimeEnabled, false, "Pro must remain disabled until operator terms review");
 assert.equal(pro?.operatorAcceptedMetaTerms, false, "Meta terms must not be marked accepted without operator approval");
-assert.match(pro?.status || "", /operator terms review pending/);
+assert.match(pro?.disabledUntil || "", /Meta Llama 3.1 Community License and Acceptable Use Policy/);
 
 console.log("K2-X legal model gate passed: Pro is fail-closed and model/library URLs are pinned.");
