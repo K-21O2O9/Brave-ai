@@ -59,6 +59,57 @@ export async function createApp() {
     res.status(401).json({ error: 'Locked. Enter the K2-X access key.' });
   });
 
+  const SUPABASE_URL = String(process.env.SUPABASE_URL || '').replace(/\\/+$/, '');
+  const SUPABASE_ANON_KEY = String(process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || '').trim();
+  const USER_API = [
+    /^\\/health$/,
+    /^\\/research$/,
+    /^\\/documents(?:\\/.*)?$/,
+    /^\\/jobs\\/\\d+(?:\\/cancel)?$/,
+    /^\\/document\\/(?:edit|analyze|compare|export\\/(?:pdf|docx|markdown|md|txt)|pdf)$/
+  ];
+
+  // Every API operation (except health) requires a real, verified Studio account.
+  // The client-supplied user ID is never trusted; identity comes from Supabase Auth.
+  app.use('/api', async (req, res, next) => {
+    if (req.path === '/health') return next();
+    try {
+      const authorization = req.get('authorization') || '';
+      const token = authorization.match(/^Bearer\\s+(.+)$/i)?.[1] || '';
+      if (!token) return res.status(401).json({ error: 'Sign in to your Studio account to continue.' });
+      if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+        return res.status(503).json({ error: 'Account authentication is not configured on this K2-X deployment.' });
+      }
+      const identityResponse = await fetch(SUPABASE_URL + '/auth/v1/user', {
+        headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + token },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!identityResponse.ok) return res.status(401).json({ error: 'Your Studio session is invalid or expired. Sign in again.' });
+      const identity = await identityResponse.json();
+      if (!identity?.id || !identity.email_confirmed_at) {
+        return res.status(403).json({ error: 'Verify your Studio email address before using K2-X.' });
+      }
+      req.user = { id: identity.id, email: identity.email };
+      const userRoute = USER_API.some(pattern => pattern.test(req.path));
+      if (userRoute) return next();
+
+      const permissionResponse = await fetch(SUPABASE_URL + '/functions/v1/studio-admin/authz', {
+        headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + token },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!permissionResponse.ok) return res.status(403).json({ error: 'Administrator permissions could not be verified.' });
+      const permission = await permissionResponse.json();
+      if (!permission.is_admin || permission.user_id !== identity.id) {
+        return res.status(403).json({ error: 'This section is available to administrators only.' });
+      }
+      req.user.isAdmin = true;
+      next();
+    } catch (error) {
+      console.error('[K2-X] Account verification failed:', error.message);
+      res.status(503).json({ error: 'Account verification is temporarily unavailable. Please try again.' });
+    }
+  });
+
   if (process.env.K2X_AUTO_SEED !== 'false') await seed({ silent: true });
   const prunedFiles = await pruneDocuBlendLegalFiles();
   if (prunedFiles) console.log('[K2-X] Removed ' + prunedFiles + ' irrelevant Docu-Blend license files from retrieval.');
@@ -115,7 +166,7 @@ export async function createApp() {
 
   // Document-first API: multi-stage creation, controlled editing, persistent versions and exports.
   app.get('/api/documents', async (req, res) => {
-    res.json({ items: await listDocuments({ q: req.query.q || '', limit: req.query.limit || 40 }) });
+    res.json({ items: await listDocuments(req.user.id, { q: req.query.q || '', limit: req.query.limit || 40 }) });
   });
 
   app.post('/api/documents/generate', async (req, res) => {
@@ -133,7 +184,7 @@ export async function createApp() {
       })).filter((item) => item.content.trim());
       const attachmentCharacters = attachments.reduce((sum, item) => sum + item.content.length, 0);
       if (attachmentCharacters > 150000) return res.status(413).json({ error: 'Extracted attachment text must be 150,000 characters or smaller combined.' });
-      const job = await createDocumentJob('generation');
+      const job = await createDocumentJob('generation', req.user.id);
       const db = req.app.locals.db;
       const body = {
         topic,
@@ -151,7 +202,7 @@ export async function createApp() {
       res.status(202).json({ jobId: job.id, status: job.status, progress: job.progress, step: job.step });
       setImmediate(async () => {
         try {
-          await updateDocumentJob(job.id, { status: 'running', progress: 3, step: 'Searching connected knowledge' });
+          await updateDocumentJob(job.id, req.user.id, { status: 'running', progress: 3, step: 'Searching connected knowledge' });
           const matches = await search(db, body.topic, { limit: 14 });
           const relevant = matches.filter((item) => item.coverage >= 0.14 && item.confidence >= 0.14).slice(0, 5);
           const webResearch = body.useInternet
@@ -174,7 +225,7 @@ export async function createApp() {
           });
           if (controller.signal.aborted) throw controller.signal.reason || new DOMException('Operation cancelled.', 'AbortError');
           await updateDocumentJob(job.id, { status: 'running', progress: 96, step: 'Saving finished document' });
-          const saved = await saveDocument({
+          const saved = await saveDocument({ ownerId: req.user.id,
             title: result.title, content: result.content, format: result.format,
             sourceName: 'Generated by K2-X', note: 'Generated document',
           });
@@ -208,9 +259,9 @@ export async function createApp() {
   });
 
   app.get('/api/jobs/:id', async (req, res) => {
-    const job = await getDocumentJob(req.params.id);
+    const job = await getDocumentJob(req.params.id, req.user.id);
     if (!job) return res.status(404).json({ error: 'Document job not found.' });
-    const document = job.document_id ? await getDocument(job.document_id) : null;
+    const document = job.document_id ? await getDocument(job.document_id, req.user.id) : null;
     res.json({ ...job, document });
   });
 
@@ -255,7 +306,7 @@ export async function createApp() {
       if (!content.trim()) return res.status(400).json({ error: 'Upload or paste a document before editing.' });
       if (!instructions.trim()) return res.status(400).json({ error: 'Describe the changes K2-X should make.' });
       if (content.length > 150000) return res.status(400).json({ error: 'Document exceeds the 150,000 character limit.' });
-      const job = await createDocumentJob('editing');
+      const job = await createDocumentJob('editing', req.user.id);
       const controller = new AbortController();
       jobControllers.set(String(job.id), controller);
       const documentOptions = {
@@ -314,7 +365,7 @@ export async function createApp() {
       if (!content.trim()) return res.status(400).json({ error: 'Document content is required.' });
       if (content.length > 150000) return res.status(400).json({ error: 'Document exceeds the 150,000 character limit.' });
       if (!question) return res.status(400).json({ error: 'Describe what K2-X should analyse.' });
-      const job = await createDocumentJob('analysis');
+      const job = await createDocumentJob('analysis', req.user.id);
       const controller = new AbortController();
       jobControllers.set(String(job.id), controller);
       res.status(202).json({ jobId: job.id, status: job.status, progress: job.progress, step: job.step });
@@ -357,7 +408,7 @@ export async function createApp() {
       const focus = String(req.body?.focus || 'Compare the two documents.');
       if (!documentA.trim() || !documentB.trim()) return res.status(400).json({ error: 'Both documents are required for comparison.' });
       if (documentA.length > 150000 || documentB.length > 150000) return res.status(400).json({ error: 'Each document must be 150,000 characters or smaller.' });
-      const job = await createDocumentJob('comparison');
+      const job = await createDocumentJob('comparison', req.user.id);
       const controller = new AbortController();
       jobControllers.set(String(job.id), controller);
       res.status(202).json({ jobId: job.id, status: job.status, progress: job.progress, step: job.step });
@@ -397,7 +448,7 @@ export async function createApp() {
   });
 
   app.get('/api/documents/:id', async (req, res) => {
-    const document = await getDocument(req.params.id);
+    const document = await getDocument(req.params.id, req.user.id);
     if (!document) return res.status(404).json({ error: 'Document not found.' });
     res.json(document);
   });
@@ -421,11 +472,11 @@ export async function createApp() {
   app.get('/api/documents/:id/revisions', async (req, res) => {
     const document = await getDocument(req.params.id);
     if (!document) return res.status(404).json({ error: 'Document not found.' });
-    res.json({ items: await listDocumentRevisions(req.params.id) });
+    res.json({ items: await listDocumentRevisions(req.params.id, req.user.id) });
   });
 
   app.post('/api/documents/:id/restore/:revisionId', async (req, res) => {
-    const revision = await getDocumentRevision(req.params.id, req.params.revisionId);
+    const revision = await getDocumentRevision(req.params.id, req.params.revisionId, req.user.id);
     if (!revision) return res.status(404).json({ error: 'Revision not found.' });
     const restored = await saveDocument({
       id: req.params.id, title: revision.title, content: revision.content,
@@ -435,7 +486,7 @@ export async function createApp() {
   });
 
   app.delete('/api/documents/:id', async (req, res) => {
-    const deleted = await deleteDocument(req.params.id);
+    const deleted = await deleteDocument(req.params.id, req.user.id);
     if (!deleted) return res.status(404).json({ error: 'Document not found.' });
     res.json({ deleted: true });
   });
