@@ -186,7 +186,7 @@
   ].join("");
   document.body.append(launcher,overlay);
   const termsGate=make("div",{id:"k2id-terms-gate",class:"k2id-terms-overlay",hidden:"",role:"presentation"});
-  termsGate.innerHTML="<section class='k2id-terms-dialog' role='dialog' aria-modal='true' aria-labelledby='k2id-terms-title'><header class='k2id-terms-header'><span class='k2id-brand'>K210209 STUDIOS</span><h2 id='k2id-terms-title'>Terms and Conditions</h2><p>Review the Studio terms before accessing your account. Your decision is saved to your account and applies across Docu Blend Studio and K2-X.</p></header><iframe class='k2id-terms-frame' src='/terms.html' title='Studio Terms and Conditions'></iframe><div class='k2id-terms-error' data-terms-error role='alert' hidden></div><label class='k2id-terms-check'><input type='checkbox' data-terms-check><span>I have read and agree to the Terms and Conditions.</span></label><footer class='k2id-terms-actions'><button type='button' class='k2id-quiet danger' data-terms-decline>I do not agree</button><button type='button' class='k2id-primary' data-terms-accept disabled>I agree and continue</button></footer></section>";
+  termsGate.innerHTML="<section class='k2id-terms-dialog' role='dialog' aria-modal='true' aria-labelledby='k2id-terms-title'><header class='k2id-terms-header'><span class='k2id-brand'>K210209 STUDIOS</span><h2 id='k2id-terms-title'>Terms and Conditions</h2><p data-terms-description>Review the Studio terms before accessing your account. Your decision is saved to your account and applies across Docu Blend Studio and K2-X.</p></header><div class='k2id-terms-checking' data-terms-checking hidden><span class='k2id-terms-spinner'></span><strong>Checking account acceptance</strong><span>Verifying your saved Terms and Conditions decision…</span></div><iframe class='k2id-terms-frame' src='/terms.html' title='Studio Terms and Conditions'></iframe><div class='k2id-terms-error' data-terms-error role='alert' hidden></div><label class='k2id-terms-check'><input type='checkbox' data-terms-check><span>I have read and agree to the Terms and Conditions.</span></label><footer class='k2id-terms-actions'><button type='button' class='k2id-quiet danger' data-terms-decline>I do not agree</button><button type='button' class='k2id-primary' data-terms-accept disabled>I agree and continue</button></footer></section>";
   document.body.append(termsGate);
   const notice=overlay.querySelector(".k2id-notice"), auth=overlay.querySelector("[data-view=auth]"), account=overlay.querySelector("[data-view=account]");
   let busy=false;
@@ -196,6 +196,13 @@
   function showTermsGate(mode,payload){
     if(termsPendingPromise)return termsPendingPromise;
     termsMode=mode;termsPayload=payload||{};
+    termsGate.classList.remove("is-checking");
+    termsGate.querySelector("#k2id-terms-title").textContent="Terms and Conditions";
+    termsGate.querySelector("[data-terms-description]").textContent="Review the Studio terms before accessing your account. Your decision is saved to your account and applies across Docu Blend Studio and K2-X.";
+    termsGate.querySelector("[data-terms-checking]").hidden=true;
+    termsGate.querySelector(".k2id-terms-frame").hidden=false;
+    termsGate.querySelector("[data-terms-check]").parentElement.hidden=false;
+    termsGate.querySelector(".k2id-terms-actions").hidden=false;
     const checkbox=termsGate.querySelector("[data-terms-check]"),accept=termsGate.querySelector("[data-terms-accept]"),error=termsGate.querySelector("[data-terms-error]");
     checkbox.checked=false;accept.disabled=true;error.hidden=true;error.textContent="";
     accept.textContent=mode==="signup"?"Agree and create account":"I agree and continue";
@@ -254,10 +261,34 @@
     const rows=(await api(path)).data||[];
     return rows.some(row=>row.terms_version===TERMS_VERSION);
   }
+  function showTermsChecking(){
+    if(termsPendingPromise)return;
+    termsGate.classList.add("is-checking");
+    termsGate.querySelector("#k2id-terms-title").textContent="Checking account access";
+    termsGate.querySelector("[data-terms-description]").textContent="We are checking whether this account has accepted the current Studio Terms.";
+    termsGate.querySelector("[data-terms-checking]").hidden=false;
+    termsGate.querySelector(".k2id-terms-frame").hidden=true;
+    termsGate.querySelector("[data-terms-check]").parentElement.hidden=true;
+    termsGate.querySelector(".k2id-terms-actions").hidden=true;
+    termsGate.hidden=false;document.body.classList.add("k2id-terms-lock");
+  }
+  function hideTermsChecking(){
+    if(termsPendingPromise)return;
+    termsGate.hidden=true;termsGate.classList.remove("is-checking");document.body.classList.remove("k2id-terms-lock");
+    termsGate.querySelector("#k2id-terms-title").textContent="Terms and Conditions";
+    termsGate.querySelector("[data-terms-description]").textContent="Review the Studio terms before accessing your account. Your decision is saved to your account and applies across Docu Blend Studio and K2-X.";
+    termsGate.querySelector("[data-terms-checking]").hidden=true;
+    termsGate.querySelector(".k2id-terms-frame").hidden=false;
+    termsGate.querySelector("[data-terms-check]").parentElement.hidden=false;
+    termsGate.querySelector(".k2id-terms-actions").hidden=false;
+  }
   async function ensureTermsAccepted(user){
-    if(await hasAcceptedTerms(user.id))return true;
-    const result=await showTermsGate("existing",{user});
-    return !!result?.accepted;
+    showTermsChecking();
+    try{
+      if(await hasAcceptedTerms(user.id)){hideTermsChecking();return true;}
+      const result=await showTermsGate("existing",{user});
+      return !!result?.accepted;
+    }catch(error){hideTermsChecking();throw error;}
   }
   termsGate.querySelector("[data-terms-check]").addEventListener("change",e=>{
     termsGate.querySelector("[data-terms-accept]").disabled=!e.target.checked||termsBusy;
