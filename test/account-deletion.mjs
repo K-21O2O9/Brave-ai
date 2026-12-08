@@ -11,7 +11,8 @@ assert.match(db, /return withUserContext\(ownerId, async \(client\)/);
 const cleanupStart = db.indexOf('export async function deleteUserData(ownerId)');
 const cleanupEnd = db.indexOf('export async function listDocumentRevisions', cleanupStart);
 const cleanup = db.slice(cleanupStart, cleanupEnd);
-assert.ok(cleanup.indexOf('DELETE FROM k2_document_jobs') < cleanup.indexOf('DELETE FROM k2_documents'));
+assert.ok(cleanup.indexOf('DELETE FROM k2_document_jobs') < cleanup.indexOf('DELETE FROM k2_document_revisions'));
+assert.ok(cleanup.indexOf('DELETE FROM k2_document_revisions') < cleanup.indexOf('DELETE FROM k2_documents'));
 assert.match(cleanup, /k2_document_revisions/);
 
 assert.match(app, /app\.delete\('\/api\/admin\/users\/:id\/data'/);
