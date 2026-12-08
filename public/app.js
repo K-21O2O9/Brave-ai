@@ -87,17 +87,50 @@ function renderMarkdown(markdown) {
 
 /* Navigation and health */
 function showTab(name) {
-  const selectedTab = document.querySelector('.tab[data-tab="' + name + '"]');
-  if (selectedTab?.dataset.adminOnly === 'true' && !currentIsAdmin) { toast('This section is available to administrators only.', true); return; }
-  $$('.tab').forEach((tab) => tab.classList.toggle('active', tab.dataset.tab === name));
-  $$('.panel').forEach((panel) => panel.classList.toggle('active', panel.id === 'panel-' + name));
-  if (name === 'documents') loadDocuments();
-  if (name === 'knowledge') loadKnowledge();
-  if (name === 'github') loadRepos();
-  if (name === 'learn') { loadAliases(); loadStats(); }
+  const selectedTab = $$('.tab').find((tab) => tab.dataset.tab === name);
+  const selectedPanel = document.getElementById('panel-' + name);
+  if (!selectedTab || !selectedPanel) {
+    toast('This section is not available right now. Please refresh K2-X.', true);
+    return false;
+  }
+  if (selectedTab.dataset.adminOnly === 'true' && !currentIsAdmin) {
+    toast('This section is available to administrators only.', true);
+    return false;
+  }
+
+  // Keep the selected tab and its matching panel in sync.
+  $$('.tab').forEach((tab) => {
+    const active = tab === selectedTab;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-selected', active ? 'true' : 'false');
+    tab.setAttribute('tabindex', active ? '0' : '-1');
+  });
+  $$('.panel').forEach((panel) => {
+    const active = panel === selectedPanel;
+    panel.classList.toggle('active', active);
+    panel.hidden = !active;
+  });
+
+  try {
+    if (name === 'documents') loadDocuments();
+    if (name === 'knowledge') loadKnowledge();
+    if (name === 'github') loadRepos();
+    if (name === 'learn') { loadAliases(); loadStats(); }
+  } catch (error) {
+    console.error('[K2-X] Section initialisation failed:', name, error);
+    toast('The section opened, but its data could not be loaded.', true);
+  }
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  return true;
 }
-$$('.tab').forEach((tab) => tab.addEventListener('click', () => showTab(tab.dataset.tab)));
+
+// Delegated click handling also covers tabs added or restored later.
+document.addEventListener('click', (event) => {
+  const tab = event.target.closest?.('.tab[data-tab]');
+  if (!tab) return;
+  event.preventDefault();
+  showTab(tab.dataset.tab);
+});
 async function checkHealth() {
   try {
     const data = await api('/api/health');
