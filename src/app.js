@@ -59,7 +59,7 @@ export async function createApp() {
     res.status(401).json({ error: 'Locked. Enter the K2-X access key.' });
   });
 
-  const SUPABASE_URL = String(process.env.SUPABASE_URL || 'https://qfkbvwtpbjqodaqlhixu.supabase.co').replace(/\/+$/, '');
+  const SUPABASE_URL = String(process.env.SUPABASE_URL || 'https://qfkbvwtpbjqodaqlhixu.supabase.co');
   const SUPABASE_ANON_KEY = String(process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_vkfzBl6G_SCY62baatQ1ig_qb1IDnXF').trim();
   const USER_API = [
     /^\/health$/,
