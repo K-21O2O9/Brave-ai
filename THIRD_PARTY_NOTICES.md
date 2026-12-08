@@ -40,6 +40,41 @@ The browser-side WebLLM runtime and any selected model weights are separate inte
 
 K2-X may also use Cloudflare Workers AI, Gemini or Groq depending on configuration. These are hosted services; their API terms, model terms, pricing/quotas and privacy policies apply to the configured use. The current project has no user fee, but the infrastructure/model provider may charge the operator.
 
+## Pinned browser AI runtime and selectable model tiers
+
+The checked K2-X source pins the browser runtime import to `@mlc-ai/web-llm@0.2.89`. The WebLLM runtime is licensed under Apache-2.0. Its licence covers the runtime code, not automatically every model weight or quantised model downloaded by that runtime. Retain the exact runtime licence/NOTICE in any distributed build that includes the runtime.
+
+K2-X currently exposes these three model IDs in `public/local-ai.js`:
+
+| K2-X tier | Model ID | Upstream/base model | Licence status and conditions |
+|---|---|---|---|
+| Lite | `SmolLM2-360M-Instruct-q4f32_1-MLC` | HuggingFaceTB SmolLM2-360M-Instruct, distributed as an MLC quantised model | Base model is Apache-2.0; verify the MLC model card, repository revision and all files at the exact download revision. |
+| Standard | `SmolLM2-1.7B-Instruct-q4f16_1-MLC` | HuggingFaceTB SmolLM2-1.7B-Instruct, distributed as an MLC quantised model | Base model is Apache-2.0; verify the MLC model card, repository revision and all files at the exact download revision. |
+| Pro | `Llama-3.1-8B-Instruct-q4f16_1-MLC` | Meta Llama 3.1 8B Instruct, distributed as an MLC quantised model | **Meta Llama 3.1 Community License**, not MIT or Apache-2.0. The applicable Meta licence and Acceptable Use Policy must be followed. |
+
+The browser downloads model files from the MLC model repositories at Hugging Face when the user activates a tier. The model weights are not stored in this Git repository. The application currently pins the WebLLM runtime version but does not pin every model download to a recorded commit SHA or file hash in this repository. That provenance gap remains a release task: capture the exact upstream revision, manifest, file hashes and licence/notice files for the model revisions the application actually downloads.
+
+### Meta Llama obligations for the Pro tier
+
+Because the product offers a Meta Llama 3.1 model, the operator must review and comply with Meta's actual Llama 3.1 Community License and Acceptable Use Policy before making the Pro model available. Among other conditions, the licence requires a prominent **“Built with Llama”** notice on the related website, user interface, product documentation or other relevant materials when distributing or making available Llama materials or a product/service containing them. The application model selector now displays this attribution.
+
+If the operator distributes copies of Llama model materials, the licence also requires the agreement and specified attribution notice to accompany the distribution. K2-X currently downloads quantised model files from MLC/Hugging Face rather than storing those weight files in this Git repository; verify the applicable terms for that hosting/download arrangement and do not rehost or redistribute Llama weights without satisfying the licence conditions. The required attribution text for a distribution notice is:
+
+> Llama 3.1 is licensed under the Llama 3.1 Community License, Copyright © Meta Platforms, Inc. All Rights Reserved.
+
+Official sources:
+- [WebLLM source and Apache-2.0 licence](https://github.com/mlc-ai/web-llm)
+- [SmolLM2 360M model card](https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct)
+- [SmolLM2 1.7B model card](https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct)
+- [MLC SmolLM2 360M quantised model](https://huggingface.co/mlc-ai/SmolLM2-360M-Instruct-q4f32_1-MLC)
+- [MLC SmolLM2 1.7B quantised model](https://huggingface.co/mlc-ai/SmolLM2-1.7B-Instruct-q4f16_1-MLC)
+- [MLC Llama 3.1 8B quantised model](https://huggingface.co/mlc-ai/Llama-3.1-8B-Instruct-q4f16_1-MLC)
+- [Meta Llama 3.1 Community License and Acceptable Use Policy](https://llama.meta.com/llama3_1/use-policy)
+
+### Hosted AI providers
+
+The source defaults to Cloudflare Workers AI model `@cf/zai-org/glm-4.7-flash` when that connection is configured. Optional environment settings can configure Gemini (default model value in source: `gemini-3.8-flash`) or Groq (default model value in source: `openai/gpt-oss-120b`). These are hosted APIs; model and service terms apply to the configured provider. K2-X does not claim rights over those models and does not redistribute their hosted weights.
+
 ## Other external sources
 
 K2-X may retrieve content from GitHub repositories when an authorised administrator imports them, and may query public research services identified in code (DuckDuckGo, Wikipedia, Crossref and OpenAlex) when online research is enabled. A source being public on the internet does not automatically mean all text, images or repository contents can be republished or used without restrictions. Check source licences and respect access restrictions.
