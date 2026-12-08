@@ -12,7 +12,7 @@ The committed `package-lock.json` contains 141 package instances. In that lockfi
 |---|---:|---|---|
 | png-js | 1.1.0 | Transitive dependency of PDFKit 0.17.2 | **UNRESOLVED — no licence field in the lockfile** |
 
-Do not assume that `png-js@1.1.0` is MIT solely because other versions, similar packages, downstream registries or a package's current README appear to use MIT text. Verify the exact 1.1.0 source archive and upstream rights-holder evidence, or replace/remove the dependency. The release metadata check intentionally fails while this entry is unresolved:
+**Additional upstream evidence:** the current upstream repository at https://github.com/foliojs/png.js contains an MIT LICENSE naming Devon Govett (2017), and independent published third-party notices also list png-js 1.1.0 as MIT. However, the current upstream package metadata is a later 3.x release and the exact 1.1.0 npm tarball/license file was not independently inspected in this audit. Therefore this evidence is indicative, not sufficient to silently clear the locked artifact. Verify the exact 1.1.0 source archive and its included licence text, or replace/remove the dependency. The CI metadata gate remains intentionally failing until the exact-version evidence is recorded. The release metadata check intentionally fails while this entry is unresolved:
 
 ```bash
 npm ci
