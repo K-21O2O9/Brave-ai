@@ -6,7 +6,9 @@ This repository contains proprietary original materials and third-party dependen
 
 ## npm dependency inventory
 
-The committed `package-lock.json` contains 141 package instances. In that lockfile, 140 package records include a declared `license` field. One dependency record has no declared licence field:
+The committed `package-lock.json` contains 141 package instances. 140 package records include a declared `license` field. The CI generator currently finds 131 unique installed package versions and reports 7 package versions whose npm tarballs do not include a licence text file, even though the lockfile declares MIT for them: `brotli@1.3.3`, `cookie-signature@1.0.7`, `dfa@1.2.0`, `fontkit@2.0.4`, `isarray@1.0.0`, `pg-types@2.2.0` and `pgpass@1.0.5`. Retain exact upstream MIT notice texts for those packages before treating the third-party notice set as complete.
+
+One dependency record has no declared licence field:
 
 | Package | Version | Parent / role | Status |
 |---|---:|---|---|
