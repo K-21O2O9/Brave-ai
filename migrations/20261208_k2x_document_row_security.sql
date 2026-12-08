@@ -10,7 +10,13 @@ BEGIN
 END
 $role$;
 
-ALTER ROLE k2x_app NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+DO $check$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'k2x_app' AND (rolsuper OR rolbypassrls)) THEN
+    RAISE EXCEPTION 'k2x_app must remain a non-superuser role without BYPASSRLS';
+  END IF;
+END
+$check$;
 
 CREATE TABLE IF NOT EXISTS public.k2_documents (
   id BIGSERIAL PRIMARY KEY,
