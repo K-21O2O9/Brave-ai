@@ -34,7 +34,7 @@ const provisional = Object.entries(provenance).filter(([, record]) => record?.ev
 const uniquePackages = new Set(packages.map(([lockPath, item]) => packageNameFromLockPath(lockPath) + '@' + item.version));
 const generatedRegisterPath = path.join(root, 'THIRD_PARTY_LICENSES.md');
 const generatedRegister = fs.existsSync(generatedRegisterPath) ? fs.readFileSync(generatedRegisterPath, 'utf8') : '';
-const generatedCount = Number(generatedRegister.match(/Installed package versions scanned:\s*(\d+)/)?.[1] || 0);
+const generatedCount = Number(generatedRegister.match(/Installed package versions:\s*(\d+)/)?.[1] || 0);
 const packageHeadings = generatedRegister.split('\n').filter((line) => line.startsWith('## ') && line.includes('@'));
 const manualReviewStart = generatedRegister.indexOf('## Packages requiring manual review');
 const scopeStart = generatedRegister.indexOf('## Scope and limitations', manualReviewStart);
