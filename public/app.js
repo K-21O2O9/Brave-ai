@@ -89,7 +89,7 @@ function renderMarkdown(markdown) {
 function showTab(name) {
   const selectedTab = document.querySelector('.tab[data-tab="' + name + '"]');
   if (selectedTab?.dataset.adminOnly === 'true' && !currentIsAdmin) { toast('This section is available to administrators only.', true); return; }
-  $('.tab').forEach((tab) => tab.classList.toggle('active', tab.dataset.tab === name));
+  $$('.tab').forEach((tab) => tab.classList.toggle('active', tab.dataset.tab === name));
   $$('.panel').forEach((panel) => panel.classList.toggle('active', panel.id === 'panel-' + name));
   if (name === 'documents') loadDocuments();
   if (name === 'knowledge') loadKnowledge();
