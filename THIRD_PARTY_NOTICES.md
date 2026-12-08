@@ -8,7 +8,7 @@ K2-X contains proprietary original materials and third-party components. The pro
 
 The committed `package-lock.json` contains **141 package instances**. **140** declare a licence field. One transitive dependency, `png-js@1.1.0` (via PDFKit), has no declared licence field.
 
-A fallback MIT text is retained, but its source evidence is **provisional**: the exact 1.1.0 npm archive or immutable upstream tag has not been verified. The npm package's current metadata does not provide a licence grant, and the current upstream project licence alone does not prove the contents/terms of the historical 1.1.0 archive. The strict legal release gate fails while this provisional record remains; the dependency inventory check reports it separately. Resolve this by obtaining authoritative exact-artifact evidence or removing/replacing the dependency; do not mark it cleared based only on a package-name match.
+The npm package metadata does not declare a licence. The exact upstream source commit `fe53c2d25545e941a6f706cba30ed13c0991d1a1` contains `package.json` identifying `png-js@1.1.0` and includes an MIT `LICENSE` file (Git blob `f39665ad80ef87d7446c72699c491b65b9de9564`). The package manifest's `files` allowlist includes `LICENSE`; the lockfile also pins the npm tarball URL and SHA-512 integrity. This is exact-version upstream source evidence, not a separate npm provenance attestation. The generated notice inventory records the MIT text as an upstream copy with evidence. Do not overstate this as an npm publisher licence declaration.
 
 Seven other dependencies whose npm archives omit a licence file have fallback notices under `licenses/fallback/`: `brotli@1.3.3`, `cookie-signature@1.0.7`, `dfa@1.2.0`, `fontkit@2.0.4`, `isarray@1.0.0`, `pg-types@2.2.0` and `pgpass@1.0.5`. Their evidence records must be revisited when the lockfile changes. A fallback notice is not automatically a permission grant.
 
@@ -21,7 +21,7 @@ npm run licenses:check
 npm run licenses:release-check
 ```
 
-The checker validates that each unique installed package/version has a published notice file, that missing metadata has a fallback record, and that provisional evidence blocks the dependency gate.
+The checker validates that each unique installed package/version has a generated notice record and that unresolved provenance evidence remains visible. The strict legal release gate separately blocks incomplete model/runtime evidence.
 
 ## Direct runtime dependencies
 
@@ -44,11 +44,11 @@ The browser code imports `@mlc-ai/web-llm@0.2.89` from esm.run. Its runtime lice
 
 | Tier | Model | Base-model terms | Exact MLC artifact status |
 |---|---|---|---|
-| Lite | SmolLM2-360M-Instruct-q4f32_1-MLC | SmolLM2 family Apache-2.0 | **Pending exact revision, manifest, conversion provenance and artifact licence verification** |
-| Standard | SmolLM2-1.7B-Instruct-q4f16_1-MLC | SmolLM2 family Apache-2.0 | **Pending exact revision, manifest, conversion provenance and artifact licence verification** |
-| Pro | Llama-3.1-8B-Instruct-q4f16_1-MLC | Meta Llama 3.1 Community License | **Pending exact revision, manifest, conversion provenance and operator terms review** |
+| Lite | SmolLM2-360M-Instruct-q4f32_1-MLC | SmolLM2 family Apache-2.0 | Revision pinned to `1e6b2ca3684e2bc8a6d39eb36e8d6cd51eb12bda`; per-file hashes and conversion provenance pending |
+| Standard | SmolLM2-1.7B-Instruct-q4f16_1-MLC | SmolLM2 family Apache-2.0 | Revision pinned to `84f57f8580a9d8d623266b600ad4273bb9fd84c1`; per-file hashes and conversion provenance pending |
+| Pro | Llama-3.1-8B-Instruct-q4f16_1-MLC | Meta Llama 3.1 Community License | Revision pinned to `ac109a0e5f6dc3c2f4fbe02c20192f9f4665900d`; per-file hashes, conversion provenance and operator terms review pending |
 
-The exact MLC repositories are listed in `licenses/model-provenance.json`. Their current Hugging Face pages identify them as MLC/WebLLM model artifacts, but the repository currently uses model IDs without recording immutable commit revisions or file hashes. A mutable `main` reference is not a reproducible licence/provenance record.
+The exact MLC repositories are listed in `licenses/model-provenance.json`. The browser loader now resolves each model against the immutable commit recorded there rather than the moving `main` branch. The WebLLM runtime source is pinned to upstream tag `v0.2.89` commit `df83db6cb05bd78daf0cb1afd8c5da550c4a7c6e`. The complete per-file SHA-256 manifests and conversion provenance are still pending.
 
 Do not rehost or redistribute model weights until the exact artifact revision, model-card terms, conversion provenance, required notices and redistribution conditions have been verified. For Llama, the operator must review the complete Meta Llama 3.1 Community License and Acceptable Use Policy and satisfy applicable attribution/redistribution requirements.
 
