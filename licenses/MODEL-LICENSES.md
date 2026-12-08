@@ -21,6 +21,8 @@ The Lite and Standard tiers use SmolLM2 model family weights converted for MLC/W
 - 1.7B: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct
 - Model family repository: https://github.com/huggingface/smollm
 
+**Automated immutable asset evidence (8 Dec 2026):** `licenses/runtime-asset-hashes.json` now records complete SHA-256 manifests for every file at the three pinned model revisions: Lite (17 files; 207,365,832 bytes), Standard (46 files; 966,375,820 bytes), and Pro (50 files; 2,166,323,294 bytes). The aggregate manifest SHA-256 values are recorded in `licenses/model-provenance.json`. The WebLLM v0.2.89 `esm.run` entry response is also hashed (SHA-256 `f87bcc4df7e6d545106fa28bd6804770a9be5451319a946986de443b447c3f2d`, 6,179,423 bytes). These hashes establish the captured bytes, not legal permission, conversion provenance, or transitive module integrity.
+
 **Pinned runtime artifacts:** WebLLM v0.2.89's upstream configuration confirms the three model IDs. K2-X pins Lite to `1e6b2ca3684e2bc8a6d39eb36e8d6cd51eb12bda`, Standard to `84f57f8580a9d8d623266b600ad4273bb9fd84c1`, and Pro to `ac109a0e5f6dc3c2f4fbe02c20192f9f4665900d`. `public/local-ai.js` rewrites the model URL to each immutable revision. **Still required:** complete file lists, per-file SHA-256 hashes, conversion/build provenance, and any model-specific notices. The original model-family licence alone is not enough to verify the conversion bundle.
 
 ## Llama 3.1 8B
