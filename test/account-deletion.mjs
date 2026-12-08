@@ -19,6 +19,10 @@ assert.match(app, /app\.delete\('\/api\/admin\/users\/:id\/data'/);
 assert.match(app, /if \(!req\.user\?\.isAdmin\)/);
 assert.match(app, /deleteUserData\(targetId\)/);
 assert.ok(app.includes("req.path === '/health' || /^\\/admin\\/users\\/"));
-assert.doesNotMatch(app, /USER_API[\s\S]{0,500}admin\/users/);
+const userApiStart = app.indexOf('const USER_API = [');
+const userApiEnd = app.indexOf('];', userApiStart);
+assert.ok(userApiStart >= 0 && userApiEnd > userApiStart, 'USER_API route allowlist must be present');
+const userApiAllowlist = app.slice(userApiStart, userApiEnd + 2);
+assert.doesNotMatch(userApiAllowlist, /admin\/users/, 'administrator user-management routes must remain outside the user allowlist');
 
 console.log('PASS account deletion is admin-only and removes owner-scoped Neon jobs, documents and cascading revisions.');
