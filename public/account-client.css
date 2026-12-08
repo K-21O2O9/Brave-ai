@@ -68,3 +68,22 @@ body.k2id-terms-lock{overflow:hidden!important}
 @keyframes k2id-spin{to{transform:rotate(360deg)}}
 .k2id-terms-checking[hidden],.k2id-terms-frame[hidden],.k2id-terms-check[hidden],.k2id-terms-actions[hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.k2id-terms-spinner{animation:none;border-top-color:#ff718a}}
+
+/* Account panel: predictable scrolling on tablets and desktop, with aggregate-only platform metrics. */
+@media(min-width:621px){
+ .k2id-dialog{width:min(900px,94vw);height:min(90dvh,900px);max-height:90dvh;display:flex;flex-direction:column;overflow:hidden}
+ .k2id-header,.k2id-footer{flex:0 0 auto}
+ .k2id-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:22px clamp(22px,3vw,36px) 30px}
+ .k2id-notice{flex:0 0 auto}
+ .k2id-platform-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
+}
+.k2id-platform-grid>div{display:grid;gap:7px;min-width:0;padding:13px;border:1px solid #3b2932;border-radius:12px;background:#100e13}
+.k2id-platform-grid span{color:#a99da3;font-size:10px;line-height:1.35}
+.k2id-platform-grid strong{color:#fff;font-size:clamp(14px,2vw,19px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.k2id-platform-stats .k2id-files-head{align-items:center;margin:0}
+@media(max-width:620px){
+ .k2id-dialog{display:flex;flex-direction:column;overflow:hidden}
+ .k2id-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+ .k2id-platform-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:14px}
+}
+@media(prefers-reduced-motion:reduce){.k2id-dialog{scroll-behavior:auto}}
