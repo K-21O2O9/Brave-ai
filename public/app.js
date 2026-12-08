@@ -1,5 +1,5 @@
 /* K2-X v3 · Document Intelligence Workspace */
-const state = { accessKey: localStorage.getItem('k2-x.key') || '', busy: false, currentDocument: null, pendingChanges: [], lastAnswer: null };
+let currentIsAdmin = false;\nconst state = { accessKey: localStorage.getItem('k2-x.key') || '', busy: false, currentDocument: null, pendingChanges: [], lastAnswer: null };
 let activePdfExportController = null;
 window.addEventListener('k2x:kill', () => {
   try { activePdfExportController?.abort(); } catch (_) {}
@@ -12,7 +12,7 @@ function toast(message, bad = false) {
   clearTimeout(el._timer); el._timer = setTimeout(() => el.classList.remove('show'), 3500);
 }
 async function api(path, options = {}) {
-  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };\n  try { const session = JSON.parse(localStorage.getItem('k210209_studio_supabase_session_v1') || 'null'); if (session?.access_token) headers.Authorization = 'Bearer ' + session.access_token; } catch {}
   if (state.accessKey) headers['x-k2-x-key'] = state.accessKey;
   const response = await fetch(path, { ...options, headers });
   if (response.status === 401) {
