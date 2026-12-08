@@ -1,5 +1,6 @@
 /* K2-X v3 · Document Intelligence Workspace */
-let currentIsAdmin = false;\nconst state = { accessKey: localStorage.getItem('k2-x.key') || '', busy: false, currentDocument: null, pendingChanges: [], lastAnswer: null };
+let currentIsAdmin = false;
+const state = { accessKey: localStorage.getItem('k2-x.key') || '', busy: false, currentDocument: null, pendingChanges: [], lastAnswer: null };
 let activePdfExportController = null;
 window.addEventListener('k2x:kill', () => {
   try { activePdfExportController?.abort(); } catch (_) {}
@@ -12,7 +13,8 @@ function toast(message, bad = false) {
   clearTimeout(el._timer); el._timer = setTimeout(() => el.classList.remove('show'), 3500);
 }
 async function api(path, options = {}) {
-  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };\n  try { const session = JSON.parse(localStorage.getItem('k210209_studio_supabase_session_v1') || 'null'); if (session?.access_token) headers.Authorization = 'Bearer ' + session.access_token; } catch {}
+  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  try { const session = JSON.parse(localStorage.getItem('k210209_studio_supabase_session_v1') || 'null'); if (session?.access_token) headers.Authorization = 'Bearer ' + session.access_token; } catch {}
   if (state.accessKey) headers['x-k2-x-key'] = state.accessKey;
   const response = await fetch(path, { ...options, headers });
   if (response.status === 401) {
@@ -75,7 +77,9 @@ function renderMarkdown(markdown) {
 
 /* Navigation and health */
 function showTab(name) {
-  $$('.tab').forEach((tab) => tab.classList.toggle('active', tab.dataset.tab === name));
+  const selectedTab = document.querySelector('.tab[data-tab="' + name + '"]');
+  if (selectedTab?.dataset.adminOnly === 'true' && !currentIsAdmin) { toast('This section is available to administrators only.', true); return; }
+  $('.tab').forEach((tab) => tab.classList.toggle('active', tab.dataset.tab === name));
   $$('.panel').forEach((panel) => panel.classList.toggle('active', panel.id === 'panel-' + name));
   if (name === 'documents') loadDocuments();
   if (name === 'knowledge') loadKnowledge();
@@ -1120,6 +1124,11 @@ $('#historyClear').addEventListener('click',async()=>{
 });
 
 /* Initial state */
+async function configureAccountAccess(){
+  try { const me = await api('/api/me'); currentIsAdmin = me.is_admin === true; document.querySelectorAll('[data-admin-only="true"]').forEach(el => { el.hidden = !currentIsAdmin; }); if (!currentIsAdmin) showTab('create'); }
+  catch { document.querySelectorAll('[data-admin-only="true"]').forEach(el => { el.hidden = true; }); }
+}
+configureAccountAccess();
 checkHealth();
 loadDocuments();
 setInterval(checkHealth,45000);
