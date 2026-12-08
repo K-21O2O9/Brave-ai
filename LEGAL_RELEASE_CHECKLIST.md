@@ -7,7 +7,7 @@
 - [ ] Search trademark registries in Mauritius and intended markets for K2-X, Docu Blend Studio, K210209 Studios and logos.
 - [ ] Resolve or replace `png-js@1.1.0`; make `npm run licenses:check` pass using authoritative evidence.
 - [ ] Collect and read every exact third-party package licence text.
-- [ ] Verify WebLLM runtime and model IDs, model hashes, origin, terms and redistribution/use permission.
+- [ ] Verify WebLLM runtime and model IDs, model hashes, origin, terms and redistribution/use permission.\n- [ ] Capture exact MLC Hugging Face model revisions, manifests and file hashes for all three tiers.\n- [ ] Confirm the Lite and Standard SmolLM2 Apache-2.0 notices for exact quantised assets.\n- [ ] Review Meta Llama 3.1 Community License and Acceptable Use Policy for the Pro tier; verify the “Built with Llama” UI notice remains prominent and include required agreement/attribution in any Llama-material distribution.
 - [ ] Verify actual configured Cloudflare/Gemini/Groq endpoints and cloud AI disclosures.
 - [ ] Verify GitHub repository import permission and public research-service use.
 - [ ] Map personal-data flows, logs, retention, Neon backups, Supabase identity records and external transfers.
