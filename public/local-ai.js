@@ -63,6 +63,28 @@ const MODEL_TIERS = {
 };
 
 const $ = (id) => document.getElementById(id);
+
+// The Pro tier contains Meta Llama 3.1-derived material. Keep it unavailable
+// until the operator has completed and recorded the required licence/AUP review.
+// This is deliberately fail-closed; do not flip it merely to clear the CI gate.
+const PRO_MODEL_RELEASE_APPROVED = false;
+const PRO_MODEL_BLOCK_REASON = "K2-X Pro is temporarily unavailable while the operator completes the Meta Llama 3.1 licence and Acceptable Use Policy review.";
+
+function applyModelLicenceRestrictions() {
+  const select = $("localAiTier");
+  const option = select?.querySelector('option[value="pro"]');
+  if (!PRO_MODEL_RELEASE_APPROVED) {
+    if (option) {
+      option.disabled = true;
+      option.textContent = "K2-X Pro — temporarily unavailable";
+      option.title = PRO_MODEL_BLOCK_REASON;
+    }
+    if (select?.value === "pro") select.value = "lite";
+    if (localStorage.getItem("k2x.local-ai.tier") === "pro") {
+      localStorage.removeItem("k2x.local-ai.tier");
+    }
+  }
+}
 let engine = null;
 let worker = null;
 let activeTier = null;
@@ -367,6 +389,11 @@ async function requestPersistentStorage() {
 
 async function refreshCacheStatus(tier = $("localAiTier")?.value || "lite") {
   const config = MODEL_TIERS[tier];
+  if (tier === "pro" && !PRO_MODEL_RELEASE_APPROVED) {
+    const status = $("localAiCacheStatus");
+    if (status) status.textContent = PRO_MODEL_BLOCK_REASON;
+    return false;
+  }
   if (!config || !webllm || typeof hasModelInCache !== "function") return false;
   const status = $("localAiCacheStatus");
   try {
@@ -388,10 +415,11 @@ function inspectDevice(capabilities = inspectDeviceCapabilities(), probe = devic
     webgpuReason: probe?.reason || ""
   };
   const recommendation = recommendModelTier(checkedCapabilities);
+  const recommendedTier = recommendation.tier === "pro" && !PRO_MODEL_RELEASE_APPROVED ? "standard" : recommendation.tier;
   const tierSelect = $("localAiTier");
   const rememberedTier = localStorage.getItem("k2x.local-ai.tier");
-  if (!rememberedTier && recommendation.tier && tierSelect) {
-    tierSelect.value = recommendation.tier;
+  if (!rememberedTier && recommendedTier && tierSelect) {
+    tierSelect.value = recommendedTier;
   }
 
   const localReady = Boolean(probe?.available && webllm && capabilities.workers && capabilities.webAssembly);
@@ -512,6 +540,10 @@ async function loadSelectedModel() {
 
   let tier = $("localAiTier").value;
   let config = MODEL_TIERS[tier];
+  if (tier === "pro" && !PRO_MODEL_RELEASE_APPROVED) {
+    applyModelLicenceRestrictions();
+    return setStatus(PRO_MODEL_BLOCK_REASON, true);
+  }
   if (!config) return setStatus("Choose a valid model tier.", true);
 
   const attempt = ++modelLoadGeneration;
@@ -1575,11 +1607,17 @@ async function initialiseLocalAI() {
       await refreshRunAvailability();
     });
   }
+  applyModelLicenceRestrictions();
   const rememberedTier = localStorage.getItem("k2x.local-ai.tier");
-  if (rememberedTier && MODEL_TIERS[rememberedTier]) $("localAiTier").value = rememberedTier;
+  if (rememberedTier && MODEL_TIERS[rememberedTier] && (rememberedTier !== "pro" || PRO_MODEL_RELEASE_APPROVED)) $("localAiTier").value = rememberedTier;
 
   $("localAiTier").addEventListener("change", async () => {
-    const tier = $("localAiTier").value;
+    let tier = $("localAiTier").value;
+    if (tier === "pro" && !PRO_MODEL_RELEASE_APPROVED) {
+      applyModelLicenceRestrictions();
+      tier = $("localAiTier").value || "lite";
+      setStatus(PRO_MODEL_BLOCK_REASON, true);
+    }
     localStorage.setItem("k2x.local-ai.tier", tier);
     $("localAiTierDescription").textContent = MODEL_TIERS[tier].description + " GPU-memory estimate, not total phone RAM.";
     await refreshCacheStatus(tier);
