@@ -2,6 +2,7 @@
   "name": "k2-x",
   "version": "3.0.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "description": "K2-X AI by K210209 Studios — document intelligence, multi-stage generation, controlled editing, revision history and professional exports.",
   "type": "module",
   "engines": {

@@ -44,7 +44,7 @@ K2-X is a document-production and document-editing system by K210209♤ Studios.
 Node.js 20 or newer is required.
 
 ```bash
-npm install
+npm ci
 cp .env.example .env
 npm start
 ```
@@ -175,3 +175,20 @@ The Workspace provides a **Kill AI** control beside the model controls and the d
 ## Licensing and third-party notices
 
 K2-X's consolidated third-party licence inventory, model terms, coverage tracker and AI user guide are maintained in the [Docu Blend Studio shared licence archive](https://github.com/K-21O2O9/Docu-Blend-Studio/tree/main/licenses/K2-X). This is a documentation-only index; the K2-X source and application code are unchanged by that archive update. Review the coverage tracker before redistributing dependencies or model assets.
+
+
+## Free access, privacy and legal notices
+
+The current K2-X offering is free to use. It has no subscriptions, paid features or advertisements. This describes the current offering and is not a promise of uninterrupted availability, unlimited storage or permanent retention.
+
+K2-X uses the shared Studio account and cloud-file services for authentication and user file storage, but its document database is separate:
+- Supabase Auth and the Studio API verify account identities and provide shared account metadata.
+- Backblaze B2 stores shared cloud-file objects.
+- Neon PostgreSQL stores K2-X documents, revisions, generation jobs and knowledge/retrieval records.
+- Render hosts the K2-X server.
+- Browser-local WebLLM runs inference on the device after model downloads. If a cloud provider is enabled and selected, prompts and selected document content may be transmitted to Cloudflare Workers AI, Gemini or Groq.
+- K2-X research sends user-entered queries to external sources currently including Wikipedia, Crossref, OpenAlex and DuckDuckGo.
+
+See [PRIVACY.md](./PRIVACY.md), [TERMS.md](./TERMS.md), [SECURITY.md](./SECURITY.md), [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md), [LEGAL_RELEASE_CHECKLIST.md](./LEGAL_RELEASE_CHECKLIST.md) and [RELEASE_BLOCKERS.md](./RELEASE_BLOCKERS.md). The current provider configuration must be checked in Render; repository documentation is not proof of production settings.
+
+The root proprietary [LICENSE](./LICENSE) applies only to original K2-X materials that the actual rights holder owns. Third-party packages, model weights and assets remain under their own licence terms. The dependency licence review is **not complete**; do not treat K2-X as cleared for public redistribution until the open items in THIRD_PARTY_NOTICES.md are resolved.
