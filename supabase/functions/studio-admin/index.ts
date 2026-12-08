@@ -41,7 +41,12 @@ Deno.serve(async (request: Request) => {
   if (allowError || !allow?.enabled) return respond({ error: "Administrator access denied" }, 403, cors);
 
   const url = new URL(request.url);
-  const segments = url.pathname.split("/").filter(Boolean).slice(3);
+  const pathParts = url.pathname.split("/").filter(Boolean);
+  const functionIndex = pathParts.lastIndexOf("studio-admin");
+  // Support the full function URL and paths rewritten by the Supabase gateway.
+  const segments = functionIndex >= 0
+    ? pathParts.slice(functionIndex + 1)
+    : pathParts.filter(part => part !== "functions" && part !== "v1");
   const resource = segments[0] || "";
   const targetId = segments[1] || "";
   const audit = async (action: string, target: string | null, details: Record<string, unknown> = {}) => {
