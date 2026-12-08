@@ -22,6 +22,7 @@ import {
   listDocuments,
   getDocument,
   deleteDocument,
+  deleteUserData,
   listDocumentRevisions,
   getDocumentRevision,
   sources,
@@ -722,6 +723,25 @@ export async function createApp() {
       });
     } catch (err) {
       res.status(400).json({ error: err.message });
+    }
+  });
+
+  // This route is deliberately excluded from USER_API and is administrator-only.
+  // The caller must be a verified Studio administrator; only the target account's
+  // Neon document library, revisions and jobs are removed.
+  app.delete('/api/admin/users/:id/data', async (req, res) => {
+    if (!req.user?.isAdmin) return res.status(403).json({ error: 'Administrator access required.' });
+    const targetId = String(req.params.id || '').trim();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(targetId)) {
+      return res.status(400).json({ error: 'A valid target account ID is required.' });
+    }
+    if (targetId === req.user.id) return res.status(400).json({ error: 'You cannot delete your own administrator data.' });
+    try {
+      const removed = await deleteUserData(targetId);
+      return res.json({ success: true, ...removed });
+    } catch (error) {
+      console.error('[K2-X] Admin account-data cleanup failed:', error.message);
+      return res.status(500).json({ error: 'K2-X account data could not be fully removed.' });
     }
   });
 
