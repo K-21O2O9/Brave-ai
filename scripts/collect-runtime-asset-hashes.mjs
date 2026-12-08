@@ -14,10 +14,64 @@ const fetchJson = async (url) => {
 };
 const fetchBytes = async (url) => {
   const response = await fetch(url, { headers, redirect: "follow", signal: AbortSignal.timeout(180000) });
-  if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
+  if (!response.ok) throw new Error(\`HTTP \${response.status} for \${url}\`);
   const bytes = Buffer.from(await response.arrayBuffer());
-  if (!bytes.length) throw new Error(`Empty response for ${url}`);
+  if (!bytes.length) throw new Error(\`Empty response for \${url}\`);
   return { bytes, finalUrl: response.url, contentType: response.headers.get("content-type") || null };
+};
+
+const collectModuleGraph = async (rootUrl) => {
+  const allowedHosts = new Set(["esm.run", "esm.sh", "cdn.jsdelivr.net", "unpkg.com"]);
+  const queue = [rootUrl];
+  const seen = new Set();
+  const modules = [];
+  const unresolvedImports = [];
+  let totalBytes = 0;
+  while (queue.length && modules.length < 100) {
+    const requestedUrl = queue.shift();
+    if (seen.has(requestedUrl)) continue;
+    seen.add(requestedUrl);
+    const result = await fetchBytes(requestedUrl);
+    const code = result.bytes.toString("utf8");
+    modules.push({
+      requestedUrl,
+      resolvedUrl: result.finalUrl,
+      contentType: result.contentType,
+      bytes: result.bytes.length,
+      sha256: sha256(result.bytes)
+    });
+    totalBytes += result.bytes.length;
+    const specifiers = new Set();
+    const patterns = [
+      /\bfrom\s*["']([^"']+)["']/g,
+      /\bimport\s*["']([^"']+)["']/g,
+      /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g
+    ];
+    for (const pattern of patterns) {
+      for (const match of code.matchAll(pattern)) specifiers.add(match[1]);
+    }
+    for (const specifier of specifiers) {
+      let resolved;
+      try { resolved = new URL(specifier, result.finalUrl); }
+      catch { unresolvedImports.push({ from: result.finalUrl, specifier, reason: "unresolvable-specifier" }); continue; }
+      if (!["https:", "http:"].includes(resolved.protocol) || !allowedHosts.has(resolved.hostname)) {
+        unresolvedImports.push({ from: result.finalUrl, specifier, reason: "host-not-in-evidence-allowlist" });
+        continue;
+      }
+      if (!seen.has(resolved.href)) queue.push(resolved.href);
+    }
+  }
+  if (queue.length) unresolvedImports.push({ reason: "module-count-limit", remaining: queue.length });
+  const sorted = modules.slice().sort((a,b) => a.resolvedUrl.localeCompare(b.resolvedUrl));
+  return {
+    rootUrl,
+    complete: queue.length === 0 && unresolvedImports.length === 0,
+    moduleCount: modules.length,
+    totalBytes,
+    graphSha256: sha256(JSON.stringify(sorted.map(({resolvedUrl,bytes,sha256}) => ({resolvedUrl,bytes,sha256})))),
+    modules: sorted,
+    unresolvedImports
+  };
 };
 
 const output = {
@@ -30,7 +84,7 @@ const output = {
   limitations: [
     "File hashes prove byte identity only; they do not establish the licence of a converted model, conversion provenance, or permission to redistribute it.",
     "Hugging Face LFS OIDs are SHA-256 digests supplied by the immutable repository's Git LFS metadata.",
-    "The runtime entry hashes the resolved esm.run entry response only; it does not attest to every transitive runtime dependency or the browser's actual response.",
+    "The WebLLM entry response and discovered HTTP(S) module imports are hashed; unresolved or non-allowlisted imports remain explicit in the module graph report.",
     "The model-library WASM files are pinned to an immutable binary repository commit and hashed, but the binary repository has no root licence file and the model-specific compiled-library terms remain under review."
   ]
 };
@@ -105,13 +159,15 @@ output.modelLibraries = {
 
 const runtimeUrl = "https://esm.run/@mlc-ai/web-llm@0.2.89";
 const runtime = await fetchBytes(runtimeUrl);
+const runtimeModuleGraph = await collectModuleGraph(runtimeUrl);
 output.runtime = {
   requestedUrl: runtimeUrl,
   resolvedUrl: runtime.finalUrl,
   contentType: runtime.contentType,
   bytes: runtime.bytes.length,
   sha256: sha256(runtime.bytes),
-  scope: "entry response only; transitive module graph not covered"
+  moduleGraph: runtimeModuleGraph,
+  scope: "entry response and discovered HTTP(S) module imports; unresolved specifiers remain explicit"
 };
 
 await mkdir(path.join(root, "licenses"), { recursive: true });
