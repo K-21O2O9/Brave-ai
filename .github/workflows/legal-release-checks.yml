@@ -34,5 +34,7 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      - name: Generate exact installed-package licence register
+        run: npm run licenses
       - name: Require licence metadata for every locked package
         run: npm run licenses:check
