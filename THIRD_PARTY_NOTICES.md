@@ -6,9 +6,8 @@
 
 The committed `package-lock.json` currently contains **141 installed package instances**. A lockfile scan found a declared licence field for 140 package entries and no declared licence for `png-js@1.1.0`. An earlier exact-version comparison with the Docu Blend Studio shared archive recorded 34 exact-version notice texts already present and 106 not present in that shared archive. That was an archive-coverage comparison, not a check of files shipped in each K2-X package.
 
-A new K2-X build-time scan on 8 December 2026 examined **131 unique installed package name/version pairs** (the count is lower than 141 because repeated identical versions are deduplicated). It copied package-supplied licence/notice files for 123 pairs and flagged the following 8 pairs for manual review because no matching file was included in the installed package:
+A K2-X build-time scan on 8 December 2026 examined **131 unique installed package name/version pairs** (the count is lower than 141 because repeated identical versions are deduplicated). The generator copied 123 notice files directly from installed packages and, after separate verification against the matching upstream v0.1.80 Git tag, copied one MIT licence for `@napi-rs/canvas-linux-x64-gnu@0.1.80`. **Seven package versions remain flagged** because the installed package did not include a matching licence/notice file:
 
-- `@napi-rs/canvas-linux-x64-gnu@0.1.80`
 - `brotli@1.3.3`
 - `cookie-signature@1.0.7`
 - `dfa@1.2.0`
@@ -17,7 +16,7 @@ A new K2-X build-time scan on 8 December 2026 examined **131 unique installed pa
 - `pg-types@2.2.0`
 - `pgpass@1.0.5`
 
-The generator publishes copied files and a missing-file warning at `/third-party-licenses.html` during Render builds. It does not manufacture a licence text for missing packages. The eight items above remain open until exact upstream licence files and provenance are verified.
+The verified canvas fallback is recorded in `licenses/fallback/provenance.json`, with the upstream URL, release tag and Git blob SHA. The generator publishes copied files and missing-file warnings at `/third-party-licenses.html` during Render builds. It does not manufacture licence texts for unresolved packages.
 
 ### Must be resolved before redistributing K2-X source/builds
 
@@ -26,9 +25,9 @@ The generator publishes copied files and a missing-file warning at `/third-party
 | `png-js@1.1.0` | No licence declaration in the lockfile | Obtain the authoritative upstream licence and provenance. Do not distribute or mark cleared until confirmed. |
 | `jszip@3.10.2` | `(MIT OR GPL-3.0-or-later)` | Confirm the intended licence option from the exact upstream release, retain required notices and document the choice. |
 | `pako@1.0.11` | `(MIT AND Zlib)` | Preserve and comply with both licence texts/conditions. |
-| Other 106 notice records | A licence identifier exists but an exact-version notice was not found in the shared archive in the earlier comparison | Download/verify the exact publisher notice and provenance for each exact package version. |
+| Earlier 106 archive gaps | The earlier comparison did not find these texts in the shared Docu Blend Studio licence archive | The new build generator copies notices found in K2-X's installed packages; only the seven exact package versions listed above remain without packaged notice files in the latest scan. |
 
-140 lockfile licence identifiers do not establish that the corresponding notice text is already shipped. The source lockfile, actual bundled modules and final production artifact must be inspected together. The 8 missing-package-file entries above are not necessarily unlicensed; they require an authoritative exact-version source and provenance before being treated as satisfied.
+140 lockfile licence identifiers do not establish that the corresponding notice text is already shipped. The source lockfile, actual bundled modules and final production artifact must be inspected together. The seven remaining missing-package-file entries are not necessarily unlicensed; they require an authoritative exact-version source and provenance before being treated as satisfied. The `png-js@1.1.0` missing SPDX declaration remains a separate manual provenance/licence check even if a notice file is packaged.
 
 ## Models and browser assets
 
