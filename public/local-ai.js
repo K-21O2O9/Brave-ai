@@ -18,6 +18,8 @@ const MODEL_TIERS = {
   lite: {
     label: "K2-X Lite",
     modelId: "SmolLM2-360M-Instruct-q4f32_1-MLC",
+    repository: "https://huggingface.co/mlc-ai/SmolLM2-360M-Instruct-q4f32_1-MLC",
+    revision: "1e6b2ca3684e2bc8a6d39eb36e8d6cd51eb12bda",
     gpuMemoryMB: 580,
     maxSectionTokens: 280,
     maxEditTokens: 420,
@@ -31,6 +33,8 @@ const MODEL_TIERS = {
   standard: {
     label: "K2-X Standard",
     modelId: "SmolLM2-1.7B-Instruct-q4f16_1-MLC",
+    repository: "https://huggingface.co/mlc-ai/SmolLM2-1.7B-Instruct-q4f16_1-MLC",
+    revision: "84f57f8580a9d8d623266b600ad4273bb9fd84c1",
     gpuMemoryMB: 1774,
     maxSectionTokens: 720,
     maxEditTokens: 850,
@@ -44,6 +48,8 @@ const MODEL_TIERS = {
   pro: {
     label: "K2-X Pro",
     modelId: "Llama-3.1-8B-Instruct-q4f16_1-MLC",
+    repository: "https://huggingface.co/mlc-ai/Llama-3.1-8B-Instruct-q4f16_1-MLC",
+    revision: "ac109a0e5f6dc3c2f4fbe02c20192f9f4665900d",
     gpuMemoryMB: 5001,
     maxSectionTokens: 1100,
     maxEditTokens: 1300,
@@ -327,7 +333,13 @@ function currentDeviceMemoryGB() {
 }
 
 function cacheConfig() {
-  return { ...prebuiltAppConfig, cacheBackend: "cache" };
+  const pinnedModels = prebuiltAppConfig.model_list.map((record) => {
+    const tier = Object.values(MODEL_TIERS).find((item) => item.modelId === record.model_id);
+    if (!tier?.repository || !tier?.revision) return record;
+    // Resolve every model file against an immutable Hugging Face commit.
+    return { ...record, model: tier.repository + "/resolve/" + tier.revision };
+  });
+  return { ...prebuiltAppConfig, model_list: pinnedModels, cacheBackend: "cache" };
 }
 
 async function requestPersistentStorage() {
