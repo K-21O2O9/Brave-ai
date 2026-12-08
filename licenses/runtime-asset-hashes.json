@@ -1,0 +1,844 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-08T18:38:26.514Z",
+  "method": "Hugging Face immutable revision tree metadata; LFS SHA-256 OIDs are used where published, otherwise bytes are fetched and hashed.",
+  "models": [
+    {
+      "tier": "Lite",
+      "repository": "https://huggingface.co/mlc-ai/SmolLM2-360M-Instruct-q4f32_1-MLC",
+      "revision": "1e6b2ca3684e2bc8a6d39eb36e8d6cd51eb12bda",
+      "fileCount": 17,
+      "totalBytes": 207365832,
+      "fileManifestSha256": "8562616e97b7ccaf5c8cce1d78e146c84523a7994810592e8b9ba481d5fdc369",
+      "complete": true,
+      "files": [
+        {
+          "path": ".gitattributes",
+          "size": 1519,
+          "sha256": "11ad7efa24975ee4b0c3c3a38ed18737f0658a5f75a0a96787b576a78a023361",
+          "evidence": "downloaded-byte-sha256",
+          "gitBlobId": "a6344aac8c09253b3b630fb776ae94478aa0275b"
+        },
+        {
+          "path": "merges.txt",
+          "size": 466391,
+          "sha256": "0b54e8aa4e53d5383e2e4bc635a56b43f9647f7b13832d5d9ecd8f82dac4f510",
+          "evidence": "downloaded-byte-sha256",
+          "gitBlobId": "69503b13f727ba3812b6803e97442a6de05ef5eb"
+        },
+        {
+          "path": "mlc-chat-config.json",
+          "size": 2021,
+          "sha256": "0c12f5b060239daedd1304cafff19cc2ce0d3e819359c85561394d16049244e6",
+          "evidence": "downloaded-byte-sha256",
+          "gitBlobId": "9f2bccf699b93033af36211f633e381a887fc976"
+        },
+        {
+          "path": "ndarray-cache-b16.json",
+          "size": 122872,
+          "sha256": "f9421383b221df0fb55a2b7f48e7c19e9f73231c221cfd13cb7eb66f3a0a8213",
+          "evidence": "downloaded-byte-sha256",
+          "gitBlobId": "57883dfcf4d0279ad429ba02fa10df8d0921eaf5"
+        },
+        {
+          "path": "ndarray-cache.json",
+          "size": 124230,
+          "sha256": "82bbb6b94d83a699a1f530ddee0831a551ef14aaa85b7b1f9e8676169ccdadc9",
+          "evidence": "downloaded-byte-sha256",
+          "gitBlobId": "f7e7dd4de912cda43a1c910249a7f4cd32d71710"
+        },
+        {
+          "path": "params_shard_0.bin",
+          "size": 33459840,
+          "sha256": "65a16852a3537d8690e2145a5d438e8bbca53f6a5d367ee38bb5ace215910a2e",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "75b45b685ea57c9569a4242ac9514f46195d7c7b"
+        },
+        {
+          "path": "params_shard_1.bin",
+          "size": 33200640,
+          "sha256": "212c7c931a324fa02c9c60f295e0ea523c8256e2daf99bcf983237fe3294fdbe",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "7e8d1baf0e390dec52ca916064a4277fdc62a58d"
+        },
+        {
+          "path": "params_shard_2.bin",
+          "size": 33200640,
+          "sha256": "f24d3b8e58c26719bd9d951dc60907f6bede7c39d15c2b0e9479238fa8f2a1aa",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "c3c9a9bf60285b2e44d2ca8b501e4f920068bd96"
+        },
+        {
+          "path": "params_shard_3.bin",
+          "size": 33200640,
+          "sha256": "cb80fe8b1e636da1b5097fbc4c782f7fb40c7ad5b705c09463cdbf1c110a0342",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "3ade7762681a006c1156ca032cde492ffbb53aba"
+        },
+        {
+          "path": "params_shard_4.bin",
+          "size": 33200640,
+          "sha256": "86807f710055b7d98fe3f4ab66a1d65e2d3d675556705b27c4f7b0b56ced02b2",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "af08cb99e8b69008e65c2d6231c20d61e7fccaf2"
+        },
+        {
+          "path": "params_shard_5.bin",
+          "size": 33200640,
+          "sha256": "f706cd8d4096d7bce669f8f8e508a530f101848b3daa6052a62c5942d66cab48",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "28bfd0eca51a64fc519bc66391588ce4ca84f91a"
+        },
+        {
+          "path": "params_shard_6.bin",
+          "size": 4151040,
+          "sha256": "4c8666de839e1de48bc7b1344985a230d8904b03def1bdcc722595ce7449aad0",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "253714cbc66846ee96dce2fb601cdd15166474d6"
+        },
+        {
+          "path": "README.md",
+          "size": 1507,
+          "sha256": "79fe8f35de28f362f95ea0581568bd6e40a3669a109b4c1763e66533c5dc3d23",
+          "evidence": "downloaded-byte-sha256",
+          "gitBlobId": "96cd69c7f3c8329e9d075ce2a71254f5582fb843"
+        },
+        {
+          "path": "tensor-cache.json",
+          "size": 124230,
+          "sha256": "82bbb6b94d83a699a1f530ddee0831a551ef14aaa85b7b1f9e8676169ccdadc9",
+          "evidence": "downloaded-byte-sha256",
+          "gitBlobId": "f7e7dd4de912cda43a1c910249a7f4cd32d71710"
+        },
+        {
+          "path": "tokenizer_config.json",
+          "size": 3764,
+          "sha256": "a27f638bd2831f5c3dea654a75838930f2b11fbe550c4d4e1d5d7bd07157b2ee",
+          "evidence": "downloaded-byte-sha256",
+          "gitBlobId": "76b6b266c3d0a53828e0fdd281dd9bb76d0bed78"
+        },
+        {
+          "path": "tokenizer.json",
+          "size": 2104556,
+          "sha256": "9ca9acddb6525a194ec8ac7a87f24fbba7232a9a15ffa1af0c1224fcd888e47c",
+          "evidence": "downloaded-byte-sha256",
+          "gitBlobId": "f922b1797f0c88e71addc8393787831f2477a4bd"
+        },
+        {
+          "path": "vocab.json",
+          "size": 800662,
+          "sha256": "82b84012e3add4d01d12ba14442026e49b8cbbaead1f79ecf3d919784f82dc79",
+          "evidence": "downloaded-byte-sha256",
+          "gitBlobId": "0ad5ecc2035b7031b88afb544ee95e2d49baa484"
+        }
+      ]
+    },
+    {
+      "tier": "Standard",
+      "repository": "https://huggingface.co/mlc-ai/SmolLM2-1.7B-Instruct-q4f16_1-MLC",
+      "revision": "84f57f8580a9d8d623266b600ad4273bb9fd84c1",
+      "fileCount": 46,
+      "totalBytes": 966375820,
+      "fileManifestSha256": "67fb6476bf86e445f9671f8ab10662fc214f6af5ff89183a5c7e6967c48fee3b",
+      "complete": true,
+      "files": [
+        {
+          "path": ".gitattributes",
+          "size": 1519,
+          "sha256": "11ad7efa24975ee4b0c3c3a38ed18737f0658a5f75a0a96787b576a78a023361",
+          "evidence": "downloaded-byte-sha256",
+          "gitBlobId": "a6344aac8c09253b3b630fb776ae94478aa0275b"
+        },
+        {
+          "path": "merges.txt",
+          "size": 466391,
+          "sha256": "0b54e8aa4e53d5383e2e4bc635a56b43f9647f7b13832d5d9ecd8f82dac4f510",
+          "evidence": "downloaded-byte-sha256",
+          "gitBlobId": "69503b13f727ba3812b6803e97442a6de05ef5eb"
+        },
+        {
+          "path": "mlc-chat-config.json",
+          "size": 2023,
+          "sha256": "b246a0cdcbdc65d546b320c960555f505c4f061af919df9ac7d793895f3d48e5",
+          "evidence": "downloaded-byte-sha256",
+          "gitBlobId": "9d5a67508d9b4d800338221941fe6f9dca1251ed"
+        },
+        {
+          "path": "ndarray-cache.json",
+          "size": 100963,
+          "sha256": "401785d0f2954180a35ecde35c23955afd132872e47e1047519a028262bfd7f0",
+          "evidence": "downloaded-byte-sha256",
+          "gitBlobId": "77838e9af3047f5bc13830fceb0c67fb8065c741"
+        },
+        {
+          "path": "params_shard_0.bin",
+          "size": 50331648,
+          "sha256": "669337a7863daaa8461386d37c6a6fc93f32432a507063874a54f1e652864b50",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "af3204e1a207a18a7f8e0201ae23ef4fdec0fc5b"
+        },
+        {
+          "path": "params_shard_1.bin",
+          "size": 32509952,
+          "sha256": "3b06106f13524cf711cd9adbbe991faf41219f8815cac6d492b1973f4a51a056",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "761167675bf78ff3aba55edd463300cee4237002"
+        },
+        {
+          "path": "params_shard_10.bin",
+          "size": 28315648,
+          "sha256": "dc6a1862de635042a53e39c68e70feabac6d9b5888caea15b2abe72da5ad5bc7",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "9c969e199f9ba2dcfe865c4ebd5b7abc151dacb2"
+        },
+        {
+          "path": "params_shard_11.bin",
+          "size": 16777216,
+          "sha256": "374e196842dc01032478b29e46d7f7ac85af0125cb1fc767c28980e5d32cdd90",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "73f896dc8980b9beb338518284d6c277411b0ac6"
+        },
+        {
+          "path": "params_shard_12.bin",
+          "size": 30420992,
+          "sha256": "3baf0c943fcff63aba50d0949acc8e45a65fa74e5181964e5f4bf0d001c79c9c",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "3c5af897bf171925eb5f3e652f5a35994ad63d1d"
+        },
+        {
+          "path": "params_shard_13.bin",
+          "size": 28315648,
+          "sha256": "12b9152eb50a534e7ff2a2e5004a2b03fc05e1f2528b013f9bb8977e523a56cf",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "f57c976ec2995e4e9c807534968a05f7b8e48fb2"
+        },
+        {
+          "path": "params_shard_14.bin",
+          "size": 16777216,
+          "sha256": "bbdd552b53ffd29687ab1357f05a9aff133489f44daea0f3bed49b59a94d99d0",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "0bb1cdaddc8f0d3d56be74587f528704d8c51afb"
+        },
+        {
+          "path": "params_shard_15.bin",
+          "size": 30420992,
+          "sha256": "bd1746861c89cdb79afb74dda4499d39c3dc1c18d38b7c9d7b79d2ac95abf132",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "de254f78ae904c44f3f982826521a00da511a1b5"
+        },
+        {
+          "path": "params_shard_16.bin",
+          "size": 28315648,
+          "sha256": "d48924646b7c11f658ad92b1a532b9c51b614950656ce43787622e64071ec805",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "efd09489c21828c3c589f03efe19b0333254a0b2"
+        },
+        {
+          "path": "params_shard_17.bin",
+          "size": 16777216,
+          "sha256": "49086928548444f9b7fb8cac54f2560cf80aeb8caedc711c5d4b4452ff420c82",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "8f87c1c8dd8676395085de9c072e7cabbc49b79a"
+        },
+        {
+          "path": "params_shard_18.bin",
+          "size": 30420992,
+          "sha256": "91bea1e3348d426ac9951b972a79cf942a67443e74d993ecfc7c685cfb8df35f",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "b0b67bbecf5018bb305829f9451478c2e056f6f7"
+        },
+        {
+          "path": "params_shard_19.bin",
+          "size": 28315648,
+          "sha256": "c5abaa24e0c782ab866e8294e3689383743cfc61f1eba940465f4ea3a0af6352",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "a7ee8e64a0186dd5d6baede696b746ca3807af79"
+        },
+        {
+          "path": "params_shard_2.bin",
+          "size": 16777216,
+          "sha256": "0a3d8fb171aada94a73c3c7326e3a80ffffeef64a1df7ff225112a4b3f1c0dac",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "7e6744c481f1b44d0dc8477a7260ee25c3e04b68"
+        },
+        {
+          "path": "params_shard_20.bin",
+          "size": 16777216,
+          "sha256": "3863eee9b38531002df9cad67c4aae695efdac84673b4051727e5d66dc670458",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "7e8d67a745439c2d5b311f8b43ddbd3b2a78b8d9"
+        },
+        {
+          "path": "params_shard_21.bin",
+          "size": 30420992,
+          "sha256": "269f85ea4c93255c9e44b096ceae7163f35496c97ca446bd779f19656f682d63",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "89012f2bde9a2e219d762215edef550538684de4"
+        },
+        {
+          "path": "params_shard_22.bin",
+          "size": 28315648,
+          "sha256": "946b4ec4c31f343a0ccaa90845a2c2bf2bc4af0947b392857361233d40853d47",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "867b569dce6ebf43c15cf2fb1cc8f9db26cbb942"
+        },
+        {
+          "path": "params_shard_23.bin",
+          "size": 16777216,
+          "sha256": "f73d79db598fbba7620729ee579ed26af15ae008f7c1a1d411050fc07b60af47",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "2654797cc1f9602893178d3fb6b59a7bbf79a600"
+        },
+        {
+          "path": "params_shard_24.bin",
+          "size": 30420992,
+          "sha256": "8d71924c6d5cc461b549dce61bc5eed15a0859b4a451c4085dffaba56c761eff",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "a4e8454aa1f3d9c7d9927966c91c2c95ee518b34"
+        },
+        {
+          "path": "params_shard_25.bin",
+          "size": 28315648,
+          "sha256": "a59e7b9cfcccbc9d560b9d91505ce10771865a80ba909264dcb1f5229e115fde",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "d0196400df915b0f5e2d0fab00bf872cfd70bcdb"
+        },
+        {
+          "path": "params_shard_26.bin",
+          "size": 16777216,
+          "sha256": "ada169dcb95b6e0561e7ae6a2e5fbf3414c6080a7963c96dae29c37eb2f941ba",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "b8373593b90554204f3cd21fa9947b0c5b6b4a1a"
+        },
+        {
+          "path": "params_shard_27.bin",
+          "size": 30420992,
+          "sha256": "f11613319a9a0dbb0369e24153c88f3f89fbfef449af6bd6d332680de8ae9240",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "5cf157d731d4400d9df35b6dd088b2d147b2711f"
+        },
+        {
+          "path": "params_shard_28.bin",
+          "size": 28315648,
+          "sha256": "d9da814961c6569a028eecb390f9815ad25312c55ff80000ea3ac56421770133",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "3219eb8c4578467193eca4dc755d2e3e147aa5c1"
+        },
+        {
+          "path": "params_shard_29.bin",
+          "size": 16777216,
+          "sha256": "02424ed87af5f69d1d2b600bb44f5a4320778df3199fe0073edfe4d8dbf52127",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "85632ac8ba5bf797126d78f515cde69183e20bb8"
+        },
+        {
+          "path": "params_shard_3.bin",
+          "size": 32522240,
+          "sha256": "1db95b8c07655b444fc14b3ec108cdf2ad1e4f3b08ca40b0554386a005090b0a",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "2466d5c03b20a69e266f1a1965cacd6a261b7e5f"
+        },
+        {
+          "path": "params_shard_30.bin",
+          "size": 30420992,
+          "sha256": "3f6a2c8aa692d070a176f32df8d78f31b537af6199e7d8787ccfd86b78b60907",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "0a007783ce201afa9dd5df31a348047472403e2a"
+        },
+        {
+          "path": "params_shard_31.bin",
+          "size": 28315648,
+          "sha256": "7a4373d8e1b78bf2c633ff8655a2546f478ccf9d2e94424e1e347cc56cdb1dbf",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "65b395ec5e9d2a179d38dd693a06e331e398a8f4"
+        },
+        {
+          "path": "params_shard_32.bin",
+          "size": 16777216,
+          "sha256": "557133b873d92c9f7ee02c721c9241257cc6741bd1f57a2c232a47df2793184c",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "e98ec1bea41705ba6b0c5098dedb68a87cda77f5"
+        },
+        {
+          "path": "params_shard_33.bin",
+          "size": 30420992,
+          "sha256": "6c85b99eb0d1cf798f39fa891f03195ccdcf8547b97e6dbec96c9e57072c6c1a",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "f03e66fc2e491329c0730ddb987e22968c668a46"
+        },
+        {
+          "path": "params_shard_34.bin",
+          "size": 28315648,
+          "sha256": "57d8bff6cf6505f31f334c510db9587ae4f46382fab11ac5017348f01d680c7b",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "c7dab332297937845026a494d5e1fc5bb491ef5c"
+        },
+        {
+          "path": "params_shard_35.bin",
+          "size": 16777216,
+          "sha256": "1a18e8d1c8384685212b3221b64d24a00e83e7b8cbaacd8b7a39548e12165a9f",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "1156a50aa5e078ddf09aeec212d22eefabbd22f3"
+        },
+        {
+          "path": "params_shard_36.bin",
+          "size": 30420992,
+          "sha256": "2782bf1884547d4fcc2257a5923298deb6eda885990ae69c184db1c02b24c27f",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "9396eb8bbc04c6691ff760301daa0c38dc2b0818"
+        },
+        {
+          "path": "params_shard_4.bin",
+          "size": 28315648,
+          "sha256": "990d61768f7287802cafefca8cb7c714e7d90333eef47a9234f92216a080ed15",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "d3c78690e222c3c00b3650c4b59a5a4b00bdc057"
+        },
+        {
+          "path": "params_shard_5.bin",
+          "size": 16777216,
+          "sha256": "70b337f4a1e3fc0fdcc26e4ddc1428945e7b2d14495667678cf22db9d13dbfad",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "36df2f17eaf7d843968654449877f16cac847649"
+        },
+        {
+          "path": "params_shard_6.bin",
+          "size": 30420992,
+          "sha256": "5a0816a9e5d17ec3c233ae0a1c1586bbfbd7aecdc8614debf87f46ef48b0e3ad",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "77653c9046282295038280eec7a1344a3061a4c8"
+        },
+        {
+          "path": "params_shard_7.bin",
+          "size": 28315648,
+          "sha256": "be743b234e9a4b09ff49e86f325d241a646199b820e9819969d9bf0f1c01fad0",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "90a8db271192cf726f4eb5ec713025613cff5576"
+        },
+        {
+          "path": "params_shard_8.bin",
+          "size": 16777216,
+          "sha256": "8e054bc56e904fd16efa8e736d2ae1d7d675d828d586aa835d04add78271c19d",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "dad0df392377455fcbc342636e2fdf2b0005874b"
+        },
+        {
+          "path": "params_shard_9.bin",
+          "size": 30420992,
+          "sha256": "e3866cca4f5179828284e402340dc0e1c3f05cd73fbf7cdf7aa46ff63463f7cf",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "92baf44be38ea99a7b98b174cdaa6fd3337c61f0"
+        },
+        {
+          "path": "README.md",
+          "size": 1507,
+          "sha256": "649139ffebf589bf92e8027f2c0d49314d423f424c1cf72a8ec0225a8fd6ba8f",
+          "evidence": "downloaded-byte-sha256",
+          "gitBlobId": "79309723c97889df10634d3247fb3a947ff43029"
+        },
+        {
+          "path": "tensor-cache.json",
+          "size": 100963,
+          "sha256": "401785d0f2954180a35ecde35c23955afd132872e47e1047519a028262bfd7f0",
+          "evidence": "downloaded-byte-sha256",
+          "gitBlobId": "77838e9af3047f5bc13830fceb0c67fb8065c741"
+        },
+        {
+          "path": "tokenizer_config.json",
+          "size": 3764,
+          "sha256": "a27f638bd2831f5c3dea654a75838930f2b11fbe550c4d4e1d5d7bd07157b2ee",
+          "evidence": "downloaded-byte-sha256",
+          "gitBlobId": "76b6b266c3d0a53828e0fdd281dd9bb76d0bed78"
+        },
+        {
+          "path": "tokenizer.json",
+          "size": 2104556,
+          "sha256": "9ca9acddb6525a194ec8ac7a87f24fbba7232a9a15ffa1af0c1224fcd888e47c",
+          "evidence": "downloaded-byte-sha256",
+          "gitBlobId": "f922b1797f0c88e71addc8393787831f2477a4bd"
+        },
+        {
+          "path": "vocab.json",
+          "size": 800662,
+          "sha256": "82b84012e3add4d01d12ba14442026e49b8cbbaead1f79ecf3d919784f82dc79",
+          "evidence": "downloaded-byte-sha256",
+          "gitBlobId": "0ad5ecc2035b7031b88afb544ee95e2d49baa484"
+        }
+      ]
+    },
+    {
+      "tier": "Pro",
+      "repository": "https://huggingface.co/mlc-ai/Llama-3.1-8B-Instruct-q4f16_1-MLC",
+      "revision": "ac109a0e5f6dc3c2f4fbe02c20192f9f4665900d",
+      "fileCount": 50,
+      "totalBytes": 2166323294,
+      "fileManifestSha256": "2d6dab24ab6d1956cbe70bf06e9d4aec05d0be13b9cd5104f60ee87995f46087",
+      "complete": true,
+      "files": [
+        {
+          "path": ".gitattributes",
+          "size": 1519,
+          "sha256": "11ad7efa24975ee4b0c3c3a38ed18737f0658a5f75a0a96787b576a78a023361",
+          "evidence": "downloaded-byte-sha256",
+          "gitBlobId": "a6344aac8c09253b3b630fb776ae94478aa0275b"
+        },
+        {
+          "path": "mlc-chat-config.json",
+          "size": 2263,
+          "sha256": "074e9910b75cb31894274b9a03066f658f7c153e7e373770c6022de80f9de72d",
+          "evidence": "downloaded-byte-sha256",
+          "gitBlobId": "cb5979f9671a8de65fa64ed11e5b33624006b22a"
+        },
+        {
+          "path": "ndarray-cache.json",
+          "size": 148396,
+          "sha256": "13632813ec5910149ec12419ebbbd4338e88b8e93a069fad031c83c439eec71e",
+          "evidence": "downloaded-byte-sha256",
+          "gitBlobId": "d44bb0ebeb8ba4e64d0725003af587ecc961b68b"
+        },
+        {
+          "path": "params_shard_0.bin",
+          "size": 262668288,
+          "sha256": "535fec32153656690c1ff572248cb2f3fef3065fdcbae87071d6bc6bde38026b",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "cdd14cab5b4be8d10b90e60b2e1dd65aa44fa357"
+        },
+        {
+          "path": "params_shard_1.bin",
+          "size": 29360128,
+          "sha256": "f50405c55a3cb812bc3656cd9099eb572b041ce92dcdcc18a3c6c32db5a47766",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "0c42b94696462dfe0c6c991194c88002f113d3d1"
+        },
+        {
+          "path": "params_shard_10.bin",
+          "size": 33046528,
+          "sha256": "13ba4be2fdf058eef06859549f29e052cae478153e05c14c159d037a07862489",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "bc2c24d2b877667586aa821c7067367af3a74958"
+        },
+        {
+          "path": "params_shard_100.bin",
+          "size": 58720256,
+          "sha256": "199a79a367abd56d4a9ef7cc7f54a7f7989b8da7c9a2969803927180c8345d5a",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "e92e58ab765fde62ea1c37c4cdc621dfb0ab04c5"
+        },
+        {
+          "path": "params_shard_101.bin",
+          "size": 25174016,
+          "sha256": "c13735eab5d6135c832c908e5ad37896b2fa1bcbcfd0e2f1490c341a9fec7d8c",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "0e2e6353b4543ce228393ac14f6187d4a7e6cac8"
+        },
+        {
+          "path": "params_shard_102.bin",
+          "size": 29360128,
+          "sha256": "492755789ee7c3eff0750e74057e2d547498858f2d9010e25cf896fa3e8df14a",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "62fb4e0d955ec028b3dd345d1d45e4c48a27e0ca"
+        },
+        {
+          "path": "params_shard_103.bin",
+          "size": 58720256,
+          "sha256": "12fca1b78c952a2e0cf8c843268c92f9e979c6ea3ae7911000525ed01f3dee56",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "446d441eddd6adf51599fd94efdf2204d1e9a9ee"
+        },
+        {
+          "path": "params_shard_104.bin",
+          "size": 33046528,
+          "sha256": "f71cb67c97230080fafe1b626bd27875ccd2066e3519d6fccd6888bc7f445ad5",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "adfcc679c82a711b4021e738d64b07580847c81d"
+        },
+        {
+          "path": "params_shard_105.bin",
+          "size": 58720256,
+          "sha256": "610904117cfbe84aedc24983a492ea0b95e3f78411b262e4603b1f3520928647",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "9afe4881d6e4c273416ed2a24b7260afdd25c514"
+        },
+        {
+          "path": "params_shard_106.bin",
+          "size": 32505856,
+          "sha256": "c9c18d64c9da93974e2dfb2069d5540c71a8e4494de032217574093a34f9bbe4",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "7a9e6e5f8a4d3b82195cea7e12428c7c7a71437f"
+        },
+        {
+          "path": "params_shard_107.bin",
+          "size": 9437184,
+          "sha256": "a3b5c8fa5524c053ddf6145dd4487e821a00e67ed489eab8b276c882ed173d59",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "797387b55cfc15e9aa1b145c9f94452d2ff0517d"
+        },
+        {
+          "path": "params_shard_11.bin",
+          "size": 29360128,
+          "sha256": "b91b5619c2b8009556c48aaa5f3a62b67bc0e8cb6787de3cd4a1b8c4eeed216a",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "ac6a38813f1bc8f194f57ad140d7ece53b44da22"
+        },
+        {
+          "path": "params_shard_12.bin",
+          "size": 58720256,
+          "sha256": "cc051e5f58a585c773e7c7fbc99e0c356b00b8ddd02feb977b5756ac2826fe98",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "c06fa9f1dc67314b8d909b8bcd82e97b92afc190"
+        },
+        {
+          "path": "params_shard_13.bin",
+          "size": 22036480,
+          "sha256": "67c2e75ee9c29eb25541e231661c4daca7c516b1d2625a936ddc06b463a20a6d",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "96d3abbff7c50ca4eb7afb18f1bd6d3139f5c793"
+        },
+        {
+          "path": "params_shard_14.bin",
+          "size": 29360128,
+          "sha256": "98e8817e3eb288e4a50f5add4c56792874740bc32e9db2011a564ca11d5fdc50",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "2d08d599f525d431bcab5733326a747e5ddce5bc"
+        },
+        {
+          "path": "params_shard_15.bin",
+          "size": 58720256,
+          "sha256": "03ac595f64ee5b22522f0131da06570369fede7afe6372f9365a8c4eaf63bcf5",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "b1a3d9f4fa17c21847377724c6853e2aa938330a"
+        },
+        {
+          "path": "params_shard_16.bin",
+          "size": 27271168,
+          "sha256": "ad2947711f1f5ee19011ed0b4b0341661864d8b1bd4147824482a9fe3e80fce4",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "230481e902b7b235dd7e8094061ba1ed0df82fbb"
+        },
+        {
+          "path": "params_shard_17.bin",
+          "size": 29360128,
+          "sha256": "9882da1be243c56059a868587eb37afadd81d059a133105c653a699577c81879",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "b599dd216ee12db971d3cc08f6df93d97c71ba87"
+        },
+        {
+          "path": "params_shard_18.bin",
+          "size": 30949376,
+          "sha256": "c4edaeade3ff3decb08b0f8791b568659c013ef083e3e01a715ce8b881d320d2",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "eb4caa09588cae78e0f9af3afb84031e4c690cb0"
+        },
+        {
+          "path": "params_shard_19.bin",
+          "size": 58720256,
+          "sha256": "f24a6b24d39baeb2204703246d5dbdd3d13eef4a1a82533d30d6bd9b6e1ce3a3",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "8244bf528dd46296306ce3e77ee1267fa3131ff2"
+        },
+        {
+          "path": "params_shard_2.bin",
+          "size": 32841728,
+          "sha256": "46a01095032dc8e6fce9f2b5628799d1bd2cf715ea1db5c2780ab599e0b45578",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "b390283a00d3582532c7c3e172783c043c2fc959"
+        },
+        {
+          "path": "params_shard_20.bin",
+          "size": 25174016,
+          "sha256": "3107e4451c96b6c4b5073b21ca4d4e246f66a88be376b97c326b9930631d766b",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "181ad26a4ec31d7ca65ef1f8bb6ecbe93c578d80"
+        },
+        {
+          "path": "params_shard_21.bin",
+          "size": 29360128,
+          "sha256": "9642814f5df9d7684c04c59d51e5ae9ae5a3b3e7f3dfe79afc34e603cfaac85d",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "a93fc732f40eb292bf2bec16de97b783e79bfd94"
+        },
+        {
+          "path": "params_shard_22.bin",
+          "size": 58720256,
+          "sha256": "19db70c7faf7b4e75bd87bf8081e2520362d73ea37c3aa8555a0f12ce2807ca9",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "190dee1d4e7f6bdedbb8e8ae039d2bca197e268e"
+        },
+        {
+          "path": "params_shard_23.bin",
+          "size": 33046528,
+          "sha256": "d85ef6c7e46d490f1dd39de2041573b89846c07ae44a88a97f309c2f369d6723",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "2dd72ac02d367d9d84d63eace5742afef5e3e268"
+        },
+        {
+          "path": "params_shard_24.bin",
+          "size": 29360128,
+          "sha256": "97cb0b3d1d61a3c66f49da4ab292df1ca05bcfda7b453d75913cc6dd7c11499b",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "41af39c6612526ec5cadb842be956fcd07e0dff5"
+        },
+        {
+          "path": "params_shard_25.bin",
+          "size": 58720256,
+          "sha256": "caa59a1d76d61a7f6e5d73fc5085f8ff2db7fcedcdbdb62a81300a42bc081317",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "9a45488f9a595cca1042cc6fb20696b77e9a0870"
+        },
+        {
+          "path": "params_shard_26.bin",
+          "size": 22036480,
+          "sha256": "059ce6eba5d0fd377d250f21ccff4c0e29e38774d71f0d5039f6deed5ef38b0a",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "2e4bbe5703714b0ad8cdfbbe082a81352cccc264"
+        },
+        {
+          "path": "params_shard_27.bin",
+          "size": 29360128,
+          "sha256": "2156431b9034d5b08138c55410f0e5e0d684e855c2fe39a74c19fcf699c5ceb5",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "2775038b31f450cf83ec97ee174cd06ce7aae016"
+        },
+        {
+          "path": "params_shard_28.bin",
+          "size": 58720256,
+          "sha256": "4be71aed1646da7ec0b9c2caec040b6ea51dd31bdc44411322c31c380ae4ad3b",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "a4150fe36e1aa7ce8a2ae9310e4cdbfcd99b3387"
+        },
+        {
+          "path": "params_shard_29.bin",
+          "size": 27271168,
+          "sha256": "698587817f60b17374f5caa4a43dbc2dd601400ec195aa81044286d56c5910d9",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "cd7b47d701cbc32e453b56fbca527c00ac276c8f"
+        },
+        {
+          "path": "params_shard_3.bin",
+          "size": 262668288,
+          "sha256": "e160509d5f414e1965dc07919ab10147d04b8ce0c0f3f8f27e1b2ff707f7b614",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "361344d981397d272d88f7b27856f1175d7112ec"
+        },
+        {
+          "path": "params_shard_30.bin",
+          "size": 29360128,
+          "sha256": "8ee0a167d81188cbd720f0f533556573e461d35363559c42bec64ab7de560260",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "4e19c7e32e51f3834512b1b1d8cddabfc839eb32"
+        },
+        {
+          "path": "params_shard_31.bin",
+          "size": 30949376,
+          "sha256": "fd78580bf65a3ec58c822bee1f6f0945c4aac770b905034f608110191ea43840",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "ad96b30956afecec87a8cbfd5f3db3278ccf8d4a"
+        },
+        {
+          "path": "params_shard_32.bin",
+          "size": 58720256,
+          "sha256": "42cb49fa75617ebc3a84b2b2a284451cd08425bf443c97b02d0cb167c9c847be",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "013a814d9d0b95c5cefe29f27370204a058a0353"
+        },
+        {
+          "path": "params_shard_33.bin",
+          "size": 25174016,
+          "sha256": "ad6ea9551f2ef1e76bea162b81d0a2835de702b3687c14fd558f8a6dee2f2a3f",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "812e91009c2cae3697fbaf01ed53e8fdd44c3f82"
+        },
+        {
+          "path": "params_shard_34.bin",
+          "size": 29360128,
+          "sha256": "eff13b4597c56178a19a3a56b1e32bb8da518984cec1c618e0c6fc08b2f6a840",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "404419b414c3ad3e5e0545872d9a6888f6459ff1"
+        },
+        {
+          "path": "params_shard_35.bin",
+          "size": 58720256,
+          "sha256": "1cbfc37f093f45e84cbcbd32939c12e55af2fdb20fd76478c0f035a1acfeca3f",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "1f53831f74118424d906bf2b212d0dfbe356d3c7"
+        },
+        {
+          "path": "params_shard_36.bin",
+          "size": 33046528,
+          "sha256": "f2a290ae099bcde745628803f4c859dd2eba93a4c47feb8ba03eff7e24781dea",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "bffa01d6f92137ec3a2de509f8d4b857a1750fb5"
+        },
+        {
+          "path": "params_shard_37.bin",
+          "size": 29360128,
+          "sha256": "be31fac39550a35d201941478a37d197edb75bf904a05f50cb3021f2a1c3fcdd",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "c6e11eeebf755852dfd0782e7eb878f86a88d927"
+        },
+        {
+          "path": "params_shard_38.bin",
+          "size": 58720256,
+          "sha256": "b39931365f056dcc23df59844c94d38398df9d514125f173bbb3a396b1f5bc01",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "82bc6c8259125931ffb69871756a4e8a2004d015"
+        },
+        {
+          "path": "params_shard_39.bin",
+          "size": 22036480,
+          "sha256": "ad1689c77062de17c5a1da59220579795f5fc697914d165b96377971cac24921",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "486315f072ecf0f1a858005f4ad5005b9a3149ff"
+        },
+        {
+          "path": "params_shard_4.bin",
+          "size": 32833536,
+          "sha256": "93686dc4245e85f12cc20b2679458614c2ed2ca33383eeb650984c4116f62401",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "c701a9f8edd158fdced15b78130dd49383b8218e"
+        },
+        {
+          "path": "params_shard_40.bin",
+          "size": 29360128,
+          "sha256": "08f24db35597ca39e1577bbed48e0a096f0d3c5651d06f07a3856e613075a6fa",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "3df9aa4bdcaa5ac1d5af9369c6f1d1fe0489580a"
+        },
+        {
+          "path": "params_shard_41.bin",
+          "size": 58720256,
+          "sha256": "749c991baf41b0d560814e5cad5db904466a57af09a9bfca4243de80e95b761a",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "83035e94f4ee0c23e15b04431d0c6ef4b8d73d78"
+        },
+        {
+          "path": "params_shard_42.bin",
+          "size": 27271168,
+          "sha256": "65b6e226320bc469841811f739ededf285a5c74d8e30400fa8acea238b767fc5",
+          "evidence": "hugging-face-lfs-sha256",
+          "gitBlobId": "fc03b2fe7926bda0b17331fd5fa27891c2385a2f"
+        },
+        {
+          "path": "README.md",
+          "size": 1516,
+          "sha256": "cbf012f2c62c1a13e4423c0d8323fda1e8fc8af6ffab8ca6233180b614673c4c",
+          "evidence": "downloaded-byte-sha256",
+          "gitBlobId": "d01f2b05f9620dafe803bd90e35d9a95e8b9b0b9"
+        }
+      ]
+    }
+  ],
+  "runtime": {
+    "requestedUrl": "https://esm.run/@mlc-ai/web-llm@0.2.89",
+    "resolvedUrl": "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm",
+    "contentType": "application/javascript; charset=utf-8",
+    "bytes": 6179423,
+    "sha256": "f87bcc4df7e6d545106fa28bd6804770a9be5451319a946986de443b447c3f2d",
+    "scope": "entry response only; transitive module graph not covered"
+  },
+  "limitations": [
+    "File hashes prove byte identity only; they do not establish the licence of a converted model, conversion provenance, or permission to redistribute it.",
+    "Hugging Face LFS OIDs are SHA-256 digests supplied by the immutable repository's Git LFS metadata.",
+    "The runtime entry hashes the resolved esm.run entry response only; it does not attest to every transitive runtime dependency or the browser's actual response."
+  ]
+}
