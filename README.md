@@ -225,3 +225,8 @@ The legal documents are working notices, not legal clearance or proof of ownersh
 Trademark availability has not been verified. See [TRADEMARK_CLEARANCE.md](TRADEMARK_CLEARANCE.md) before adopting or registering the K2-X and Studio marks.
 
 Mauritius data-protection readiness: [DATA_PROTECTION_MAURITIUS.md](DATA_PROTECTION_MAURITIUS.md).
+
+
+### On-device model licences and Meta attribution
+
+The pinned browser runtime is @mlc-ai/web-llm@0.2.89 (Apache-2.0). The selectable models are SmolLM2 360M and 1.7B MLC quantisations (based on Apache-2.0 HuggingFaceTB models), and Llama 3.1 8B MLC quantisation (Meta Llama 3.1 Community License). The Pro tier displays the required “Built with Llama” attribution in the model selector and footer. Exact upstream model revisions, manifests and file hashes still need to be recorded. Model weights are downloaded to the user's browser and are not kept in this repository. See THIRD_PARTY_NOTICES.md and licenses/MODEL-LICENSES.md.
