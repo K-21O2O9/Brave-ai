@@ -2,6 +2,13 @@ name: Collect immutable K2-X model and runtime hashes
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'licenses/model-provenance.json'
+      - 'licenses/non-npm-assets.json'
+      - 'scripts/collect-runtime-asset-hashes.mjs'
+      - '.github/workflows/collect-runtime-asset-hashes.yml'
   push:
     branches: [main]
     paths:
