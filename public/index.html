@@ -372,13 +372,36 @@
  "use strict";
  if(window.__K210209_ECOSYSTEM_PRESENCE__)return;
  window.__K210209_ECOSYSTEM_PRESENCE__=true;
- const appId="k2-x",url="https://qzubciaxoknwddcfuzuj.supabase.co",key="sb_publishable_hsbz2xf7ODsb36VNb-gJ-w__22nrY4r",storageKey="k210209_ecosystem_presence_"+appId;
- let sessionId="";
+ const appId="k2-x",url="https://qzubciaxoknwddcfuzuj.supabase.co",key="sb_publishable_hsbz2xf7ODsb36VNb-gJ-w__22nrY4r";
+ const studioUrl="https://qfkbvwtpbjqodaqlhixu.supabase.co",studioKey="sb_publishable_vkfzBl6G_SCY62baatQ1ig_qb1IDnXF";
+ const storageKey="k210209_ecosystem_presence_"+appId;
+ let sessionId="",cachedToken="",cachedUserId=null,cachedAt=0;
  try{sessionId=localStorage.getItem(storageKey)||"";if(!sessionId){sessionId=crypto.randomUUID?crypto.randomUUID():"v-"+Date.now()+"-"+Math.random().toString(36).slice(2);localStorage.setItem(storageKey,sessionId);}}catch(_){sessionId="v-"+Date.now()+"-"+Math.random().toString(36).slice(2);}
+ async function getStudioUserId(){
+  try{
+   const session=JSON.parse(localStorage.getItem("k210209_studio_supabase_session_v1")||"null");
+   const token=session?.access_token||"";
+   if(!token){cachedToken="";cachedUserId=null;return null;}
+   if(session.expires_at&&Number(session.expires_at)*1000<Date.now()+15000)return null;
+   if(token===cachedToken&&Date.now()-cachedAt<60000)return cachedUserId;
+   const response=await fetch(studioUrl+"/auth/v1/user",{headers:{apikey:studioKey,Authorization:"Bearer "+token},cache:"no-store"});
+   const user=response.ok?await response.json():null;
+   cachedToken=token;cachedUserId=user?.id||null;cachedAt=Date.now();
+   return cachedUserId;
+  }catch(_){return null;}
+ }
  let busy=false;
- async function ping(){if(busy||document.visibilityState!=="visible")return;busy=true;try{const r=await fetch(url+"/rest/v1/rpc/site_presence_ping",{method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({p_session_id:sessionId,p_app_id:appId}),cache:"no-store",keepalive:true});if(!r.ok)console.warn("[K210209 presence] Heartbeat rejected:",r.status);}catch(e){console.warn("[K210209 presence] Heartbeat unavailable:",e?.message||e);}finally{busy=false;}}
+ async function ping(){
+  if(busy||document.visibilityState!=="visible")return;busy=true;
+  try{
+   const externalUserId=await getStudioUserId();
+   const r=await fetch(url+"/rest/v1/rpc/site_presence_ping",{method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({p_session_id:sessionId,p_app_id:appId,p_external_user_id:externalUserId,p_auth_source:externalUserId?"studio":null}),cache:"no-store",keepalive:true});
+   if(!r.ok)console.warn("[K210209 presence] Heartbeat rejected:",r.status);
+  }catch(e){console.warn("[K210209 presence] Heartbeat unavailable:",e?.message||e);}finally{busy=false;}
+ }
  ping();const timer=setInterval(ping,25000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")ping();});window.addEventListener("pagehide",()=>clearInterval(timer),{once:true});
 })();
 </script>
+
 </body>
 </html>
